@@ -78,13 +78,19 @@ jobs:
             -DUNITTEST=OFF -DLPCNET=OFF \
             -DCMAKE_SHARED_LINKER_FLAGS="-static-libgcc"
           cmake --build /tmp/codec2/build --target codec2
-          # The codec and everything it depends on from the toolchain — next to the program
+          # Copy the DLL, plus any toolchain DLLs it links against, next to the program.
+          # The shell runs with -e and pipefail, so no step here may return non-zero
+          # just because there is nothing to find (grep with no match exits 1).
           mkdir -p /c/codec2
-          DLL=$(find /tmp/codec2/build -name 'libcodec2*.dll' | head -1)
+          DLL=/tmp/codec2/build/src/libcodec2.dll
+          test -f "$DLL" || { echo "libcodec2.dll not found:"; find /tmp/codec2/build -name '*.dll'; exit 1; }
           cp "$DLL" /c/codec2/
-          ldd "$DLL" | grep -i ucrt64 | awk '{print $3}' | while read d; do cp "$d" /c/codec2/ || true; done
-          ls /c/codec2
-          echo "CODEC2_LIB=$(ls /c/codec2/*.dll | xargs -n1 cygpath -w | paste -sd';')" >> $GITHUB_ENV
+          for d in $(ldd "$DLL" | awk '/ucrt64/ {print $3}'); do cp "$d" /c/codec2/; done
+          ls -l /c/codec2
+          LIBS=""
+          for f in /c/codec2/*.dll; do LIBS="${LIBS:+$LIBS;}$(cygpath -w "$f")"; done
+          echo "CODEC2_LIB=$LIBS"
+          echo "CODEC2_LIB=$LIBS" >> "$GITHUB_ENV"
       # Not from Homebrew: its prebuilt packages require the same macOS as the build
       # machine (14–15) — the program wouldn't launch on Monterey and Ventura
       - name: Codec2 (macOS, from source for macOS 11)
