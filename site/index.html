@@ -662,7 +662,8 @@
   // ---- the radio in the hero: the OLED cycles through what the real firmware shows ----
   const oled = document.getElementById("oled"), stage = document.getElementById("stage"),
         led = document.getElementById("led"), status = document.getElementById("status");
-  const CALLS = ["W9JES", "KD9ABC", "N0CALL", "KC1XYZ"];
+  // Made-up names for the demo screen (short enough for the 128-pixel OLED)
+  const CALLS = ["Maria", "Jake", "Priya", "Sam", "Elena", "Marcus"];
   let rssi = -87, snr = 9, tick = 0;
   function screen(mode, who) {
     const head = mode === "tx" ? 'MeshTRX  <span class="inv">&gt;&gt; TX &lt;&lt;</span>'
