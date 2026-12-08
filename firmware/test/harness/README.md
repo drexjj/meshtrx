@@ -1,114 +1,114 @@
-# Тестовый стенд MeshTRX (пара устройств)
+# MeshTRX test bench (pair of devices)
 
-Управляет двумя платами через UART, гоняет протоколы и проверяет результат.
-Телефон не нужен.
+Controls two boards over UART, runs the protocols and checks the results.
+No phone needed.
 
-## Требования
+## Requirements
 
-- Обе платы прошиты dev-сборкой: `pio run -e heltec_v3_dev --target upload --upload-port /dev/ttyUSBx`
-- `pyserial` (лежит в `vendor/`, ставить ничего не нужно)
-- для блока `phone` — телефон с приложением, подключённый по adb; без него
-  блок пропускается, остальные идут как обычно
+- Both boards flashed with the dev build: `pio run -e heltec_v3_dev --target upload --upload-port /dev/ttyUSBx`
+- `pyserial` (it's in `vendor/`, nothing needs installing)
+- for the `phone` block — a phone with the app, connected over adb; without it
+  the block is skipped and the others run as usual
 
-## Запуск
+## Running
 
 ```bash
-# все тесты
+# all tests
 PYTHONPATH=firmware/test/harness/vendor python3 firmware/test/harness/run_tests.py
 
-# отдельные блоки
+# individual blocks
 ... run_tests.py --only text,voice
 ... run_tests.py --only files
-... run_tests.py --only nack,load     # потери канала и конкурентная нагрузка
-... run_tests.py --only phone        # телефон: доходит ли отметка о доставке
+... run_tests.py --only nack,load     # channel losses and concurrent load
+... run_tests.py --only phone        # phone: does the delivery mark arrive
 ... run_tests.py --ports /dev/ttyUSB0,/dev/ttyACM0 --logdir /tmp/meshtrx-logs
 ```
 
-Порты искать не нужно: без `--ports` берутся найденные `ttyUSB*` и `ttyACM*` по порядку.
-V3 виден через мост как `/dev/ttyUSB*`, V4 отдаёт нативный USB и появляется как
-`/dev/ttyACM*` — смешанная пара работает так же, как две одинаковые платы.
+You don't need to look for ports: without `--ports` the found `ttyUSB*` and `ttyACM*` are used in order.
+The V3 shows up through its bridge as `/dev/ttyUSB*`; the V4 exposes native USB and appears as
+`/dev/ttyACM*` — a mixed pair works the same as two identical boards.
 
-Платы могут стоять на другой машине. Тогда её порты отдаются по RFC2217
-(`esp_rfc2217_server` из esptool), а стенд получает их адреса через
-`--ports` или переменную `MESHTRX_BENCH_PORTS`:
+The boards can be attached to another machine. Then its ports are exported over RFC2217
+(`esp_rfc2217_server` from esptool), and the bench gets their addresses via
+`--ports` or the `MESHTRX_BENCH_PORTS` variable:
 
 ```bash
 export MESHTRX_BENCH_PORTS='rfc2217://localhost:4000?ign_set_control,rfc2217://localhost:4001?ign_set_control'
 ```
 
-`ign_set_control` обязателен — без него pyserial не открывает порт этого сервера.
-DTR и RTS для сетевого порта стенд опускает сам: иначе V3 остаётся в сбросе.
-Открытие порта через сеть занимает несколько секунд, а прошивать так нельзя
-(скорость не переключается, V4.3 не уходит в загрузчик) — прошивка идёт
-esptool'ом на той машине, где стоят платы.
+`ign_set_control` is mandatory — without it pyserial does not open this server's port.
+The bench lowers DTR and RTS for a network port itself: otherwise the V3 stays in reset.
+Opening a port over the network takes a few seconds, and flashing this way is not possible
+(the speed doesn't switch, the V4.3 doesn't enter the bootloader) — flashing is done
+with esptool on the machine the boards are attached to.
 
-Логи обеих плат с метками времени пишутся в `--logdir` — по ним разбираются падения.
+Logs from both boards with timestamps are written to `--logdir` — crashes are analyzed from them.
 
-## Телефон в стенде
+## The phone in the bench
 
-Проверка эфира не видит половины пути: между рацией и человеком есть
-приложение, и ломается оно отдельно. Так и вышло в сентябре 2026 —
-подтверждение доставки доходило до телефона, а на экране висел крестик «не
-доставлено», потому что приложение искало своё сообщение по остатку от времени
-отправки. Радио было ни при чём, и стенд молчал.
+Checking the air misses half of the path: between the radio and the person there is
+the app, and it breaks on its own. That's exactly what happened in September 2026 —
+the delivery confirmation reached the phone, but the screen showed the "not
+delivered" cross, because the app looked up its message by the remainder of the send
+time. The radio had nothing to do with it, and the bench was silent.
 
-Блок `phone` закрывает этот кусок: телефон подключается к плате B по BLE,
-отправляет адресное сообщение плате A и проверяет то, что видно глазами —
-появилась ли галочка, дошло ли подтверждение, не полетели ли лишние повторы.
+The `phone` block covers this piece: the phone connects to board B over BLE,
+sends an addressed message to board A and checks what can be seen with your eyes —
+whether the check mark appeared, whether the confirmation arrived, whether there were extra retries.
 
-Что нужно знать, если блок начнёт капризничать:
+What to know if the block starts acting up:
 
-- **Приложением управляем через uiautomator, по идентификаторам, а не по
-  координатам.** Экраны у телефонов разные, и набор проверок, прибитый к
-  координатам, развалится на первом же другом аппарате.
-- **На подключение есть 45 секунд.** Рация сама рвёт соединение с клиентом,
-  который столько молчит; ввод PIN по шагам, с дампом экрана между ними, в
-  этот срок не укладывается.
-- **PIN узнаём у самой платы** командой `PIN`, а какая из двух отзовётся
-  телефону первой — заранее неизвестно, поэтому берём PIN у обеих и
-  сопоставляем по предпоследнему октету MAC из журнала приложения. Последний
-  октет не годится: у BLE-адреса он на единицу больше, чем в имени устройства.
+- **The app is driven through uiautomator, by IDs, not by
+  coordinates.** Phone screens differ, and a set of checks nailed to
+  coordinates falls apart on the very first different device.
+- **There are 45 seconds to connect.** The radio itself drops a client
+  that stays silent that long; entering the PIN step by step, with a screen dump between steps,
+  doesn't fit into that time.
+- **The PIN is obtained from the board itself** with the `PIN` command, and which of the two answers
+  the phone first isn't known in advance, so we take the PIN from both and
+  match them by the second-to-last MAC octet from the app log. The last
+  octet won't do: in the BLE address it is one greater than in the device name.
 
-## Команды консоли (dev-сборка)
+## Console commands (dev build)
 
-| Команда | Назначение |
+| Command | Purpose |
 |---------|-----------|
-| `PING` / `INFO` | отклик, полное состояние (канал, мощность, heap, uptime, boot count) |
-| `PIN` | PIN и имя устройства для подключения телефона |
-| `TESTMODE ON\|OFF` | режим стенда: TX −9 дБм, постоянный приём без телефона |
-| `CH <n>` / `PWR <dBm>` | канал (0-22), мощность (−9…22) |
-| `TX TEXT <BCAST\|hex4> <текст>` | текстовое сообщение |
-| `TX AUDIO <count> [gap_ms]` | синтетический голосовой поток |
-| `TX PTT ON\|OFF` | удержание PTT |
-| `TX FILE <photo\|text\|bin\|voice\|pttvoice> <байт> <hex4>` | файл с проверяемым паттерном |
-| `TX BEACON` | немедленный beacon |
-| `TX CALL <all\|priv <id8>\|group\|sos>` | вызовы |
-| `CALL <accept\|reject\|cancel> [seq]` | ответ на входящий вызов |
-| `RX STATS` / `RX RESET` | счётчики приёма, потери по seq, RSSI/SNR |
-| `LOSS <pct> [ALL]` | эмуляция потерь канала: отбрасывать долю чанков (или всех пакетов) |
-| `LOAD START <text\|audio\|beacon\|mixed> <ms> [dest]` | фоновый трафик |
-| `LOAD STOP` / `LOAD STATS` | остановить нагрузку / счётчики отправленного |
-| `RADIO` | состояние чипа: IRQ, режим, rx_armed, уровень DIO1 |
-| `RADIO TIME [RESET]` | миллисекунды в standby/RX/TX/duty — основа оценки тока |
-| `DUTY ON\|OFF` | принудительный duty cycle RX, чтобы проверить режим отдельно |
-| `LORA <rx\|duty\|standby>` | режим радио |
-| `BLE [ADV ON\|OFF]` | состояние BLE / реклама |
-| `BLE STATS` | подключения, разрывы, notify_ok/fail/retry/noconn |
-| `REBOOT` | перезагрузка |
+| `PING` / `INFO` | response, full state (channel, power, heap, uptime, boot count) |
+| `PIN` | PIN and device name for connecting the phone |
+| `TESTMODE ON\|OFF` | bench mode: TX −9 dBm, continuous receive without a phone |
+| `CH <n>` / `PWR <dBm>` | channel (0-22), power (−9…22) |
+| `TX TEXT <BCAST\|hex4> <text>` | text message |
+| `TX AUDIO <count> [gap_ms]` | synthetic voice stream |
+| `TX PTT ON\|OFF` | hold PTT |
+| `TX FILE <photo\|text\|bin\|voice\|pttvoice> <bytes> <hex4>` | file with a verifiable pattern |
+| `TX BEACON` | immediate beacon |
+| `TX CALL <all\|priv <id8>\|group\|sos>` | calls |
+| `CALL <accept\|reject\|cancel> [seq]` | answer an incoming call |
+| `RX STATS` / `RX RESET` | receive counters, losses by seq, RSSI/SNR |
+| `LOSS <pct> [ALL]` | channel loss emulation: drop a share of chunks (or of all packets) |
+| `LOAD START <text\|audio\|beacon\|mixed> <ms> [dest]` | background traffic |
+| `LOAD STOP` / `LOAD STATS` | stop the load / sent counters |
+| `RADIO` | chip state: IRQ, mode, rx_armed, DIO1 level |
+| `RADIO TIME [RESET]` | milliseconds in standby/RX/TX/duty — the basis for current estimation |
+| `DUTY ON\|OFF` | force duty-cycle RX, to test the mode on its own |
+| `LORA <rx\|duty\|standby>` | radio mode |
+| `BLE [ADV ON\|OFF]` | BLE state / advertising |
+| `BLE STATS` | connections, disconnects, notify_ok/fail/retry/noconn |
+| `REBOOT` | reboot |
 
-Ответы — одной строкой `EVT <NAME> key=value ...`, поэтому легко парсятся.
+Responses are a single line `EVT <NAME> key=value ...`, so they parse easily.
 
-## Отдельные инструменты
+## Separate tools
 
-| Скрипт | Что делает |
+| Script | What it does |
 |--------|------------|
-| `run_tests.py` | основной набор: текст, голос, файлы, маяки, вызовы, каналы, NACK, нагрузка, граничные случаи |
-| `test_ble.py` | путь «телефон ↔ устройство» целиком: подключение, PIN, циклы переподключения, трафик из эфира до телефона |
-| `fuzz.py` | мусор и вредные пакеты в эфир — приёмник не должен падать и течь |
-| `power.py` | оценка среднего тока и ресурса батареи по фактическому времени в режимах радио |
-| `soak.py` | длительный прогон (часы) с CSV: куча, перезагрузки, доли режимов |
-| `battery.py` | реальный разряд аккумулятора по BLE (без USB): напряжение, средний ток, остаток |
-| `probe_*.py` | точечные пробы для разбора конкретного дефекта |
+| `run_tests.py` | the main suite: text, voice, files, beacons, calls, channels, NACK, load, edge cases |
+| `test_ble.py` | the whole "phone ↔ device" path: connection, PIN, reconnection cycles, traffic from the air to the phone |
+| `fuzz.py` | garbage and malicious packets on air — the receiver must not crash or leak |
+| `power.py` | estimates average current and battery life from the actual time spent in radio modes |
+| `soak.py` | long run (hours) with CSV: heap, reboots, mode shares |
+| `battery.py` | real battery discharge over BLE (without USB): voltage, average current, remaining |
+| `probe_*.py` | targeted probes for analyzing a specific defect |
 
 ```bash
 PYTHONPATH=firmware/test/harness/vendor python3 firmware/test/harness/power.py --window 20
@@ -116,5 +116,5 @@ PYTHONPATH=firmware/test/harness/vendor python3 firmware/test/harness/soak.py --
 PYTHONPATH=firmware/test/harness/vendor python3 firmware/test/harness/test_ble.py --cycles 20
 ```
 
-Адреса устройств тесты берут из самих устройств (`INFO id=…`) — порядок портов
-можно менять, ничего править не нужно.
+The tests take device addresses from the devices themselves (`INFO id=…`) — the port order
+can be changed, nothing needs editing.

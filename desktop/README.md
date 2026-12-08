@@ -1,25 +1,25 @@
 # MeshTRX Desktop
 
-Настольный клиент MeshTRX: то же, что делает Android-приложение, но на
-компьютере. Связь с устройством — по Bluetooth LE, голос — Codec2 3200,
-как в прошивке.
+The MeshTRX desktop client: the same thing the Android app does, but on a
+computer. The link to the device is Bluetooth LE, voice is Codec2 3200,
+the same as in the firmware.
 
-Linux, Windows и macOS. Разрабатывается и проверяется на Linux.
+Linux, Windows and macOS. Developed and tested on Linux.
 
-## Возможности
+## Features
 
-- **Голос**: передача по удержанию кнопки или пробела с обратным отсчётом до
-  предела в 10 секунд, приём с буфером против рваного эфира, выбор
-  микрофона и динамика
-- **Вызовы**: всем и личный; приём с принятием и отклонением
-- **Сообщения**: широковещательные и адресные, с подтверждением доставки
-- **Файлы**: отправка через mesh и приём с сохранением на диск
-- **Радар**: абоненты по уровню сигнала
-- **Карта**: абоненты по координатам из маяков, без обращения к интернету
-- **Настройки**: канал, мощность, позывной, интервал маяка, режим ретранслятора
-- **Диагностика**: журнал событий и счётчики — то, чего нет в телефоне
+- **Voice**: transmit by holding the button or the space bar, with a countdown
+  to the 10-second limit; receive with a buffer against choppy air; choice of
+  microphone and speaker
+- **Calls**: all-call and private call; incoming calls can be accepted or declined
+- **Messages**: broadcast and addressed, with delivery confirmation
+- **Files**: send over the mesh and receive with saving to disk
+- **Radar**: peers by signal strength
+- **Map**: peers by coordinates from beacons, without using the internet
+- **Settings**: channel, power, call sign, beacon interval, repeater mode
+- **Diagnostics**: event log and counters — something the phone doesn't have
 
-## Запуск из исходников
+## Running from source
 
 ```bash
 python3 -m venv .venv
@@ -27,78 +27,78 @@ python3 -m venv .venv
 .venv/bin/python desktop/run.py
 ```
 
-Codec2 берётся из системы:
+Codec2 comes from the system:
 
-| Система | Как поставить |
+| System | How to install |
 |---------|---------------|
-| Debian/Ubuntu | `apt install libcodec2-1.2` (или `libcodec2-dev`) |
+| Debian/Ubuntu | `apt install libcodec2-1.2` (or `libcodec2-dev`) |
 | Fedora | `dnf install codec2` |
 | macOS | `brew install codec2` |
-| Windows | положить `codec2.dll` рядом с программой |
+| Windows | put `codec2.dll` next to the program |
 
-Если библиотека не найдена, клиент скажет об этом при запуске, а не молча
-останется без голоса.
+If the library is not found, the client says so at startup instead of
+silently running without voice.
 
-## Устройство программы
+## Program structure
 
-| Файл | Ответственность |
+| File | Responsibility |
 |------|-----------------|
-| `protocol.py` | форматы пакетов BLE — единственное место, где они описаны |
-| `link.py` | соединение, бесконечное переподключение, обмен |
-| `codec2.py` | обёртка нативного кодека через ctypes |
-| `audio.py` | микрофон и динамик, кадры по 20 мс |
-| `client.py` | ядро: состояние сети, голос, файлы, вызовы |
-| `config.py` | настройки и PIN-коды устройств в домашнем каталоге |
-| `ui/` | окно на PySide6: вкладки, радар, карта, тема |
+| `protocol.py` | BLE packet formats — the only place where they are described |
+| `link.py` | connection, endless reconnection, data exchange |
+| `codec2.py` | wrapper around the native codec via ctypes |
+| `audio.py` | microphone and speaker, 20 ms frames |
+| `client.py` | core: network state, voice, files, calls |
+| `config.py` | settings and device PIN codes in the home directory |
+| `ui/` | PySide6 window: tabs, radar, map, theme |
 
-Ядро не зависит от Qt: всю логику можно гонять на живом устройстве без окна —
-именно так она и проверялась.
+The core does not depend on Qt: all the logic can be run against a live device
+without a window — that is exactly how it was tested.
 
-## Что стоит знать
+## Good to know
 
-- **PIN спрашивается один раз** на устройство и запоминается. Если устройство
-  его отвергнет, сохранённый забывается и клиент спросит заново.
-- **При выходе соединение разрывается принудительно**, в том числе по Ctrl+C.
-  Брошенное соединение устройство держит до супервизорного таймаута и всё это
-  время не рекламируется — снаружи выглядит как «рация пропала».
-- **Голос идёт пакетами по 80 мс** (четыре кадра Codec2). Перед
-  воспроизведением копится буфер примерно на четверть секунды, иначе речь
-  рвётся на каждом опоздании пакета.
-- **Своих координат у настольного клиента нет**: на вкладке карты их задают
-  вручную, и они же уходят устройству, когда оно их запрашивает для маяка.
+- **The PIN is asked once** per device and remembered. If the device
+  rejects it, the saved one is forgotten and the client asks again.
+- **On exit the connection is closed forcibly**, including on Ctrl+C.
+  The device keeps an abandoned connection until the supervision timeout and
+  does not advertise during all that time — from outside it looks like "the radio vanished".
+- **Voice goes in 80 ms packets** (four Codec2 frames). Before
+  playback a buffer of about a quarter second is collected, otherwise speech
+  breaks up every time a packet is late.
+- **The desktop client has no coordinates of its own**: they are entered manually
+  on the map tab, and the same ones are sent to the device when it asks for them for a beacon.
 
-## Проверено на живой паре устройств
+## Tested on a live pair of devices
 
-| Что | Результат |
+| What | Result |
 |-----|-----------|
-| Поиск, подключение, чтение настроек | работает, подключение ~3 с |
-| Текст с компьютера в эфир | доставлен второй плате |
-| Текст из эфира на компьютер | принят, отправитель распознан |
-| Голос с компьютера в эфир | 17 пакетов приняты платой |
-| Голос из эфира | 20 из 20, декодируется в звук |
-| Маяк | абонент появился в списке и на радаре |
+| Scan, connect, read settings | works, connecting takes ~3 s |
+| Text from the computer to the air | delivered to the second board |
+| Text from the air to the computer | received, sender recognized |
+| Voice from the computer to the air | 17 packets received by the board |
+| Voice from the air | 20 of 20, decodes to audio |
+| Beacon | the peer appeared in the list and on the radar |
 
-Адрес абонента берётся из маяка (`PEER_SEEN`) и используется как есть —
-это тот же порядок байтов, в котором его ждёт устройство. Строку из
-диагностической консоли прошивки подставлять нельзя: там адрес печатается
-как 16-битное значение, то есть с обратным порядком байтов.
+The peer address is taken from the beacon (`PEER_SEEN`) and used as is —
+it is the same byte order the device expects. Do not substitute the string
+from the firmware's diagnostic console: there the address is printed
+as a 16-bit value, i.e. with the byte order reversed.
 
-## Набор тестов на живой паре
+## Test suite on a live pair
 
 ```bash
 PYTHONPATH=firmware/test/harness/vendor \
     .venv/bin/python desktop/tests/test_live.py [--only text,voice]
 ```
 
-Слева компьютер с клиентом, подключённый по BLE к своей плате; справа вторая
-плата с тестовой консолью в роли корреспондента. Проверяется весь путь:
-ядро клиента, BLE, радио и обратно.
+On the left, a computer with the client, connected over BLE to its own board; on the right, a second
+board with the test console acting as the correspondent. The whole path is checked:
+client core, BLE, radio and back.
 
-Девять блоков, 28 проверок: связь и чтение настроек, текст в обе стороны с
-подтверждением и кириллицей, голос в обе стороны, вызовы всех видов с приёмом
-и отклонением, маяки и адресация абонентов, передача файла, смена канала и
-мощности, три цикла переподключения, работа под встречным трафиком.
+Nine blocks, 28 checks: link and reading settings, text in both directions with
+confirmation and Cyrillic, voice in both directions, calls of every kind with accept
+and decline, beacons and peer addressing, file transfer, channel and
+power change, three reconnection cycles, operation under opposing traffic.
 
-Блок настроек проверяет смену канала не по ответу устройства, а по эфиру:
-после перехода на другой канал корреспондент перестаёт слышать клиента, а
-после возврата снова слышит.
+The settings block checks the channel change not by the device's reply but over the air:
+after switching to another channel the correspondent stops hearing the client, and
+after switching back hears it again.

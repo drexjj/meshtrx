@@ -167,7 +167,7 @@ The radio can be connected to an Android phone by wire through an OTG adapter, a
 
 While the radio is on the cable, you can turn Bluetooth off on the phone — the link stays up. The radio itself keeps quiet on Bluetooth while on the cable: it does not announce itself and does not accept connections. Unplug the cable, and 15 seconds later Bluetooth comes back on the radio and the phone connects over it as usual.
 
-**Computer.** Connect the radio with a USB cable and press "Искать" (Search): the first line in the list is "MeshTRX по USB". No PIN here either. On Windows the V3 needs the Silicon Labs CP210x driver — Windows usually installs it itself; the V4 works without a driver.
+**Computer.** Connect the radio with a USB cable and press "Scan": the first line in the list is "MeshTRX via USB". No PIN here either. On Windows the V3 needs the Silicon Labs CP210x driver — Windows usually installs it itself; the V4 works without a driver.
 
 **If the radio does not show up.** Some USB cables only charge and carry no data — use the one you flashed the radio with. Check that OTG is enabled in the phone settings, if there is such an option.
 

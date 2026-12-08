@@ -1,117 +1,96 @@
-# MeshTRX — Руководство пользователя
+# MeshTRX — User Guide
 
-> Android 4.4.40 | iPhone 1.0.4 | Компьютер 1.2.1 | Прошивка 4.4.42 | Обновлено: 2026-11-19
-
----
-
-## Содержание
-
-1. [Обзор](#обзор)
-2. [Аппаратура](#аппаратура)
-3. [Первое подключение](#первое-подключение)
-3.1. [Подключение по кабелю](#4-подключение-по-кабелю-usb-и-otg)
-3.2. [Настольный клиент](#настольный-клиент-windows-linux-macos)
-4. [Главный экран](#главный-экран)
-5. [Голосовая связь (PTT)](#голосовая-связь-ptt)
-6. [Режимы прослушивания](#режимы-прослушивания)
-7. [Система вызовов](#система-вызовов)
-8. [Текстовые сообщения](#текстовые-сообщения)
-9. [Передача файлов](#передача-файлов)
-10. [Карта и радар](#карта-и-радар)
-11. [Настройки](#настройки)
-11.1. [Шифрование эфира](#шифрование-эфира)
-12. [Режим ретранслятора](#режим-ретранслятора)
-13. [Кнопка на устройстве](#кнопка-на-устройстве)
-14. [Индикация](#индикация)
-15. [Технические характеристики](#технические-характеристики)
+> Android 4.4.40 | iPhone 1.0.4 | Desktop 1.2.1 | Firmware 4.4.42 | Updated: 2026-11-19
 
 ---
 
-## Обзор
+## Contents
 
-**MeshTRX** — децентрализованная голосовая mesh-сеть на LoRa + BLE. Два (или более) устройства Heltec WiFi LoRa 32 связываются по LoRa на расстоянии до 5+ км. К каждому устройству по Bluetooth подключается телефон (Android или iPhone) либо компьютер с настольным клиентом.
+1. [Overview](#overview)
+2. [Hardware](#hardware)
+3. [First connection](#first-connection)
+3.1. [Connecting by cable](#4-connecting-by-cable-usb-and-otg)
+3.2. [Desktop client](#desktop-client-windows-linux-macos)
+4. [The main screen](#the-main-screen)
+5. [Voice (PTT)](#voice-ptt)
+6. [Listening modes](#listening-modes)
+7. [Calls](#calls)
+8. [Text messages](#text-messages)
+9. [File transfer](#file-transfer)
+10. [Map and radar](#map-and-radar)
+11. [Settings](#settings)
+11.1. [Traffic encryption](#traffic-encryption)
+12. [Repeater mode](#repeater-mode)
+13. [The button on the device](#the-button-on-the-device)
+14. [Indicators](#indicators)
+15. [Specifications](#specifications)
 
-MeshTRX — независимый проект, с Meshtastic он не связан. Платы те же, но протокол свой: рации MeshTRX не видят ноды Meshtastic, и наоборот.
+---
+
+## Overview
+
+**MeshTRX** is a decentralised voice mesh network over LoRa and BLE. Two or more Heltec WiFi LoRa 32 devices talk to each other over LoRa at ranges of 5 km and beyond. Each device connects over Bluetooth to a phone (Android or iPhone) or to a computer running the desktop client.
+
+MeshTRX is an independent project, not affiliated with Meshtastic. The boards are the same but the protocol is different: MeshTRX radios do not see Meshtastic nodes, and the other way round.
 
 ```
-[Телефон A] <--BLE--> [Heltec A] <--LoRa 868МГц--> [Heltec B] <--BLE--> [Компьютер B]
+[Phone A] <--BLE--> [Heltec A] <--LoRa 868 MHz--> [Heltec B] <--BLE--> [Computer B]
 ```
 
-### Что можно делать
+### What you can do
 
-- Голосовая связь в режиме PTT или VOX
-- Текстовые сообщения (до 84 символов)
-- Передача фото и файлов (до 100 КБ)
-- Отображение станций на карте и тактическом радаре
-- Общие, личные и групповые вызовы
-- Режим ретранслятора с WiFi-мониторингом
-- 23 канала в диапазоне 863–870 МГц (на платах V3 433 МГц — 5 каналов 433 МГц)
-- Работа с телефона (Android, iPhone) или с компьютера (Windows, Linux, macOS)
+- Voice in PTT or VOX mode
+- Text messages (up to 84 characters)
+- Photos and files (up to 100 KB)
+- Stations on a map and on a tactical radar
+- Broadcast, private and group calls
+- Repeater mode with WiFi monitoring
+- 23 channels in the 863–870 MHz band (5 channels at 433 MHz on 433 MHz V3 boards)
+- Use it from a phone (Android) or a computer (Windows, Linux, macOS)
 
 ---
 
-## Аппаратура
+## Hardware
 
-### Устройство: Heltec WiFi LoRa 32 (V3 или V4)
+### Device: Heltec WiFi LoRa 32 (V3 or V4)
 
-| Параметр | Значение |
-|----------|----------|
+| Parameter | Value |
+|-----------|-------|
 | MCU | ESP32-S3 (WiFi + BLE 5.0) |
 | LoRa | Semtech SX1262 |
-| Дисплей | OLED 128x64 (I2C) |
-| Диапазон | 863–870 МГц (EU868); V3 на 433 МГц — 433,075–434,79 МГц |
-| Питание | USB-C или LiPo аккумулятор |
-| Мощность TX | 1–22 дБм (настраивается) |
+| Display | OLED 128x64 (I2C) |
+| Band | 863–870 MHz (EU868); 433 MHz V3 — 433.075–434.79 MHz |
+| Power | USB-C or LiPo battery |
+| TX power | 1–22 dBm (configurable) |
 
-Поддерживаются обе ревизии платы. Прошивка у них **разная** — берите файл,
-в имени которого указана ваша:
+Both board revisions are supported. Their firmware is **different** — take the file whose name matches yours:
 
-| Плата | Что внутри | Файл прошивки |
-|-------|-----------|---------------|
-| V3 | SX1262 без внешнего усилителя | `firmware-v3-<версия>.bin` |
-| V3 на 433 МГц | то же, исполнение на 433 МГц | `firmware-v3-433-<версия>.bin` |
-| V4 rev 4.2 | усилитель GC1109 | `firmware-v4-<версия>.bin` |
-| V4 rev 4.3 | усилитель KCT8103L | `firmware-v4.3-<версия>.bin` |
+| Board | What is inside | Firmware file |
+|-------|----------------|---------------|
+| V3 | SX1262, no external amplifier | `firmware-v3-<version>.bin` |
+| V3 433 MHz | same, 433 MHz version | `firmware-v3-433-<version>.bin` |
+| V4 rev 4.2 | GC1109 amplifier | `firmware-v4-<version>.bin` |
+| V4 rev 4.3 | KCT8103L amplifier | `firmware-v4.3-<version>.bin` |
 
-Ревизия напечатана мелким шрифтом на обратной стороне платы, у разъёма GPS: надпись вида «HTIT-WB32LAF V4.3».
-Прошивка от чужой ревизии запустится, но усилитель будет управляться не тем
-выводом: устройство станет слышать хуже или не выйдет в эфир вовсе.
+The revision is printed in small type on the back of the board, next to the GPS connector, as “HTIT-WB32LAF V4.3” or similar. Firmware for the wrong revision will boot, but the amplifier will be driven from the wrong pin: the device will hear poorly or will not transmit at all.
 
-**Платы на 433 МГц (с версии 4.4.34, пока бета).** Heltec V3 выпускается и в
-исполнении на 433 МГц — у него своя прошивка `firmware-v3-433`. Она работает в
-диапазоне LPD: 5 каналов 433,225–434,425 МГц с шагом 300 кГц, мощность не
-больше 10 дБм (10 мВт). Приложение узнаёт диапазон у рации и само показывает
-нужные каналы. Рации на 433 и на 868 МГц друг друга не слышат: у всей группы
-должны быть платы одного диапазона. Антенна нужна на 433 МГц.
+**433 MHz boards (since 4.4.34, beta).** Heltec V3 also comes in a 433 MHz version, and it has its own firmware, `firmware-v3-433`. It uses the LPD band: 5 channels from 433.225 to 434.425 MHz, 300 kHz apart, at no more than 10 dBm (10 mW). The app asks the radio for its band and shows the matching channels. Radios on 433 and on 868 MHz cannot hear each other, so the whole group needs boards of the same band. Use a 433 MHz antenna.
 
-### Что нужно
+### What you need
 
-- 2+ устройства Heltec WiFi LoRa 32 (V3 или V4)
-- на каждое устройство — телефон на Android 8 или новее, iPhone **или**
-  компьютер с настольным клиентом
-- USB-C кабель для прошивки
-- антенна на диапазон платы (868 или 433 МГц), прикрученная до подачи питания: передача без антенны
-  выводит из строя выходной каскад
-- по желанию — аккумулятор Li-Po 3,7 В с разъёмом JST 1,25 мм и корпус. Плата
-  та же, что у Meshtastic, поэтому подходят корпуса для неё. Для V3 удобен
-  [H1 Case](https://www.printables.com/model/741974-h1-case-for-heltec-v3-running-meshtastic)
-  — проверен автором проекта
+- 2 or more Heltec WiFi LoRa 32 devices (V3 or V4)
+- for each device — a phone with Android 8 or newer, an iPhone **or** a computer with the desktop client
+- a USB-C cable for flashing
+- an antenna for the board's band (868 or 433 MHz), screwed on before power is applied: transmitting without an antenna destroys the output stage
+- optionally, a 3.7 V Li-Po battery with a JST 1.25 mm connector and a case. The board is the same one Meshtastic uses, so Meshtastic cases fit. For V3 the [H1 Case](https://www.printables.com/model/741974-h1-case-for-heltec-v3-running-meshtastic) works well — the project author uses it
 
 ---
 
-## Первое подключение
+## First connection
 
-### 1. Прошивка устройства
+### 1. Flashing the device
 
-Проще всего — прошить прямо из браузера: откройте [страницу прошивки](/flash/)
-в Chrome или Edge, подключите устройство по USB и выберите свою ревизию платы.
-Если на плате раньше стоял Meshtastic или MeshCore, отметьте **«Стереть плату
-полностью»**: их остатки в памяти мешают подключению по Bluetooth — телефон
-подключается и сразу отключается. Если это уже случилось, после прошивки с
-полным стиранием удалите плату в настройках Bluetooth телефона и подключитесь из
-приложения.
-Готовые файлы лежат на [странице загрузки](/download/), если хотите прошивать
-своими средствами (см. таблицу ревизий выше). Из исходников:
+The simplest way is to flash straight from the browser: open the [flashing page](/flash/) in Chrome or Edge, connect the device over USB and pick your board revision. If the board used to run Meshtastic or MeshCore, tick **“Erase the whole board”**: their leftovers in memory break the Bluetooth connection — the phone connects and drops at once. If that has already happened, flash with full erase, then remove the board in the phone's Bluetooth settings and connect from the app. Ready-made files are on the [download page](/download/) if you prefer to flash with your own tools (see the revision table above). From source:
 
 ```bash
 cd firmware
@@ -120,68 +99,47 @@ pio run -e heltec_wifi_lora_32_V4  --target upload --upload-port /dev/ttyUSB0   
 pio run -e heltec_wifi_lora_32_V43 --target upload --upload-port /dev/ttyUSB0   # V4 rev 4.3
 ```
 
-**Если браузер не видит плату** или прошивка не начинается, переведите плату в
-режим загрузки: зажмите кнопку **PRG**, нажмите и отпустите **RST**, затем
-отпустите **PRG**. Особенно это касается V4: у неё USB встроен в процессор, и
-зависшая программа на плате может не отвечать компьютеру. В этом режиме
-прошивается любая плата, даже если после неудачной прошивки она «не включается».
+**If the browser does not see the board** or flashing does not start, put the board into download mode: hold **PRG**, press and release **RST**, then release **PRG**. This matters most for V4: its USB is built into the processor, and a hung program on the board may not answer the computer. In this mode any board can be flashed, even one that "does not turn on" after a failed flash.
 
-После обновления прошивки **обновите и приложение**: они договариваются по
-общему протоколу, и старая пара «новая прошивка + старое приложение» может
-не найти друг друга по Bluetooth.
+After updating the firmware, **update the app as well**: the two agree on a shared protocol, and the pair "new firmware + old app" may fail to find each other over Bluetooth.
 
-**Прошивка вручную, через esptool.** Понадобится, если браузерный мастер не
-подходит (нет Chrome или Edge, прошиваете с другого компьютера). Одного файла прошивки мало — после полного
-стирания на плате не остаётся ни загрузчика, ни таблицы разделов, и она уходит
-в бесконечную перезагрузку. Нужны четыре файла, каждый по своему адресу:
+**Flashing by hand, with esptool.** You will need this if the browser wizard does not suit you (no Chrome or Edge, flashing from another computer). The firmware file alone is not enough — after a full erase the board has neither a bootloader nor a partition table left, and it goes into an endless reboot loop. Four files are needed, each at its own address:
 
 ```bash
-# esptool 5.x — команда и ключи через дефисы
+# esptool 5.x — the command and flags use dashes
 esptool --chip esp32s3 --port COM3 --baud 921600 \
   write-flash -z --flash-mode dio --flash-freq 80m --flash-size 16MB \
   0x0     bootloader-v4.bin \
   0x8000  partitions-v4.bin \
   0xe000  boot_app0.bin \
-  0x10000 firmware-v4.3-<версия>.bin
+  0x10000 firmware-v4.3-<version>.bin
 
-# esptool 4.x — то же самое, но через подчёркивания
+# esptool 4.x — the same thing with underscores
 esptool.py --chip esp32s3 --port COM3 --baud 921600 \
   write_flash -z --flash_mode dio --flash_freq 80m --flash_size 16MB \
   0x0     bootloader-v4.bin \
   0x8000  partitions-v4.bin \
   0xe000  boot_app0.bin \
-  0x10000 firmware-v4.3-<версия>.bin
+  0x10000 firmware-v4.3-<version>.bin
 ```
 
-Версию покажет `esptool version`. В пятой версии команды и ключи переехали на
-дефисы, а сам вызов стал просто `esptool`; со старым написанием она откажется
-работать.
+`esptool version` tells you which one you have. In version 5 the commands and flags moved to dashes and the entry point became plain `esptool`; the old spelling is refused.
 
-Два места, где ошибаются чаще всего:
+The two mistakes people make most often:
 
-- **Загрузчик у ESP32-S3 лежит по адресу `0x0`, а не `0x1000`.** Адрес `0x1000`
-  — от старого ESP32; с ним плата включается и сразу перезагружается, по кругу.
-- **У V4 флеш на 16 МБ**, поэтому `--flash_size 16MB`. У V3 — 8 МБ, и файлы
-  загрузчика с таблицей разделов у него свои: `bootloader.bin` и
-  `partitions.bin`.
+- **On the ESP32-S3 the bootloader goes to `0x0`, not `0x1000`.** `0x1000` is the address for the older ESP32; with it the board powers up and immediately reboots, over and over.
+- **The V4 has 16 MB of flash**, hence `--flash_size 16MB`. The V3 has 8 MB and its own bootloader and partition table: `bootloader.bin` and `partitions.bin`.
 
-Все четыре файла лежат на [странице загрузки](/download/), в блоке «Ручная
-прошивка V4» под кнопками с прошивками.
+All four files sit on the [download page](/download/), in the "Flashing a V4 by hand" block under the firmware buttons.
 
 
-### 2. Установка приложения
+### 2. Installing the app
 
-**Android.** Установите MeshTRX из RuStore или скачайте APK со [страницы
-загрузки](/download/) и разрешите установку из неизвестных источников — Android
-спросит об этом сам. Все версии подписаны одним ключом, поэтому обновление
-ставится поверх предыдущего, без удаления.
+**Android.** Install MeshTRX from RuStore or download the APK from the [download page](/download/) and allow installation from unknown sources — Android will ask about this itself. Every release is signed with the same key, so an update installs over the previous one without uninstalling.
 
-**iPhone.** Приложения нет в App Store, его ставят через AltStore с бесплатным
-Apple ID: пошагово — на странице [MeshTRX для iPhone](/ios/). Подпись
-бесплатного Apple ID действует 7 дней, AltStore продлевает её сам, если
-компьютер с AltServer и iPhone в одной сети Wi-Fi.
+**iPhone.** The app is not in the App Store; it is installed through AltStore with a free Apple ID, step by step on the [MeshTRX for iPhone](/ios/) page. A free Apple ID signature lasts 7 days; AltStore renews it by itself when the computer running AltServer and the iPhone are on the same Wi-Fi.
 
-Из исходников:
+From source:
 
 ```bash
 cd android/MeshTRX
@@ -189,79 +147,45 @@ cd android/MeshTRX
 adb install -r app/build/outputs/apk/site/debug/app-site-debug.apk
 ```
 
-### 3. Подключение по BLE
+### 3. Connecting over BLE
 
-1. Откройте приложение MeshTRX
-2. Перейдите на вкладку **Настройки**
-3. Нажмите **Подключить** — начнётся сканирование
-4. Устройство появится как **MeshTRX-XXXX**
-5. PIN показан на экране устройства при включении; если экран уже погас,
-   нажмите кнопку **PRG** дольше секунды — PIN появится снова
-6. Введите PIN в приложении. Его спрашивают один раз, дальше телефон
-   подключается к этой рации сам
-7. В настройках появится **Подключено**, в шапке — значок Bluetooth
+1. Open the MeshTRX app
+2. Go to the **Settings** tab
+3. Press **Connect** — scanning starts
+4. The device appears as **MeshTRX-XXXX**
+5. The PIN is shown on the device screen at power-on; if the screen has gone dark, hold **PRG** for more than a second and the PIN appears again
+6. Enter the PIN in the app. It is asked once; after that the phone connects to this radio on its own
+7. Settings show **Connected**, and the header shows the Bluetooth icon
 
-**Если телефон не видит устройство в списке Bluetooth.** Проверьте, что и
-телефон, и устройство на свежих версиях: до 4.4.3 устройство выходило в эфир
-без имени, поэтому телефон его не видел и не показывал в списке. Обновите обе
-стороны — по отдельности не поможет. Если не помогло, выключите и включите
-питание устройства: брошенное соединение оно отпускает само, но не мгновенно.
+**If the phone does not see the device in the Bluetooth list.** Check that both the phone and the device are on recent versions: before 4.4.3 the device went on air without a name, so the phone did not show it in the list. Update both sides — updating one will not help. If that does not help, power-cycle the device: it releases an abandoned connection on its own, but not instantly.
 
-### 4. Подключение по кабелю (USB и OTG)
+### 4. Connecting by cable (USB and OTG)
 
-Рацию можно подключить к телефону Android проводом через OTG-переходник, а к
-компьютеру — обычным USB-кабелем. Нужны прошивка 4.4.38, приложение Android
-4.4.36 и программа для компьютера 1.2.0 или новее. iPhone по кабелю не
-подключается.
+The radio can be connected to an Android phone by wire through an OTG adapter, and to a computer with an ordinary USB cable. You need firmware 4.4.38, the Android app 4.4.36 and the desktop program 1.2.0 or newer. The iPhone does not connect by cable.
 
-**Телефон.** Воткните рацию через OTG-переходник. Телефон спросит, открыть ли
-для неё MeshTRX, — ответьте «Да» (можно отметить «по умолчанию», тогда больше
-не спросит). PIN не нужен: у кого в руках провод, у того и рация. Кабель
-главнее Bluetooth: если телефон был подключён по Bluetooth, он переходит на
-провод сам. В шапке вместо значка Bluetooth появится надпись **USB**, под
-позывным — модель платы.
+**Phone.** Plug the radio in through the OTG adapter. The phone asks whether to open MeshTRX for it — answer "Yes" (you can tick "use by default", then it will not ask again). No PIN is needed: whoever holds the cable holds the radio. The cable takes priority over Bluetooth: if the phone was connected over Bluetooth, it switches to the wire on its own. The header shows **USB** instead of the Bluetooth icon, and the board model under the call sign.
 
-Пока рация на кабеле, Bluetooth на телефоне можно выключить — связь не
-пропадёт. Сама рация на кабеле тоже молчит по Bluetooth: не объявляет о себе и
-не принимает подключений. Выньте кабель — через 15 секунд Bluetooth на рации
-вернётся, и телефон подключится по нему, как обычно.
+While the radio is on the cable, you can turn Bluetooth off on the phone — the link stays up. The radio itself keeps quiet on Bluetooth while on the cable: it does not announce itself and does not accept connections. Unplug the cable, and 15 seconds later Bluetooth comes back on the radio and the phone connects over it as usual.
 
-**Компьютер.** Подключите рацию USB-кабелем и нажмите «Искать»: первой в списке
-будет строка «MeshTRX по USB». PIN тоже не нужен. На Windows для V3 нужен
-драйвер CP210x от Silicon Labs — обычно Windows ставит его сама; V4 работает
-без драйвера.
+**Computer.** Connect the radio with a USB cable and press "Scan": the first line in the list is "MeshTRX via USB". No PIN here either. On Windows the V3 needs the Silicon Labs CP210x driver — Windows usually installs it itself; the V4 works without a driver.
 
-**Если рация не появляется.** Часть кабелей USB только заряжают и данных не
-передают — возьмите тот, которым прошивали рацию. Проверьте, что OTG включён в
-настройках телефона, если там есть такой пункт.
+**If the radio does not show up.** Some USB cables only charge and carry no data — use the one you flashed the radio with. Check that OTG is enabled in the phone settings, if there is such an option.
 
 ---
 
-## Настольный клиент (Windows / Linux / macOS)
+## Desktop client (Windows / Linux / macOS)
 
-С компьютера доступно то же, что с телефона: голос, сообщения и голосовые,
-вызовы, файлы, радар, карта, шифрование эфира, поиск свободного канала,
-настройки и ретранслятор, оформление «Основное» и «Хаки». Плюс журнал
-диагностики, которого в телефоне нет. Компьютер подключается к рации по
-Bluetooth или USB-кабелем ([подключение по кабелю](#4-подключение-по-кабелю-usb-и-otg)); к одной рации в
-один момент подключается кто-то один — телефон или компьютер.
+The computer gives you everything the phone does: voice, text and voice messages, calls, files, radar, map, air encryption, the free-channel finder, settings and the repeater, plus the Main and Khaki themes. There is also a diagnostics log the phone does not have. The computer connects to the radio over Bluetooth or a USB cable ([connecting by cable](#4-connecting-by-cable-usb-and-otg)); only one of them — the phone or the computer — can be connected to a radio at a time.
 
-**Установка.** На странице [загрузок](https://meshtrx.ru/download/#desktop) —
-готовые программы для Windows, macOS (Apple M и Intel) и Linux, ставить Python
-и библиотеки не нужно.
+**Installing.** The [download page](https://meshtrx.com/download/#desktop) has ready-made apps for Windows, macOS (Apple M and Intel) and Linux — no Python or libraries needed.
 
-- Windows: при первом запуске SmartScreen предупредит о неизвестном издателе —
-  «Подробнее» → «Выполнить в любом случае».
-- macOS: распакуйте архив, затем правой кнопкой по MeshTRX → «Открыть» →
-  «Открыть»; разрешите Bluetooth и микрофон.
-- Linux: распакуйте и запустите `MeshTRX`; нужен включённый Bluetooth (BlueZ).
+- Windows: on first launch SmartScreen warns about an unknown publisher — "More info" → "Run anyway".
+- macOS: unzip, then right-click MeshTRX → Open → Open; allow Bluetooth and microphone access.
+- Linux: unpack and run `MeshTRX`; Bluetooth (BlueZ) must be on.
 
-Цифры на вкладках «Голос» и «Сообщения» — пропущенные вызовы и непрочитанные
-сообщения, как в телефоне. Голосовое сообщение записывается, пока держите
-кнопку с микрофоном; двойной щелчок по голосовому — прослушать. Новую версию
-программа покажет в настройках: «Проверить обновления».
+Numbers on the Voice and Messages tabs are missed calls and unread messages, as on the phone. A voice message records while you hold the microphone button; double-click a voice message to play it. The app reports a new version under Settings → Check for updates.
 
-Запустить из исходников (для разработчиков):
+Running from source (for developers):
 
 ```bash
 python3 -m venv .venv
@@ -269,781 +193,662 @@ python3 -m venv .venv
 .venv/bin/python desktop/run.py
 ```
 
-Так клиенту нужна системная библиотека Codec2 (`libcodec2` в Linux и macOS,
-`codec2.dll` рядом с программой в Windows); в готовых программах она уже внутри.
+Run this way, the client needs the system Codec2 library (`libcodec2` on Linux and macOS, `codec2.dll` next to the program on Windows); the ready-made apps have it built in.
 
-Передача голоса — удержание кнопки мышью или пробелом, с тем же пределом в 10
-секунд и тем же обратным отсчётом, что в телефоне. Подробности и разбор
-устройства программы — в [desktop/README.md](../desktop/README.md).
+To transmit, hold the button with the mouse or press the space bar — with the same ten-second limit and the same countdown as on the phone. Details and a walk-through of the program are in [desktop/README.md](../desktop/README.md).
 
 ---
 
-## Главный экран
+## The main screen
 
-Экран собран под то, как рацией пользуются на самом деле: наверх смотрят, а
-нажимают внизу. Поэтому сверху вниз идут сводка о сети, режимы приёма, список
-последних вызовов, выбор адресата, строка состояния и только потом — кнопка
-**Говорить**, у самого низа, под большим пальцем. У настоящих раций кнопка
-вынесена на боковую грань и нажимается не глядя; на телефоне такого нет, и
-единственное, что можно сделать, — не заставлять тянуться к середине экрана.
+The screen is laid out around how a radio is actually used: you look at the top
+and press at the bottom. So from top to bottom it goes network summary, listening
+modes, recent calls, who you are talking to, status line — and only then the
+**Talk** button, right at the bottom, under your thumb. Real radios put the
+button on the side where it is pressed without looking; a phone has nothing like
+that, and the one thing that can be done is not making you reach for the middle
+of the screen.
 
-### Сводка о сети
+### Network summary
 
-Две строки над всем остальным отвечают на вопрос «с кем я вообще сейчас на
-связи»:
+Two lines above everything else answer the question "who am I actually in touch
+with right now":
 
 ```
-слышно 3 станции · ретранслятор TX-C4C8 (-71 dBm)
-последний: ANDREY, 2 мин назад · -88 dBm, SNR 7
+3 stations heard · repeater TX-C4C8 (-71 dBm)
+last: ANDREY, 2 min ago · -88 dBm, SNR 7
 ```
 
-- **сколько станций слышно** — те, от кого приходили маяки или передачи за
-  время жизни абонента из настроек (по умолчанию час). Станция, замолчавшая
-  давно, в счёт не идёт: она в сети уже не участвует;
-- **ретранслятор** — отдельной строкой, с уровнем сигнала до него. Это главное,
-  что стоит знать перед разговором: если ретранслятор слышно, ваш голос
-  дотянется дальше собственной слышимости. Рация в режиме ретранслятора
-  помечает себя в маяке сама, приложению не нужно ничего настраивать;
-- **последнее движение в эфире** — кто выходил на связь, как давно и с каким
-  уровнем. По уровню видно не только «слышал», но и «дотянется ли ответ»:
-  −60 дБм это запас, −110 это предел.
+- **stations heard** — those whose beacons or transmissions arrived within the
+  peer lifetime from the settings (an hour by default). A station that went
+  quiet long ago is not counted: it is no longer part of the network;
+- **repeater** — on its own, with the signal level to it. That is the main thing
+  worth knowing before you speak: if the repeater is audible, your voice will
+  reach beyond your own coverage. A radio in repeater mode marks itself in its
+  beacon, so nothing needs configuring in the app;
+- **last movement on air** — who came on, how long ago, and at what level. The
+  level tells you not just "heard" but "will the answer make it back":
+  -60 dBm is margin, -110 dBm is the edge.
 
-Если вместо числа стоит **≥0 дБм**, это не сбой и не отсутствие сигнала, а
-наоборот: станция так близко, что шкала кончилась. Приёмник считает уровень как
-минус половину беззнакового числа, поэтому выше нуля подняться не может —
-раньше в этом месте показывался голый ноль, и его читали ровно наоборот.
+If you see **≥0 dBm** instead of a number, that is not a failure and not a
+missing signal but the opposite: the station is so close that the scale ran out.
+The receiver computes the level as minus half an unsigned number, so it cannot
+go above zero — previously a bare zero was shown here, and people read it the
+other way round.
 
-Позывного и канала здесь нет намеренно — они строкой выше, в шапке приложения.
-
----
-
-## Голосовая связь (PTT)
-
-### Кодек
-
-Используется **Codec2 3200 bps** — обеспечивает разборчивую речь при минимальном использовании радиоканала.
-
-| Параметр | Значение |
-|----------|----------|
-| Битрейт | 3200 bps |
-| Фрейм | 20 мс / 8 байт |
-| Пакет | 4 фрейма = 32 байта = 80 мс |
-| LoRa-пакет | 39 байт (7 заголовок + 32 аудио) |
-| Время в эфире | ~53 мс |
-
-Задержка складывается из нескольких мест. Первое неустранимо: пока не набралось
-80 мс речи, отправлять нечего — это нижняя граница, заданная размером пакета.
-Дальше добавляется передача в устройство по Bluetooth (интервал соединения
-30–50 мс), время пакета в эфире, обратный путь по Bluetooth и буфер
-воспроизведения. Сквозную задержку на живом железе мы не мерили, поэтому числа
-здесь не приводим: разговор идёт как по рации — сказал, отпустил, дождался
-ответа.
-
-### Сколько можно говорить: предел 10 секунд
-
-Одна передача занимает канал целиком. LoRa работает в полудуплексе: пока
-кто-то говорит, остальные не могут ни ответить, ни позвать на помощь — их
-просто не слышно. Поэтому длительность речи ограничена **десятью секундами**
-во всех режимах:
-
-| Где | Что происходит на десятой секунде |
-|-----|-----------------------------------|
-| Удержание кнопки (PTT) | передача прекращается сама, на кнопке идёт обратный отсчёт; чтобы продолжить, отпустите кнопку и нажмите заново |
-| Голосовая активация (VOX) | то же самое, с тем же отсчётом на кнопке; чтобы продолжить, сделайте паузу — передача начнётся с новой фразы |
-| Голосовое сообщение в чате | запись останавливается, сообщение уходит как есть |
-| Адресный голос | то же самое: пишется до 10 секунд и отправляется файлом |
-
-Предел продублирован в самом устройстве, а не только в приложении: если
-телефон завис или кнопка залипла, рация всё равно замолчит на десятой секунде
-и освободит канал. На экране устройства при этом появится `LIMIT 10s`.
-
-Говорить дольше — просто нажать кнопку ещё раз. Пауза между передачами нужна
-и по существу: за это время собеседник успевает ответить, а сеть — пропустить
-чужие сообщения и вызовы.
-
-### Режим PTT (Push-To-Talk)
-
-1. Убедитесь что переключатель **PTT/VOX** в положении **PTT**
-2. Нажмите и **удерживайте** большую круглую кнопку
-3. Говорите — статус покажет **● передача… осталось N с**
-4. Отпустите кнопку — передача прекратится
-5. Собеседник услышит короткий двухтональный сигнал окончания передачи
-   (его можно выключить в настройках, раздел «Аудио»)
-
-Если не отпустить, на десятой секунде передача завершится сама.
-
-### Режим VOX (голосовая активация)
-
-1. Переключите **PTT/VOX** в положение **VOX**
-2. Передача начнётся автоматически при обнаружении голоса
-3. Статусы: `...` (атака) → `>>> TX <<<` (передача) → `TX (пауза)` (затухание)
-
-**Настройки VOX** (вкладка Настройки):
-- **Порог VOX** (0–5000) — чувствительность, чем ниже тем чувствительнее
-- **Задержка VOX** (200–2000 мс) — пауза перед окончанием передачи
-
-### Громкая связь
-
-Кнопка динамика (справа сверху от PTT кнопки):
-- **Зелёная** — динамик включён (по умолчанию)
-- **Серая** — динамик выключен (звук через наушник)
-
-### Шумоподавление (PTT RMS)
-
-В настройках слайдер **PTT RMS** (0–1000):
-- **0** — отключено (передаётся всё, по умолчанию)
-- **50–300** — лёгкая фильтрация фонового шума
-- **300+** — агрессивная фильтрация (только громкая речь)
-
-### Громкость приёма
-
-Слайдер **Громкость приёма** в настройках (50%–300%, по умолчанию 200%).
+Call sign and channel are deliberately absent here — they sit one line above, in
+the app's header.
 
 ---
 
-## Режимы прослушивания
+## Voice (PTT)
 
-На PTT экране вверху две кнопки:
+### Codec
 
-| Режим | Описание |
-|-------|----------|
-| **Слушать всех** | Слышите все передачи на канале |
-| **Только мои** | Слышите только адресованные вам вызовы |
+**Codec2 at 3200 bps** — intelligible speech at minimal use of the radio channel.
 
-Выбранный режим подсвечен.
+| Parameter | Value |
+|-----------|-------|
+| Bitrate | 3200 bps |
+| Frame | 20 ms / 8 bytes |
+| Packet | 4 frames = 32 bytes = 80 ms |
+| LoRa packet | 39 bytes (7 header + 32 audio) |
+| Time on air | ~53 ms |
+
+The delay comes from several places. The first cannot be removed: until 80 ms of
+speech has accumulated there is nothing to send — that is the floor, set by the
+packet size. On top of it come the Bluetooth hop to the device (connection
+interval 30–50 ms), the packet's time on air, the Bluetooth hop back and the
+playback buffer. We have not measured the end-to-end delay on real hardware, so
+no figure is given here: a conversation goes the way it goes on a radio — speak,
+release, wait for the answer.
+
+### How long you may talk: the ten-second limit
+
+A single transmission takes the whole channel. LoRa is half-duplex: while somebody is talking, the others can neither answer nor call for help — they simply are not heard. So speech is limited to **ten seconds** in every mode:
+
+| Where | What happens at the tenth second |
+|-------|----------------------------------|
+| Holding the button (PTT) | transmission stops by itself, the button shows a countdown; to continue, release it and press again |
+| Voice activation (VOX) | the same, with the same countdown; to continue, pause — transmission restarts with the new phrase |
+| Voice message in chat | recording stops and the message is sent as it is |
+| Addressed voice | the same: up to 10 seconds are recorded and sent as a file |
+
+The limit is duplicated inside the device itself, not just in the app: if the phone freezes or the button sticks, the radio still falls silent at the tenth second and frees the channel. `LIMIT 10s` appears on the device screen.
+
+To talk longer, simply press again. The pause between transmissions is useful in itself: it gives the other side time to answer and lets the network carry other people's messages and calls.
+
+### PTT mode (push-to-talk)
+
+1. Make sure the **PTT/VOX** switch is set to **PTT**
+2. Press and **hold** the large round button
+3. Speak — the status shows **● transmitting… N s left**
+4. Release the button and transmission stops
+5. The other side hears a short two-tone end-of-transmission signal (it can be turned off in Settings, the "Audio" section)
+
+If you do not release it, transmission ends by itself at the tenth second.
+
+### VOX mode (voice activation)
+
+1. Set the **PTT/VOX** switch to **VOX**
+2. Transmission starts automatically when speech is detected
+3. States: `...` (attack) → `>>> TX <<<` (transmitting) → `TX (pause)` (hangtime)
+
+**VOX settings** (Settings tab):
+- **VOX threshold** (0–5000) — sensitivity; the lower the value, the more sensitive
+- **VOX delay** (200–2000 ms) — the pause before transmission ends
+
+### Loudspeaker
+
+The speaker button (top right of the PTT button):
+- **Green** — speaker on (default)
+- **Grey** — speaker off (sound through the earpiece)
+
+### Noise gate (PTT RMS)
+
+The **PTT RMS** slider in the settings (0–1000):
+- **0** — off (everything is transmitted, default)
+- **50–300** — light filtering of background noise
+- **300+** — aggressive filtering (loud speech only)
+
+### Receive volume
+
+The **Receive volume** slider in the settings (50%–300%, 200% by default).
 
 ---
 
-## Система вызовов
+## Listening modes
 
-### Кому говорить и кого вызывать
+Two buttons at the top of the PTT screen:
 
-Над кнопкой **Говорить** — строка адресата. Кнопка **@** слева открывает список
-станций: выберите абонента или **Общий канал**. От адресата зависит, что делают
-кнопки рядом:
+| Mode | Description |
+|------|-------------|
+| **Listen all** | You hear every transmission on the channel |
+| **My calls only** | You hear only calls addressed to you |
 
-| Адресат | Кнопка с колокольчиком | Кнопка «Говорить» |
-|---------|------------------------|-------------------|
-| **Общий канал** | общий вызов: всех на канале зовут сигналом | голос всем сразу, в реальном времени |
-| **Абонент** | личный вызов этому абоненту | голосовое этому абоненту: пишется до 10 секунд и уходит с отметкой о доставке |
-
-Входящий вызов открывает отдельный экран с кнопками **ПРИНЯТЬ** / **ОТКЛОНИТЬ**.
-Создание групп пока в разработке.
-
-### Последние вызовы
-
-Внизу PTT экрана — скроллируемый список последних вызовов:
-- Показывает уникальные записи (дубли заменяются)
-- Направление: → исходящий, ← входящий
-- Цвет по типу: синий (общий), зелёный (личный), жёлтый (группа)
-- Нажатие — повторный вызов
-
-### Счётчики на вкладках
-
-Красная цифра на вкладке **PTT** — сколько вызовов пропущено: вызов закончился, а вы его не приняли и не отклонили. Цифра на вкладке **Чат** — сколько пришло сообщений (текстовых и голосовых), пока чат не был открыт. Цифра пропадает, когда открываете вкладку.
+The selected mode is highlighted.
 
 ---
 
-## Текстовые сообщения
+## Calls
 
-### Отправка
+### Who you talk to and who you call
 
-1. Перейдите на вкладку **Чат**
-2. Введите текст (до 84 символов)
-3. Нажмите кнопку отправки со стрелкой
-4. По умолчанию — broadcast на канал
+Above the **Talk** button is the addressee line. The **@** button on the left opens the list of stations: pick a station or **General channel**. The addressee decides what the buttons next to it do:
 
-### Адресная отправка
+| Addressee | Bell button | "Talk" button |
+|-----------|-------------|---------------|
+| **General channel** | broadcast call: everyone on the channel is alerted | voice to everyone at once, in real time |
+| **A station** | private call to that station | a voice message to that station: up to 10 seconds, sent with a delivery mark |
 
-1. Нажмите кнопку **@** рядом с полем ввода
-2. Выберите получателя из списка
-3. Над полем ввода появится **Кому: [имя]**
-4. Сообщение получит только адресат
+An incoming call opens a separate screen with **ACCEPT** / **REJECT**. Groups are still in development.
 
-Рядом со временем у адресного сообщения стоит отметка:
+### Recent calls
 
-| Отметка | Что значит |
+At the bottom of the PTT screen there is a scrollable list of recent calls:
+- Shows unique entries (duplicates replace each other)
+- Direction: → outgoing, ← incoming
+- Colour by type: blue (broadcast), green (private), yellow (group)
+- Tap to call again
+
+### Tab counters
+
+A red number on the **PTT** tab shows how many calls you missed: the call ended and you neither accepted nor declined it. The number on the **Chat** tab shows how many messages (text and voice) arrived while the chat was not open. The number goes away when you open the tab.
+
+---
+
+## Text messages
+
+### Sending
+
+1. Go to the **Chat** tab
+2. Type your text (up to 84 characters)
+3. Press the send button with the arrow
+4. By default this is a broadcast to the channel
+
+### Addressed messages
+
+1. Press the **@** button next to the input field
+2. Pick a recipient from the list
+3. **To: [name]** appears above the input field
+4. Only the addressee receives the message
+
+An addressed message carries a mark next to its time:
+
+| Mark | Meaning |
 |---|---|
-| ⏳ | ждём ответа от рации адресата |
-| ✓ (зелёная) | доставлено: сообщение уже на телефоне адресата |
-| ✓ принято нодой | рация адресата приняла, но его телефон сейчас не подключён — сообщение ждёт на рации и появится у человека, когда он подключится |
-| ↑ | ушло в эфир, ответа нет — сообщение могло дойти, а потеряться мог сам ответ |
-| ✗ | не ушло даже на свою рацию — нажмите на сообщение, чтобы отправить снова |
+| ⏳ | waiting for the addressee's radio to answer |
+| ✓ (green) | delivered: the message is on the addressee's phone |
+| ✓ accepted by node | the addressee's radio took it, but their phone is not connected right now — the message waits on the radio and shows up once they connect |
+| ↑ | sent over the air, no answer — the message may have arrived and the answer got lost |
+| ✗ | did not even reach your own radio — tap the message to send it again |
 
-### Голосовые сообщения
+### If the phone was disconnected from the radio
 
-Справа от поля ввода — кнопка с микрофоном. Удерживайте её и говорите, отпустите —
-запись до 10 секунд уйдёт в чат. Её видно в переписке с кнопкой ▶, и прослушать
-её можно сколько угодно раз — и вам, и получателю.
+The radio keeps incoming messages while no phone is connected and hands them
+over on connect, with the time they actually arrived. Space is limited: about
+two hundred ordinary messages on a V3, several thousand on a V4. When it runs
+out, the oldest are dropped first. The buffer lives in memory and is lost when
+the radio is switched off. Requires firmware 4.4.32.
 
-- **Кому: Всем** (с прошивки 4.4.35) — запись получат все рации на канале.
-  Подтверждать её некому, поэтому рация передаёт короткую запись дважды. Рации
-  со старой прошивкой такое сообщение не примут — обновите прошивку у всей группы.
-- **Кому: [имя]** — запись получит только адресат, с отметкой о доставке, как у
-  текста.
+### Notifications
 
-### Если телефон был отключён от рации
+When the app is in the background, an incoming message raises a system
+notification. Direct and group messages are kept apart: a message addressed to
+you personally arrives with sound, one sent to everyone arrives quietly. Under
+Settings, "Message notifications", you can choose all messages, direct only, or
+switch them off.
 
-Рация хранит входящие сообщения, пока к ней не подключён телефон, и отдаёт их
-при подключении — с тем временем, когда они пришли. Место ограничено: на V3
-около двухсот обычных сообщений, на V4 — несколько тысяч. Когда место кончается,
-вытесняются самые старые. Буфер живёт в памяти и при выключении рации
-пропадает. Работает с прошивки 4.4.32.
+While the app is open there are no notifications: the messages are already in
+the chat.
 
-### Уведомления
+The split needs firmware 4.4.31 — before it the radio never told the phone whom
+a message was addressed to, so everything counts as a group message.
 
-Когда приложение свёрнуто, о входящем сообщении приходит системное уведомление.
-Личные и общие разделены: адресованное лично вам приходит со звуком, сообщение
-в общий чат — тихо. В настройках, раздел «Уведомления о сообщениях», можно
-выбрать «обо всех», «только о личных» или выключить вовсе.
+### Clearing the history
 
-Пока приложение открыто, уведомлений нет: сообщения и так видны в чате.
+The bin button in the filter row deletes the whole conversation from this phone.
+The app asks for confirmation.
 
-Разделение работает с прошивки 4.4.31 — до неё рация не сообщала телефону,
-кому адресовано сообщение, и всё считается общим.
+Messages are stored on your phone only: your correspondents keep their copies,
+and deleted ones cannot be recovered.
 
-### Очистка истории
 
-Кнопка с корзиной в строке фильтра удаляет всю переписку с этого телефона.
-Приложение спросит подтверждение.
+### Voice messages
 
-Сообщения хранятся только на вашем телефоне: у собеседников останутся свои
-копии, и вернуть удалённое нельзя.
+The button with a microphone sits to the right of the input field. Hold it and speak, release it, and a recording of up to 10 seconds goes into the chat. It shows in the conversation with a ▶ button, and both you and the recipient can play it as many times as you like.
 
-### Фильтрация
+- **To: All** (since firmware 4.4.35) — every radio on the channel gets the recording. Nobody confirms it, so the radio sends a short recording twice. Radios with older firmware drop such a message, so update the whole group.
+- **To: [name]** — only the addressee gets the recording, with a delivery mark, the same as for text.
 
-Используйте выпадающий список фильтра для просмотра сообщений от конкретного абонента или всех.
+### Filtering
+
+Use the filter drop-down to show messages from one particular station or from everyone.
 
 ---
 
-## Передача файлов
+## File transfer
 
-### Отправка фото
+### Sending a photo
 
-1. Перейдите на вкладку **Файлы**
-2. Нажмите **Фото** — откроется галерея
-3. Выберите фото — приложение само уменьшит его до 320×426 точек,
-   пережмёт в JPEG и срежет метаданные; на выходе обычно 5–20 КБ
-4. Подтвердите отправку
-5. Прогресс виден в списке
+1. Go to the **Files** tab
+2. Press **Photo** — the gallery opens
+3. Pick a photo — the app scales it down to 320×426, re-encodes it as JPEG
+   and strips the metadata; the result is usually 5–20 KB
+4. Confirm sending
+5. Progress is shown in the list
 
-### Отправка файлов
+### Sending files
 
-1. Нажмите **Файл** — откроется файловый менеджер
-2. Выберите файл (макс. 100 КБ, а для платы V3 — около 55 КБ)
-3. Передача стартует автоматически
+1. Press **File** — the file manager opens
+2. Pick a file (100 KB max; about 55 KB on a V3 board)
+3. The transfer starts automatically
 
-### Параметры передачи
+### Transfer parameters
 
-| Параметр | Значение |
-|----------|----------|
-| Макс. размер | 100 КБ в приложении; рация V3 — ~55 КБ, V4 — ~78 КБ |
-| Размер чанка | 120 байт |
-| Интервал | 100 мс |
-| Скорость | ~1.2 КБ/с |
-| 11 КБ фото | ~10 секунд |
+| Parameter | Value |
+|-----------|-------|
+| Max size | 100 KB in the app; V3 radio ~55 KB, V4 ~78 KB |
+| Chunk size | 120 bytes |
+| Interval | 100 ms |
+| Throughput | ~1.2 KB/s |
+| An 11 KB photo | ~10 seconds |
 
-Сто килобайт — это потолок для любого файла, а не размер, до которого
-дожимается снимок: подготовленное приложением фото занимает 5–20 КБ и уходит
-секунд за десять. Потолок стоит по двум причинам сразу. Первая — память
-устройства: файл целиком лежит в оперативке рации, а сверх самого файла
-прошивка держит ещё 30 КБ запаса, поэтому запрос на больший размер она
-отклоняет сразу, а не обрывает передачу на середине. Реальный предел зависит
-от платы: Heltec V3 (без PSRAM) берёт файл примерно до 55 КБ, V4 — примерно до
-78 КБ (замер на прошивке 4.4.42; в 4.4.38–4.4.40 у V3 было около 44 КБ, у V4 до
-4.4.41 — около 85 КБ: с 4.4.42 V4 собирается на новом фреймворке, он надёжнее
-работает с USB, но занимает чуть больше памяти). Вторая — эфир: канал один и полудуплексный, и
-всё время передачи остальные не могут ни поговорить, ни отправить сообщение.
-Отсюда и правило: чем меньше файл, тем меньше вы занимаете общий канал.
+The hundred kilobytes is a ceiling for any file, not the size a photo is squeezed to: a photo prepared by the app takes 5–20 KB and goes out in about ten seconds. The ceiling exists for two reasons at once. First, the device's memory: the file is held whole in the radio's RAM, and the firmware keeps another 30 KB in reserve on top of it, so a request for more is refused outright rather than dropped halfway. The real limit depends on the board: a Heltec V3 (no PSRAM) takes files up to about 55 KB, a V4 up to about 78 KB (measured on firmware 4.4.42; on 4.4.38–4.4.40 the V3 was down to about 44 KB, and up to 4.4.41 the V4 took about 85 KB: since 4.4.42 the V4 is built on a newer framework that handles USB reliably but uses a little more memory). Second, the air: the channel is single and half-duplex, and for the whole transfer nobody else can talk or send a message. Hence the rule of thumb: the smaller the file, the less of the shared channel you take.
 
-### Действия с файлами
+### What you can do with a file
 
-Нажмите на файл в списке:
-- **Поделиться** — отправить в другое приложение
-- **Повторить** — повторная отправка
-- **Удалить** — удалить из истории
+Tap a file in the list:
+- **Share** — send it to another app
+- **Retry** — send it again
+- **Delete** — remove it from the history
 
 ---
 
-## Карта и радар
+## Map and radar
 
-### Карта (OpenStreetMap)
+### Map (OpenStreetMap)
 
-- Отображает ваше местоположение и все обнаруженные станции
-- Маркеры с позывными и уровнем сигнала
-- Пунктирные линии к станциям (цвет по давности)
-- Кнопки:
-  - **Я** — центрировать на своей позиции
-  - **Все** — показать все станции
+- Shows your position and every station found
+- Markers with call signs and signal level
+- Dashed lines to the stations (colour by age)
+- Buttons:
+  - **Me** — centre on your position
+  - **All** — show every station
 
-### Радар (тактический)
+### Radar (tactical)
 
-- Работает без интернета: кольца дальности на тёмном фоне, цвета — по теме оформления
-- Компасная ориентация (реальный азимут)
-- Станции отображаются относительно вашей позиции
-- Кнопки масштаба +/− (100м–100км)
-- Кнопка переключения контраста (обычный/яркий для улицы)
-- Автомасштаб по дальней станции (5 км по умолчанию)
-- Цвет точки по давности: слышали меньше 5 минут назад — обычный цвет, 5–10
-  минут — жёлтый, дольше — красный
-- Яркость по уровню сигнала: чем слабее, тем бледнее
-- Позывной на точке, под ней — расстояние и уровень сигнала
+- Works without internet: range rings on a dark background, colours follow the theme
+- Compass orientation (true bearing)
+- Stations are drawn relative to your position
+- Zoom buttons +/− (100 m to 100 km)
+- A contrast button (normal / bright for outdoors)
+- Auto-zoom to the furthest station (5 km by default)
+- Dot colour by age: heard less than 5 minutes ago — normal colour, 5–10 minutes — yellow, longer — red
+- Brightness by signal level: the weaker, the paler
+- Call sign on the dot, distance and signal level under it
 
 ### GPS
 
-Используется Android LocationManager (работает без GMS). Обновление каждые 15 секунд. Статус GPS отображается на экране карты.
+Android LocationManager is used (works without Google services). Updates every 15 seconds. GPS status is shown on the map screen.
 
 ---
 
-## Настройки
+## Settings
 
-### Подключение
-- **Подключить/Отключить** — управление BLE соединением
-- **Новое устройство** — забыть текущее и найти новое
+### Connection
+- **Connect / Disconnect** — control the BLE connection
+- **New device** — forget the current one and find another
 
-### Позывной
-- До 8 символов, отображается в шапке и в beacon
+### Call sign
+- Up to 8 characters, shown in the header and in the beacon
 
-### Радио
-- **Канал** (0–22) — выбор рабочей частоты (863.15–869.75 МГц)
-- **Найти свободный канал** — рация проходит по всем каналам, слушает эфир и
-  показывает, где тише всего. Диапазон 868 МГц в городе людный: там работают
-  домофоны, метеостанции, счётчики, сигнализации, и занятый канал бьёт прежде
-  всего по голосу — ему нужно провести подряд десяток пакетов, тексту хватает
-  одного удачного окна. Сканирование занимает пару секунд, приём на это время
-  прерывается
-- **Сменить канал у всех** — переводит на выбранный канал всю группу разом:
-  рация рассылает команду в эфир, и все, кто её слышит (включая ретранслятор),
-  переходят одновременно через 10 секунд. Обходить каждое устройство руками не
-  нужно — а это и не всегда возможно, часть раций в этот момент у других людей.
-  Тот, кто команду не услышал, остаётся на прежнем канале; тот, кто перешёл, но
-  за две минуты никого на новом канале не услышал, сам возвращается обратно —
-  так рация не остаётся в одиночестве там, куда за ней никто не пришёл
-- **Мощность TX** (1–22 дБм) — дальность передачи
-- **Duty Cycle EU868** — ограничение 1% для соответствия EU нормам
+### Radio
+- **Channel** (0–22) — the working frequency (863.15–869.75 MHz)
+- **Find a free channel** — the radio walks through every channel, listens to the air and shows where it is quietest. The 868 MHz band is a crowded place in a city: door phones, weather stations, meters and alarms all live there, and a busy channel hits voice first — voice needs a dozen packets in a row, while text only needs one lucky gap. The scan takes a couple of seconds and reception pauses meanwhile
+- **Switch channel for everyone** — moves the whole group to the selected channel at once: the radio broadcasts the command and everyone who hears it, the repeater included, switches together after 10 seconds. No need to walk up to each device — which is not always possible anyway, since some radios are in other people's pockets. A radio that misses the command stays where it was; a radio that switched but heard nobody on the new channel for two minutes returns to the old one on its own, so it is never left alone somewhere nobody followed it
+- **TX power** (1–22 dBm) — transmission range
+- **Duty cycle EU868** — the 1% limit for EU compliance
 
-### Аудио
-- **Громкость приёма** (50–300%)
-- **PTT RMS** (0–1000) — шумоподавление
-- **Звук окончания передачи** — короткий сигнал, которым заканчивается чужая
-  речь. Можно выключить, если мешает; настройка запоминается (с версии 4.4.5)
-- **Порог VOX** (0–5000)
-- **Задержка VOX** (200–2000 мс)
+### Audio
+- **Receive volume** (50–300%)
+- **PTT RMS** (0–1000) — noise gate
+- **End-of-transmission tone** — the short signal that ends someone else's speech. It can be turned off if it gets in the way; the setting is remembered (since version 4.4.5)
+- **VOX threshold** (0–5000)
+- **VOX delay** (200–2000 ms)
 
-Тембр самого голоса не настраивается: в эфир он идёт кодеком Codec2 с
-постоянной скоростью 3200 бит/с, и «модуляции» как отдельной регулировки нет.
-Разборчивость меняют громкостью приёма и порогом PTT RMS: чем выше порог, тем
-больше тихих звуков отсекается до передачи.
+The timbre of the voice itself cannot be adjusted: it goes on air through Codec2 at a constant 3200 bps, and there is no separate "modulation" control. Intelligibility is changed with the receive volume and the PTT RMS threshold: the higher the threshold, the more quiet sound is cut off before transmission.
 
-Начиная с версии 4.4.5 все настройки этого раздела запоминаются и переживают
-перезапуск приложения. В более ранних версиях они сбрасывались к заводским
-после каждого закрытия — если подобранный порог VOX «сам собой» возвращался к
-800, дело было в этом.
+Since version 4.4.5 every setting in this section is remembered and survives an app restart. In earlier versions they were reset to factory values on every close — if a VOX threshold you had tuned "went back to 800 by itself", this was why.
 
 ### Beacon
-- Интервал отправки маячка (Никогда / 1–60 мин / 1 час). Уходит на устройство
-  сразу при выборе и хранится в нём (с прошивки 4.4.40; раньше устройство его
-  не принимало и оставалось на 5 минутах)
+- Beacon interval (Never / 1–60 min / 1 hour). Sent to the device as soon as you pick it and stored there (since firmware 4.4.40; before that the device ignored it and stayed at 5 minutes)
 
-### Список станций
-- Таймаут удаления неактивных (15 мин – 24 часа); хранится в телефоне, как и
-  срок истории файлов (с 4.4.38)
+### Station list
+- Timeout for removing inactive stations (15 min to 24 hours); stored on the phone, like the file history retention (since 4.4.38)
 
-### История файлов
-- Срок хранения (7 / 14 / 30 / 90 дней / Без ограничений)
+### File history
+- Retention (7 / 14 / 30 / 90 days / Unlimited)
 
-### Ретранслятор
-- См. раздел [Режим ретранслятора](#режим-ретранслятора)
+### Repeater
+- See [Repeater mode](#repeater-mode)
 
-### Оформление
-- Основное (сине-жёлтое) / Хаки — приложение сразу перерисовывается в выбранных цветах
+### Appearance
+- Main (blue and yellow) / Khaki — the app redraws in the chosen colours right away
 
-### Язык
-- Русский / English — переключение мгновенное
+### Language
+- Russian / English — switches instantly
 
-### Применить и сохранить
-Кнопка отправляет на устройство мощность, Duty Cycle и позывной и сохраняет их
-в нём. Маяк и списки ниже применяются сразу, кнопка для них не нужна.
+### Apply and save
+The button sends transmit power, Duty Cycle and the call sign to the device and stores them there. The beacon and the lists above apply right away and do not need the button.
 
 ---
 
-### Работа в фоне и выход
+### Background work and exit
 
-Пока приложение подключено к рации, оно работает и со свёрнутым окном: принимает
-голос, сообщения и вызовы. Об этом напоминает постоянное уведомление MeshTRX.
-Чтобы закрыть приложение совсем, нажмите в этом уведомлении **Выход**: телефон
-отключится от рации, уведомление пропадёт, приложение закроется. При следующем
-запуске оно подключится к той же рации само. Кнопка появилась в 4.4.35; в
-старых версиях приложение останавливали только через настройки Android.
+While the app is connected to the radio it keeps working with the window closed: it receives voice, messages and calls. A permanent MeshTRX notification reminds you of that. To close the app completely, press **Exit** in that notification: the phone disconnects from the radio, the notification goes away and the app closes. On the next start it connects to the same radio by itself. The button appeared in 4.4.35; older versions could only be stopped from Android settings.
 
-### Обновления
+### Updates
 
-В настройках, внизу, приложение показывает, что вышло: **«Проверить
-обновления»**. Раз в сутки оно спрашивает сайт само и, если появилась новая
-версия, пишет «Вышло приложение 4.4.13, у вас 4.4.12» и показывает кнопку
-**Скачать**. Она открывает файл на сайте; установку Android всё равно
-подтверждает у вас — обойти это нельзя.
+At the bottom of Settings the app shows what has been released: **Check for
+updates**. Once a day it asks the site on its own and, if a newer version
+exists, says "App 4.4.13 is out, you have 4.4.12" and offers a **Download**
+button. It opens the file on the site; the installation itself is still
+confirmed by you in Android — that cannot be bypassed.
 
-Версию прошивки видно в трёх местах: на экране рации при включении, в
-настройках приложения (строка «Устройство») и на странице ретранслятора, если
-рация работает ретранслятором.
+The firmware version is visible in three places: on the radio's screen at power
+on, in the app's Settings (the "Device" line), and on the repeater page if the
+radio runs as a repeater.
 
-Там же, в настройках, видно, какая прошивка стоит на вашей рации и какая вышла. Рация
-называет свою версию сама при подключении, начиная с 4.4.22; если она старше,
-строки про прошивку не будет — рации до 4.4.22 своей версии не знали.
+The same place in Settings shows which firmware your radio runs and which one is out. The
+radio reports its own version on connect, starting with 4.4.22; on older
+firmware that line is simply absent — those versions did not know their own
+number.
 
-Прошивка кнопкой не обновляется: её по-прежнему шьют с компьютера. Приложение
-только предупреждает, что вышла новее.
+Firmware is not updated by a button: it is still flashed from a computer. The
+app only warns that a newer one exists.
 
-Если интернета нет, проверка молча ничего не делает: рация нужна как раз там,
-где сети нет, и ругаться на это в каждом запуске незачем.
+With no internet the check quietly does nothing: a radio is needed exactly where
+there is no network, and complaining about it on every launch is pointless.
 
 ---
 
-### Шифрование эфира
 
-По умолчанию эфир открыт: любой человек с такой же рацией на том же канале
-слышит разговор целиком. Чтобы этого не было, задайте **кодовое слово группы**
-— «Настройки» → «Шифрование эфира».
 
-Как это работает:
+By default the air is in the clear: anyone with the same radio on the same
+channel hears the whole conversation. To change that, set a **group passphrase**
+— Settings → Traffic encryption.
 
-- рация сама выводит из кодового слова полноценный ключ; фраза никуда не
-  передаётся и в телефоне не хранится;
-- то же слово нужно ввести на **всех** рациях группы, включая ретранслятор;
-- под словом появляется **отпечаток** — четыре знака. Он одинаков у всех, у кого
-  ключ совпал, поэтому сверять ключ можно вслух, не диктуя само слово;
-- вывод ключа занимает около трёх секунд — это нормально, так устроена защита от
-  перебора. Если ключ применился, поле с фразой очищается, а через несколько
-  секунд под ним появляется отпечаток. На прошивках до 4.4.37 с приложением
-  старше 4.4.34 отпечаток иногда появлялся только после переподключения, хотя
-  ключ уже стоял;
-- слово должно быть не короче восьми символов, и лучше, если это несколько слов:
-  короткую фразу подбирают за вечер.
+How it works:
 
-Что шифруется сейчас: **голос и текстовые сообщения**. Файлы и маяки пока идут
-открытыми — значит позывной и координаты видны постороннему. Об этом честно
-сказано здесь, чтобы вы не рассчитывали на большее, чем есть.
+- the radio itself derives a full key from the passphrase; the phrase is never
+  transmitted and is not stored on the phone;
+- the same phrase must be entered on **every** radio in the group, repeater
+  included;
+- a **fingerprint** appears below — four characters, identical on every device
+  whose key matches, so the key can be verified out loud without saying it;
+- deriving the key takes about three seconds; that delay is the protection
+  against guessing. When the key is applied the phrase field clears and the
+  fingerprint appears under it a few seconds later. With firmware before 4.4.37
+  and an app older than 4.4.34 the fingerprint sometimes showed up only after
+  reconnecting, although the key was already set;
+- the phrase must be at least eight characters, and several words are better: a
+  short one is cracked in an evening.
 
-**Если рядом говорят чужим ключом**, приложение об этом скажет: под отпечатком
-появится строка «рядом говорят, но другим ключом». Это главный признак того,
-что фразы разошлись — например, клавиатура добавила пробел в конце. Сверьте
-отпечаток на всех рациях: он совпадает только там, где совпало слово.
+What is encrypted today: **voice and text messages**. Files and beacons still
+travel in the clear, which means call signs and coordinates are visible to an
+outsider. That is stated plainly so you do not count on more than there is.
 
-**Слышать и открытый эфир.** Если вам нужен и общий незашифрованный чат, и
-разговор со своими под ключом, включите этот переключатель рядом с кодовым
-словом. Открытые сообщения снова станут видны и будут помечены красными словами «без шифра» — чтобы
-защищённое и незащищённое не выглядели одинаково. По умолчанию переключатель
-выключен, и вот почему:
+**If someone nearby uses a different key**, the app says so: a line appears
+under the fingerprint — "someone nearby uses a different key". That is the main
+sign the phrases diverged, for instance because a keyboard added a trailing
+space. Compare the fingerprint on every radio: it matches only where the phrase
+matches.
 
-**Рация с ключом не слушает открытый эфир.** Если кодовое слово задано, голос и
-сообщения без шифра отбрасываются — в том числе от своих, у кого ключ не
-поставлен или стоит старая прошивка. Иначе достаточно одной такой рации, чтобы
-разговор шёл мимо шифрования, а люди считали, что он закрыт. Поэтому ключ
-задают на всех сразу и сверяют отпечаток: он одинаков только у тех, у кого
-слово совпало.
+**Also hear unencrypted traffic.** If you need both the open shared chat and
+encrypted conversations with your own group, switch this on next to the
+passphrase. Unencrypted messages become visible again and are marked with the words "unencrypted" in red
+so that protected and unprotected do not look alike. It is off by default, and
+here is why:
 
-Ретранслятору ключ не нужен: он пересылает пакеты, не заглядывая внутрь. Если
-ретранслятор чужой, он всё равно донесёт ваш разговор, но не услышит его.
+**A radio with a key does not listen to unencrypted traffic.** Once a passphrase
+is set, unencrypted voice and messages are dropped — including from your own
+people whose key is missing or whose firmware is older. Otherwise a single such
+radio is enough for the conversation to bypass encryption while everyone
+believes it is closed. So set the key on all radios at once and compare the
+fingerprint: it matches only where the phrase matches.
 
-**Чего шифрование не даёт.** Оно не спасает от того, у кого ключ уже есть: ключ
-один на группу, и при уходе человека его меняют у всех. Оно не спасает от
-физического доступа к плате — ключ лежит в её памяти. И оно совсем не скрывает
-сам факт передачи: радиоразведка видит, что кто-то вышел в эфир и сколько
-говорил, даже не понимая слов. Подробный разбор — в статье
-[«Шифрование в 39 байтах»](https://meshtrx.ru/articles/encryption-in-39-bytes/).
+The repeater needs no key: it forwards packets without looking inside. Even
+somebody else's repeater will carry your conversation without hearing it.
 
----
-
-## Режим ретранслятора
-
-Устройство может работать как автономный ретранслятор — принимает пакеты LoRa и пересылает их с уменьшением TTL.
-
-Работающий ретранслятор помечает себя в маяке, поэтому у станций рядом он
-виден отдельной строкой в сводке на главном экране: «ретранслятор TX-C4C8
-(−71 дБм)». Настраивать для этого ничего не нужно, но рации должны быть на
-прошивке 4.4.18 или новее, а приложение — 4.4.11 или новее.
-
-### Сколько голоса проходит через ретранслятор
-
-Через ретранслятор проходит примерно половина голосовых пакетов, и это не
-дефект. Он работает в том же канале и том же полудуплексе, что и все: пока
-повторяет чужой пакет, следующий он не слышит. Голосовой пакет занимает эфир
-около 53 мс, а отправляется каждые 80 мс — одна говорящая станция забирает
-две трети канала, повтор удваивает нагрузку, и она перестаёт помещаться.
-
-Для речи это терпимо: пропуск в 80 мс слышен как щелчок, а не как дыра. Для
-файлов было бы плохо, поэтому файлы идут с подтверждением и дозапросом
-потерянных кусков.
-
-Практический вывод: ретранслятор увеличивает охват, но не ёмкость эфира. Три
-ретранслятора, слышащие друг друга, голос в одном канале не пронесут — для
-такой сети нужны зоны и отдельная линия между ретрансляторами, и это пока в
-планах.
-
-### Что ретранслируется
-
-| Тип пакета | Ретрансляция |
-|------------|-------------|
-| Голос (0xA0) | Да |
-| Текст (0xB0) | Да |
-| Файлы (0xC0, 0xC1, 0xC3) | Да |
-| Beacon (0xD0) | Да |
-| Вызовы (0xE0–0xE6) | Да |
-| File ACK (0xC2) | Нет |
-
-### Включение
-
-1. Перейдите в **Настройки** → секция **Ретранслятор**
-2. Опционально введите **WiFi SSID** и **пароль** для подключения к сети
-3. Опционально введите **статический IP**
-4. Нажмите **ВКЛЮЧИТЬ РЕТРАНСЛЯТОР**
-5. Подтвердите в диалоге
-6. Устройство перезагрузится в режиме ретранслятора
-
-### WiFi мониторинг
-
-После включения устройство поднимает WiFi:
-- **Без SSID**: создаёт точку доступа `MeshTRX-Repeater` (пароль: `meshtrx123`)
-- **С SSID**: подключается к указанной сети и гасит собственную точку — лишний
-  передатчик рядом с приёмником мешает приёму. Если сеть пропала дольше чем на
-  полминуты, точка поднимается обратно
-
-Веб-интерфейс доступен по адресу:
-- AP режим: `http://192.168.4.1`
-- STA режим: по указанному или полученному IP
-
-### Кого слышит ретранслятор: радар и карта
-
-По ссылке «Кого слышит ретранслятор» открывается список станций, чьи маяки он
-принимает: позывной, уровень сигнала, заряд батареи и когда слышали в последний
-раз. Там же две картинки на выбор.
-
-**Радар** рисуется прямо в браузере и работает всегда, даже когда у
-ретранслятора нет интернета. Кольца — расстояние, точки — станции; за центр
-берётся первая станция с координатами, потому что у самого ретранслятора GPS
-нет. Станции, о которых не слышали больше десяти минут, показываются тусклее.
-
-**Карта** — обычный OpenStreetMap с метками. Тайлы подгружает браузер того, кто
-смотрит страницу, поэтому карта появится, только если у ретранслятора есть
-доступ в интернет; иначе останьтесь на радаре, он показывает то же самое.
-
-Координаты берутся из маяков, которые станции рассылают сами. Маяк по умолчанию
-уходит раз в 5 минут, так что метка может отставать — рядом всегда написано,
-когда станцию слышали.
-
-### Подключение ретранслятора к домашней сети
-
-Ретранслятор поднимает свою точку доступа `MeshTRX-Repeater`, а может вместо
-неё подключиться к обычной сети — тогда на его странице заработает карта, а сам
-он станет доступен из этой сети по своему адресу. Годится любая сеть, в том
-числе раздача с телефона: ретранслятору нужен лишь выход в интернет для тайлов
-карты.
-
-В разделе «Сеть» на странице: **Обновить список** — поиск сетей вокруг, дальше
-выбираете свою, вводите пароль и жмёте **Проверить**. Ретранслятор подключится
-на несколько секунд и честно скажет, вышло или нет — ничего при этом не
-сохраняя. И только если проверка прошла, кнопка **Подключить** сохранит сеть.
-Порядок именно такой не случайно: опечатка в пароле иначе оставила бы
-ретранслятор на мачте без связи.
-
-Пока ретранслятор подключён к сети, своя точка доступа выключена: лишний
-передатчик у самой антенны ни к чему. Если сеть пропала дольше чем на полминуты
-— роутер перезагрузился, сменили пароль, — точка поднимается сама, и на страницу
-снова можно зайти с телефона рядом. Сразу после сохранения новой сети точка ещё
-три минуты работает в любом случае: иначе вы вылетели бы с неё ровно в тот
-момент, когда страница показывает новый адрес. Кнопка **Забыть сеть**
-возвращает всё к исходному состоянию.
-
-### Веб-интерфейс
-
-Страница обновляется каждые 5 секунд и показывает:
-- **Uptime** — время работы
-- **Канал** — текущий + возможность смены через dropdown
-- **TX Power** — мощность передатчика
-- **Forwarded / Dropped** — счётчики пакетов
-- **По типам**: Audio, Text, File, Beacon
-- **RSSI диапазон** — мин/макс уровень сигнала
-- **IP адрес** — текущий
-
-### Смена канала
-
-Канал можно сменить:
-- Через **веб-интерфейс**: выпадающий список и кнопка **Set** — только у самого
-  ретранслятора, кнопка **Set all** — у всей сети сразу
-- Через **приложение** (подключиться по BLE и сменить в настройках)
-
-### Выключение
-
-- Через **приложение**: Настройки → **Выключить ретранслятор** (BLE доступен в режиме ретранслятора)
-- Устройство перезагрузится в нормальный режим
-
-### Дедупликация
-
-- Кеш 64 записи, окно 30 секунд
-- TTL уменьшается на 1 при каждой ретрансляции
-- Пакеты с TTL=0 не ретранслируются
-- Случайная задержка 10–50 мс для избежания коллизий
+**What encryption does not give you.** It does not protect against someone who
+already has the key: there is one key per group, and when a person leaves it must
+be changed everywhere. It does not protect against physical access to the board —
+the key lives in its memory. And it does not hide the fact of transmission at
+all: direction finding sees that someone came on air and for how long, without
+understanding a word. The full reasoning is in
+[Encryption in 39 bytes](https://meshtrx.com/articles/encryption-in-39-bytes/).
 
 ---
 
-## Кнопка на устройстве
+## Repeater mode
 
-### В нормальном режиме
+A device can work as a standalone repeater — it receives LoRa packets and forwards them, decrementing the TTL.
 
-| Нажатие | Действие |
-|---------|----------|
-| Короткое (<1 сек) | Включить экран на 30 сек |
-| Среднее (>1 сек) | Показать PIN и имя устройства на 10 сек |
-| Долгое (>3 сек) | Выключить устройство |
+A running repeater marks itself in its beacon, so nearby stations see it on its
+own line in the main screen summary: "repeater TX-C4C8 (-71 dBm)". Nothing needs
+configuring, but the radios need firmware 4.4.18 or newer and app 4.4.11 or newer.
 
-### В режиме ретранслятора
+### How much voice gets through a repeater
 
-| Нажатие | Действие |
-|---------|----------|
-| Короткое | Включить экран |
-| Среднее (>1 сек) | Сбросить статистику |
-| Длинное (>3 сек) | Выйти из режима ретранслятора |
-| Долгое (>8 сек) | Выключить устройство |
+About half the voice packets make it through a repeater, and that is not a
+defect. It works in the same channel and the same half-duplex as everyone else:
+while it repeats one packet, it cannot hear the next. A voice packet occupies
+the air for about 53 ms and is sent every 80 ms — one talking station takes two
+thirds of the channel, repeating doubles the load, and it no longer fits.
 
-### Выключение и включение
+For speech that is tolerable: an 80 ms gap sounds like a click, not a hole. For
+files it would be bad, which is why files travel with acknowledgements and
+re-requests for the missing pieces.
 
-Выключателя питания на плате нет, поэтому его роль играет кнопка. Держите её
-три секунды: на экране крупно появится **SLEEP**, и устройство уснёт — радио,
-усилитель и экран обесточиваются, потребление падает до микроампер, то есть
-батареи хватает на месяцы ожидания.
+The practical conclusion: a repeater increases coverage, not the capacity of the
+air. Three repeaters that hear each other will not carry voice in one channel —
+such a network needs zones and a separate link between repeaters, and that is
+still on the roadmap.
 
-Включается тем же нажатием: короткого хватает. Выход из этого сна — полный
-старт устройства, как после подачи питания, поэтому связь и настройки
-восстанавливаются сами. В журнале это видно строкой `reason=DEEPSLEEP
-wake=BUTTON`.
+### What gets forwarded
 
-В режиме ретранслятора порог больше — восемь секунд: там короткие удержания
-уже заняты сбросом статистики и выходом из режима. Пока вы держите кнопку, на
-экране идёт обратный отсчёт, так что вслепую держать не придётся.
+| Packet type | Forwarded |
+|-------------|-----------|
+| Voice (0xA0) | Yes |
+| Text (0xB0) | Yes |
+| Files (0xC0, 0xC1, 0xC3) | Yes |
+| Beacon (0xD0) | Yes |
+| Calls (0xE0–0xE6) | Yes |
+| File ACK (0xC2) | No |
 
-### Внешняя кнопка PTT
+### Turning it on
 
-К ноде можно подключить свою кнопку «Говорить»: простую тактовую, тангенту от
-старой рации или кнопку на корпусе. Нужны прошивка 4.4.39 и приложение 4.4.37
-или новее.
+1. Go to **Settings** → the **Repeater** section
+2. Optionally enter a **WiFi SSID** and password to join a network
+3. Optionally enter a **static IP**
+4. Press **ENABLE REPEATER**
+5. Confirm in the dialog
+6. The device reboots into repeater mode
 
-Кнопка замыкает вывод **GPIO 47** на **GND**. Оба вывода есть на гребёнке у V3
-и у V4, подтяжка уже включена в прошивке, резисторы не нужны.
+### WiFi monitoring
 
-Держите кнопку — телефон пишет голос и передаёт его в общий канал, как при
-удержании «Говорить» без адресата; отпустили — конец передачи. Предел тот же,
-10 секунд. Телефон должен быть подключён к ноде — по кабелю или по Bluetooth,
-экран при этом может быть погашен. Если телефона нет, на экране ноды появится
-`PTT no phone`. Встроенная кнопка PRG для этого не подходит: её удержание
-выключает ноду.
+Once enabled, the device brings up WiFi:
+- **Without an SSID**: it creates the access point `MeshTRX-Repeater` (password: `meshtrx123`)
+- **With an SSID**: it joins that network and shuts its own access point down — one transmitter next to the antenna is enough. Any network works, a phone hotspot included; the repeater only needs internet for the map tiles
+- If the network stays gone for more than half a minute, the access point comes back on its own, so a phone next to the repeater can still reach the page. Right after a new network is saved the access point keeps running for three more minutes — otherwise you would be thrown off it exactly when the page shows you the new address
 
-### Кнопка Bluetooth-гарнитуры
+The web interface is available at:
+- AP mode: `http://192.168.4.1`
+- STA mode: at the address you set or received
 
-На Android говорить можно и кнопкой Bluetooth-гарнитуры (с приложения 4.4.39).
-Включите в **Настройках → Аудио** переключатель **Кнопка гарнитуры — PTT**.
+### Web interface
 
-Гарнитура не умеет «держать» кнопку, поэтому она работает переключателем:
-нажали — короткий сигнал, передача пошла; нажали ещё раз — конец. Через 10
-секунд передача закончится сама, как и при удержании. Работает и с погасшим
-экраном. Звук по умолчанию берётся с микрофона телефона. Переключатель
-**Говорить в микрофон гарнитуры** берёт его с гарнитуры, но для этого она
-переходит в «звонковый» режим, и у некоторых моделей (например, Redmi AirDots
-2) кнопка в нём вызывает голосового помощника и не останавливает передачу —
-тогда оставьте его выключенным. Пока переключатель включён, кнопка гарнитуры не ставит на
-паузу музыку в других приложениях. Селфи-кнопки, которые шлют «воспроизведение/
-пауза», тоже подходят.
+The page refreshes every 5 seconds and shows:
+- **Uptime** — how long it has been running
+- **Channel** — the current one, with a drop-down to change it
+- **TX power**
+- **Forwarded / Dropped** — packet counters
+- **By type**: audio, text, file, beacon
+- **RSSI range** — minimum and maximum signal level
+- **IP address**
+
+### Changing the channel
+
+The channel can be changed:
+- from the **web interface**: the drop-down with **Set** changes the repeater itself, **Set all** moves the whole network
+- from the **app** (connect over BLE and change it in the settings)
+
+### Turning it off
+
+- From the **app**: Settings → **Disable repeater** (BLE stays available in repeater mode)
+- The device reboots into normal mode
+
+### Deduplication
+
+- A cache of 64 entries, a 30-second window
+- The TTL is decremented on every retransmission
+- Packets with TTL=0 are not forwarded
+- A random delay of 10–50 ms avoids collisions
 
 ---
 
-## Индикация
+## The button on the device
 
-### OLED дисплей
+### In normal mode
 
-**Нормальный режим**: канал, частота, RSSI, SNR, мощность TX, BLE статус, напряжение батареи (2 знака), VOX статус.
+| Press | Action |
+|-------|--------|
+| Short (<1 s) | Turn the screen on for 30 s |
+| Medium (>1 s) | Show the PIN and the device name for 10 s |
+| Long (>3 s) | Turn the device off |
 
-**Режим ретранслятора**: `** REPEATER **`, канал, частота, счётчики FWD/DRP, последний RSSI/SNR, TTL.
+### In repeater mode
 
-Экран автоматически выключается через 30 секунд.
+| Press | Action |
+|-------|--------|
+| Short | Turn the screen on |
+| Medium (>1 s) | Reset the statistics |
+| Long (>3 s) | Leave repeater mode |
+| Very long (>8 s) | Turn the device off |
+
+### Turning the device off and on
+
+There is no power switch on the board, so the button plays that role. Hold it for three seconds: **SLEEP** appears on the screen in large type and the device goes to sleep — radio, amplifier and display lose power, consumption drops to microamps, and a battery lasts for months of standby.
+
+The same button turns it back on; a short press is enough. Waking from this sleep is a full start, exactly as after applying power, so the link and the settings come back on their own. In the log it shows as `reason=DEEPSLEEP wake=BUTTON`.
+
+In repeater mode the threshold is longer — eight seconds: there the shorter holds are already taken by resetting the statistics and leaving the mode. While you hold the button a countdown runs on the screen, so you are not holding it blind.
+
+### External PTT button
+
+You can wire your own talk button to the node: a plain tactile switch, the PTT from an old radio, or a button on the case. You need firmware 4.4.39 and app 4.4.37 or newer.
+
+The button shorts **GPIO 47** to **GND**. Both pins are on the header of the V3 and the V4; the pull-up is enabled in the firmware, so no resistors are needed.
+
+Hold the button and the phone records your voice and sends it to the general channel, just like holding Talk with no addressee; release it to end the transmission. The limit is the same 10 seconds. The phone has to be connected to the node — by cable or over Bluetooth — and its screen can be off. Without a phone the node shows `PTT no phone`. The built-in PRG button cannot do this: holding it turns the node off.
+
+### Bluetooth headset button
+
+On Android you can also talk with the button of a Bluetooth headset (app 4.4.39 and newer). Turn on **Headset button — PTT** in **Settings → Audio**.
+
+A headset cannot "hold" its button, so it works as a toggle: press it — a short beep and the transmission starts; press again — it ends. After 10 seconds the transmission stops by itself, just like with holding. It works with the screen off too. By default the sound comes from the phone microphone. The **Speak into the headset microphone** switch takes it from the headset instead, but the headset then goes into "call" mode, and on some models (Redmi AirDots 2, for example) the button in that mode calls the voice assistant and does not stop the transmission — keep it off then. While the switch is on, the headset button does not pause music in other apps. Selfie buttons that send play/pause work as well.
+
+---
+
+## Indicators
+
+### OLED display
+
+**Normal mode**: channel, frequency, RSSI, SNR, TX power, BLE status, battery voltage (two decimals), VOX status.
+
+**Repeater mode**: `** REPEATER **`, channel, frequency, FWD/DRP counters, last RSSI/SNR, TTL.
+
+The screen turns itself off after 30 seconds.
 
 ### LED (GPIO35)
 
-| Паттерн | Значение |
-|---------|----------|
-| Постоянно горит | Передача (TX) |
-| Мигание ~300 мс | BLE ожидает подключения |
-| Короткая вспышка 5 сек | BLE подключено |
-| Быстрое мигание | Передача файла |
-| Короткий импульс | Приём пакета (RX) |
+| Pattern | Meaning |
+|---------|---------|
+| Solid | Transmitting (TX) |
+| Blinking ~300 ms | BLE waiting for a connection |
+| Short flash every 5 s | BLE connected |
+| Fast blinking | File transfer |
+| Short pulse | Packet received (RX) |
 
-### Шапка приложения
+### App header
 
-| Элемент | Положение | Описание |
-|---------|-----------|----------|
-| Позывной | Слева сверху | Крупный белый текст |
-| Имя устройства | Слева снизу | Мелкий серый текст |
-| Статус | Справа сверху | значок Bluetooth и напряжение батареи рации |
-| Канал + частота | Справа снизу | "CH 5 · 864.65 MHz" цветом акцента |
+| Element | Position | Description |
+|---------|----------|-------------|
+| Call sign | Top left | Large white text |
+| Device name | Bottom left | Small grey text |
+| Status | Top right | Bluetooth icon and the radio's battery voltage |
+| Channel + frequency | Bottom right | "CH 5 · 864.65 MHz" in the accent colour |
 
-### Нижняя панель навигации
+### Bottom navigation
 
-5 вкладок: **PTT**, **Чат**, **Файлы**, **Карта**, **Настройки**. Активная вкладка подсвечена цветом акцента.
+Five tabs: **PTT**, **Chat**, **Files**, **Map**, **Settings**. The active tab is highlighted in the accent colour.
 
 ---
 
-## Технические характеристики
+## Specifications
 
-### LoRa радио
+### LoRa radio
 
-| Параметр | Значение |
-|----------|----------|
-| Диапазон | 863.15–869.75 МГц |
-| Каналы | 23 (шаг 300 кГц) |
-| Bandwidth | 250 кГц |
-| Spreading Factor | 7 |
-| Coding Rate | 4/5 |
-| Sync Word | 0x34 |
-| Мощность | 1–22 дБм |
-| Дальность | до 5+ км в прямой видимости; замеры в городе — голос ~1 км, текст ~2 км; в поле — голос до 2 км, дальше текст |
+| Parameter | Value |
+|-----------|-------|
+| Band | 863.15–869.75 MHz |
+| Channels | 23 (300 kHz apart) |
+| Bandwidth | 250 kHz |
+| Spreading factor | 7 |
+| Coding rate | 4/5 |
+| Sync word | 0x34 |
+| Power | 1–22 dBm |
+| Range | up to 5+ km line of sight; measured in a city — voice ~1 km, text ~2 km; in open country — voice up to 2 km, text beyond that |
 
-### Аудио кодек
+### Audio codec
 
-| Параметр | Значение |
-|----------|----------|
-| Кодек | Codec2 3200 bps |
-| Частота дискретизации | 8000 Гц |
-| Фрейм | 160 сэмплов = 20 мс = 8 байт |
-| Пакет | 4 фрейма = 32 байта = 80 мс |
-| LoRa пакет | 39 байт (7 заголовок + 32 аудио) |
+| Parameter | Value |
+|-----------|-------|
+| Codec | Codec2 3200 bps |
+| Sample rate | 8000 Hz |
+| Frame | 160 samples = 20 ms = 8 bytes |
+| Packet | 4 frames = 32 bytes = 80 ms |
+| LoRa packet | 39 bytes (7 header + 32 audio) |
 
-### BLE протокол
+### BLE protocol
 
-| Параметр | Значение |
-|----------|----------|
-| Сервис | Nordic UART Service (NUS) |
-| MTU | 128 байт |
-| Команды | 60+ (0x01–0x3F) |
-| Аудио пакет | 36 байт (cmd + flags + отправитель + 32 payload) |
-| Авторизация | 4-значный PIN (из MAC) |
+| Parameter | Value |
+|-----------|-------|
+| Service | Nordic UART Service (NUS) |
+| MTU | 128 bytes |
+| Commands | 60+ (0x01–0x3F) |
+| Audio packet | 36 bytes (cmd + flags + sender + 32 payload) |
+| Authorisation | a 4-digit PIN (derived from the MAC) |
 
-### Пакеты LoRa
+### LoRa packets
 
-| Тип | ID | Размер |
-|-----|-----|--------|
-| Голос | 0xA0 | 39 байт |
-| Текст | 0xB0 | до 91 байт |
-| Файл (заголовок) | 0xC0 | 36 байт |
-| Файл (чанк) | 0xC1 | до 128 байт |
-| Файл (конец) | 0xC3 | 6 байт |
-| Beacon | 0xD0 | 36 байт |
-| Вызовы | 0xE0–0xE6 | 8–47 байт |
+| Type | ID | Size |
+|------|-----|------|
+| Voice | 0xA0 | 39 bytes |
+| Text | 0xB0 | up to 91 bytes |
+| File (header) | 0xC0 | 36 bytes |
+| File (chunk) | 0xC1 | up to 128 bytes |
+| File (end) | 0xC3 | 6 bytes |
+| Beacon | 0xD0 | 36 bytes |
+| Calls | 0xE0–0xE6 | 8–47 bytes |
 
-### Батарея
+### Battery
 
-| Параметр | Значение |
-|----------|----------|
-| ADC | GPIO1 через делитель |
-| Управление | GPIO37 enable |
-| Калибровка | множитель 5.55 |
-| Усреднение | 8 замеров |
-| Диапазон | 3.0V (0%) – 4.2V (100%) |
+| Parameter | Value |
+|-----------|-------|
+| ADC | GPIO1 through a divider |
+| Control | GPIO37 enable |
+| Calibration | multiplier 5.55 |
+| Averaging | 8 samples |
+| Range | 3.0 V (0%) – 4.2 V (100%) |

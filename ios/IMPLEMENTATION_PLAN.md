@@ -1,33 +1,33 @@
-# MeshTRX iOS — План реализации
+# MeshTRX iOS — Implementation Plan
 
-> Порт Android-приложения MeshTRX на iOS (Swift/SwiftUI).
-> Полный паритет функций с Android версией 4.2.0.
+> Port of the MeshTRX Android app to iOS (Swift/SwiftUI).
+> Full feature parity with Android version 4.2.0.
 > Bundle ID: `com.meshtrx.app`
 
 ---
 
-## Технологический стек
+## Technology stack
 
-| Компонент | Технология |
+| Component | Technology |
 |-----------|------------|
 | UI | SwiftUI (iOS 16+) |
 | BLE | CoreBluetooth |
-| Аудио | AVFoundation + AudioToolbox (Audio Unit) |
-| Codec2 | C-библиотека через Swift bridging header |
-| Карта | MapKit |
-| Геолокация | CoreLocation |
-| Компас | CoreMotion / CoreLocation heading |
-| Хранение | SwiftData / UserDefaults |
-| Архитектура | MVVM + Combine / async-await |
-| Минимальная iOS | 16.0 |
-| Язык | Swift 5.9+ |
+| Audio | AVFoundation + AudioToolbox (Audio Unit) |
+| Codec2 | C library via a Swift bridging header |
+| Map | MapKit |
+| Geolocation | CoreLocation |
+| Compass | CoreMotion / CoreLocation heading |
+| Storage | SwiftData / UserDefaults |
+| Architecture | MVVM + Combine / async-await |
+| Minimum iOS | 16.0 |
+| Language | Swift 5.9+ |
 
 ---
 
-## Этап 0 — Инициализация проекта (1-2 дня)
+## Stage 0 — Project setup (1-2 days)
 
-- [x] Создать Xcode проект (SwiftUI App)
-- [x] Настроить структуру папок:
+- [x] Create the Xcode project (SwiftUI App)
+- [x] Set up the folder structure:
   ```
   ios/MeshTRX/
   ├── MeshTRX.xcodeproj
@@ -60,16 +60,16 @@
   ├── Info.plist
   └── MeshTRX.entitlements
   ```
-- [x] Добавить Capabilities: Background Modes (BLE, Audio), локализация (ru, en)
-- [x] Настроить Info.plist: NSBluetoothAlwaysUsageDescription, NSMicrophoneUsageDescription, NSLocationWhenInUseUsageDescription
+- [x] Add Capabilities: Background Modes (BLE, Audio), localization (ru, en)
+- [x] Configure Info.plist: NSBluetoothAlwaysUsageDescription, NSMicrophoneUsageDescription, NSLocationWhenInUseUsageDescription
 
 ---
 
-## Этап 1 — Модели данных и состояние (1-2 дня)
+## Stage 1 — Data models and state (1-2 days)
 
-Прямой порт Android моделей на Swift.
+A direct port of the Android models to Swift.
 
-- [x] **Models.swift** — перечисления и структуры:
+- [x] **Models.swift** — enums and structs:
   ```swift
   enum BleState: String { case disconnected, scanning, connecting, connected }
   enum TxMode { case ptt, vox }
@@ -85,7 +85,7 @@
   struct RecentCall: Identifiable { ... }
   ```
 
-- [x] **AppState.swift** — ObservableObject (аналог ServiceState):
+- [x] **AppState.swift** — ObservableObject (the counterpart of ServiceState):
   ```swift
   @MainActor
   class AppState: ObservableObject {
@@ -106,59 +106,59 @@
 
 ---
 
-## Этап 2 — BLE-менеджер (3-4 дня)
+## Stage 2 — BLE manager (3-4 days)
 
-Ключевой компонент — полный порт BLE-протокола.
+The key component — a full port of the BLE protocol.
 
-- [x] **BLEManager.swift** — CoreBluetooth реализация:
+- [x] **BLEManager.swift** — CoreBluetooth implementation:
   - CBCentralManager delegate (scan, connect, disconnect)
-  - Фильтр по имени `MeshTRX-`
+  - Filter by the name `MeshTRX-`
   - Nordic UART Service UUID: `6E400001-B5A3-F393-E0A9-E50E24DCCA9E`
   - RX characteristic: `6E400002-...` (write)
   - TX characteristic: `6E400003-...` (notify)
-  - Подписка на notifications
+  - Subscribe to notifications
   - MTU negotiation
 
-- [x] **Протокол команд** — парсинг и формирование пакетов:
-  | Cmd | Константа | Описание |
+- [x] **Command protocol** — parsing and building packets:
+  | Cmd | Constant | Description |
   |-----|-----------|----------|
-  | 0x01 | AUDIO_TX | Отправка аудио (64 байта Codec2) |
-  | 0x02 | AUDIO_RX | Приём аудио |
-  | 0x03 | PTT_START | Начало передачи |
-  | 0x04 | PTT_END | Конец передачи |
-  | 0x05 | SET_CHANNEL | Установка канала |
-  | 0x06 | STATUS_UPDATE | Статус (канал, RSSI, SNR) |
-  | 0x07 | SEND_MESSAGE | Отправка текста |
-  | 0x08 | RECV_MESSAGE | Приём текста |
-  | 0x09 | MESSAGE_ACK | Подтверждение |
+  | 0x01 | AUDIO_TX | Send audio (64 bytes of Codec2) |
+  | 0x02 | AUDIO_RX | Receive audio |
+  | 0x03 | PTT_START | Transmission start |
+  | 0x04 | PTT_END | Transmission end |
+  | 0x05 | SET_CHANNEL | Set channel |
+  | 0x06 | STATUS_UPDATE | Status (channel, RSSI, SNR) |
+  | 0x07 | SEND_MESSAGE | Send text |
+  | 0x08 | RECV_MESSAGE | Receive text |
+  | 0x09 | MESSAGE_ACK | Acknowledgement |
   | 0x0A-0x0C | SETTINGS | Get/Set/Response JSON |
-  | 0x0D | FILE_START | Начало файла |
-  | 0x0E | FILE_CHUNK | Чанк файла (120 байт) |
-  | 0x0F | FILE_RECV | Приём файла |
-  | 0x10 | FILE_PROGRESS | Прогресс передачи |
+  | 0x0D | FILE_START | File start |
+  | 0x0E | FILE_CHUNK | File chunk (120 bytes) |
+  | 0x0F | FILE_RECV | Receive file |
+  | 0x10 | FILE_PROGRESS | Transfer progress |
   | 0x11 | SET_TX_MODE | PTT/VOX |
-  | 0x14-0x16 | LOCATION | GPS данные, beacon |
-  | 0x17 | PEER_SEEN | Обнаружение пира (28 байт) |
-  | 0x18-0x20 | CALL_* | Вызовы и статусы |
-  | 0x25-0x26 | PIN_* | Проверка PIN |
-  | 0x27 | FILE_DATA | Данные файла |
-  | 0x28 | SET_REPEATER | Конфиг ретранслятора |
+  | 0x14-0x16 | LOCATION | GPS data, beacon |
+  | 0x17 | PEER_SEEN | Peer discovery (28 bytes) |
+  | 0x18-0x20 | CALL_* | Calls and statuses |
+  | 0x25-0x26 | PIN_* | PIN check |
+  | 0x27 | FILE_DATA | File data |
+  | 0x28 | SET_REPEATER | Repeater config |
 
-- [x] Автопереподключение с бэкоффом (3с, 5с, 7с, 10с)
-- [x] Сохранение последнего устройства (UserDefaults)
+- [x] Auto-reconnect with backoff (3 s, 5 s, 7 s, 10 s)
+- [x] Remember the last device (UserDefaults)
 - [x] Background BLE (state restoration, CBCentralManagerOptionRestoreIdentifierKey)
 
 ---
 
-## Этап 3 — Codec2 интеграция (2-3 дня)
+## Stage 3 — Codec2 integration (2-3 days)
 
-- [x] Скопировать C-исходники Codec2 из `android/MeshTRX/app/src/main/jni/codec2/`
-- [x] Создать bridging header:
+- [x] Copy the Codec2 C sources from `android/MeshTRX/app/src/main/jni/codec2/`
+- [x] Create the bridging header:
   ```c
   // MeshTRX-Bridging-Header.h
   #include "codec2.h"
   ```
-- [x] **Codec2Wrapper.swift** — Swift обёртка:
+- [x] **Codec2Wrapper.swift** — Swift wrapper:
   ```swift
   class Codec2Wrapper {
       private var codec: OpaquePointer?
@@ -175,306 +175,306 @@
       deinit { codec2_destroy(codec) }
   }
   ```
-- [x] Добавить .c файлы в Xcode target, настроить compile flags (`-DCODEC2_MODE_EN_DEFAULT=0`)
+- [x] Add the .c files to the Xcode target, set compile flags (`-DCODEC2_MODE_EN_DEFAULT=0`)
 
 ---
 
-## Этап 4 — Аудио движок (3-4 дня)
+## Stage 4 — Audio engine (3-4 days)
 
 - [x] **AudioEngine.swift** — AVAudioEngine-based:
-  - Запись: 8 кГц, mono, Int16
-  - Воспроизведение: 8 кГц, mono
-  - Audio Session категория: `.playAndRecord`, mode: `.voiceChat`
-  - Маршрутизация: speaker / earpiece
-  - Прерывания (звонки, другие приложения)
+  - Recording: 8 kHz, mono, Int16
+  - Playback: 8 kHz, mono
+  - Audio Session category: `.playAndRecord`, mode: `.voiceChat`
+  - Routing: speaker / earpiece
+  - Interruptions (phone calls, other apps)
 
-- [x] **Запись (TX):**
-  - Install tap on input node
-  - Конвертация sampleRate → 8 кГц (AVAudioConverter)
-  - Буферизация 1280 сэмплов (8 фреймов × 160)
-  - Codec2 encode → 64 байта → BLE send
-  - RMS-мониторинг для VU-индикатора и VOX
+- [x] **Recording (TX):**
+  - Install tap on the input node
+  - Convert sampleRate → 8 kHz (AVAudioConverter)
+  - Buffer 1280 samples (8 frames × 160)
+  - Codec2 encode → 64 bytes → BLE send
+  - RMS monitoring for the VU meter and VOX
 
-- [x] **Воспроизведение (RX):**
+- [x] **Playback (RX):**
   - Codec2 decode → PCM
   - Volume boost (0.5x – 3.0x)
-  - Roger beep (1200 + 1600 Гц, 80 мс)
-  - Очередь пакетов для плавного воспроизведения
+  - Roger beep (1200 + 1600 Hz, 80 ms)
+  - Packet queue for smooth playback
 
 - [x] **VoxEngine.swift** — state machine:
   ```
   IDLE → ATTACK → ACTIVE → HANGTIME → IDLE
   ```
-  - Порог RMS (настраиваемый)
-  - Attack time: 50 мс
-  - Hangtime: 800 мс (настраиваемый)
+  - RMS threshold (configurable)
+  - Attack time: 50 ms
+  - Hangtime: 800 ms (configurable)
 
 - [x] Background audio (UIBackgroundModes: audio)
 
 ---
 
-## Этап 5 — UI: Splash + Tab навигация (1 день)
+## Stage 5 — UI: Splash + Tab navigation (1 day)
 
 - [x] **SplashView.swift:**
-  - Логотип с fade-in анимацией
-  - 2 секунды → переход к MainTabView
+  - Logo with a fade-in animation
+  - 2 seconds → go to MainTabView
 
 - [x] **MainTabView.swift:**
-  - TabView с 5 табами: Voice, Messages, Files, Map, Settings
-  - Иконки: mic.fill, message.fill, doc.fill, map.fill, gear
-  - Badge на Messages (непрочитанные)
-  - Запрос permissions при первом запуске
+  - TabView with 5 tabs: Voice, Messages, Files, Map, Settings
+  - Icons: mic.fill, message.fill, doc.fill, map.fill, gear
+  - Badge on Messages (unread)
+  - Request permissions on first launch
 
 ---
 
-## Этап 6 — Voice экран (3-4 дня)
+## Stage 6 — Voice screen (3-4 days)
 
 - [x] **VoiceView.swift:**
-  - PTT-кнопка (большая, центральная)
-  - Состояния: IDLE (серый), TX (красный), RX (зелёный), VOX_IDLE (синий), VOX_TX (красный)
-  - Анимация колец при TX (на основе RMS уровня)
-  - Переключатель PTT / VOX
+  - PTT button (large, central)
+  - States: IDLE (gray), TX (red), RX (green), VOX_IDLE (blue), VOX_TX (red)
+  - Ring animation during TX (based on the RMS level)
+  - PTT / VOX toggle
   - Listen Mode: ALL / PRIVATE ONLY
-  - Кнопки вызова: общий, приватный (выбор пира), экстренный
-  - Список недавних вызовов
+  - Call buttons: all, private (choose a peer), emergency
+  - List of recent calls
 
 - [x] **PttButtonView.swift** — Canvas (SwiftUI Shape/Canvas):
-  - Анимированные расходящиеся кольца
-  - Пульсация центра
-  - Long press gesture для PTT
+  - Animated expanding rings
+  - Pulsing center
+  - Long press gesture for PTT
   - Haptic feedback (UIImpactFeedbackGenerator)
 
 - [x] **IncomingCallView.swift:**
   - Full-screen overlay (.fullScreenCover)
-  - Цвета по типу: ALL=синий, PRIVATE=зелёный, GROUP=янтарный, EMERGENCY=красный
-  - Accept / Reject кнопки
-  - 30-сек автоотклонение
-  - Вибрация (AudioServicesPlaySystemSound, паттерн по типу вызова)
-  - Пульсирующий круг с иконкой
+  - Colors by type: ALL=blue, PRIVATE=green, GROUP=amber, EMERGENCY=red
+  - Accept / Reject buttons
+  - 30 s auto-reject
+  - Vibration (AudioServicesPlaySystemSound, pattern by call type)
+  - Pulsing circle with an icon
 
 ---
 
-## Этап 7 — Messages экран (2-3 дня)
+## Stage 7 — Messages screen (2-3 days)
 
 - [x] **MessagesView.swift:**
-  - Поле ввода с ограничением 84 байта UTF-8
-  - Счётчик оставшихся байт
-  - Picker получателя: Все / конкретный пир
-  - Фильтр по отправителю/получателю
+  - Input field limited to 84 bytes of UTF-8
+  - Remaining-bytes counter
+  - Recipient picker: All / a specific peer
+  - Filter by sender/recipient
 
 - [x] **MessageBubbleView.swift:**
-  - Исходящие: справа, синий
-  - Входящие: слева, серый
-  - Метаданные: время, RSSI, имя отправителя
-  - Статус: отправляется → отправлено → доставлено / ошибка
+  - Outgoing: right, blue
+  - Incoming: left, gray
+  - Metadata: time, RSSI, sender name
+  - Status: sending → sent → delivered / error
 
-- [x] Автоскролл к последнему сообщению
-- [ ] Персистентность: SwiftData или JSON в Documents/
+- [x] Auto-scroll to the latest message
+- [ ] Persistence: SwiftData or JSON in Documents/
 
 ---
 
-## Этап 8 — Files экран (3-4 дня)
+## Stage 8 — Files screen (3-4 days)
 
 - [x] **FilesView.swift:**
-  - PhotosPicker для выбора изображений
-  - DocumentPicker (fileImporter) для файлов
-  - Превью перед отправкой
-  - Picker получателя
+  - PhotosPicker for choosing images
+  - DocumentPicker (fileImporter) for files
+  - Preview before sending
+  - Recipient picker
 
 - [x] **ImageProcessor.swift:**
-  - Ресайз до 320×426 (aspect fit)
-  - JPEG сжатие 70%
-  - Коррекция EXIF ориентации (UIGraphicsContext)
-  - Лимит 100 КБ
+  - Resize to 320×426 (aspect fit)
+  - JPEG compression 70%
+  - EXIF orientation correction (UIGraphicsContext)
+  - 100 KB limit
 
-- [x] **Список передач (FileTransferRow):**
-  - ProgressView для активных
-  - Статусы: ожидание, передача, готово, ошибка
+- [x] **Transfer list (FileTransferRow):**
+  - ProgressView for active ones
+  - Statuses: pending, transferring, done, error
 
-- [ ] Чанки 120 байт с задержкой 100 мс
-- [ ] Хранение в Documents/transfers/
+- [ ] 120-byte chunks with a 100 ms delay
+- [ ] Storage in Documents/transfers/
 
 ---
 
-## Этап 9 — Map экран (3-4 дня)
+## Stage 9 — Map screen (3-4 days)
 
-- [x] **MapContentView** — MKMapView через UIViewRepresentable:
-  - Маркеры пиров с callsign, дистанцией, RSSI
-  - Линии от меня к пирам (MKPolyline)
-  - showsUserLocation для своей позиции
+- [x] **MapContentView** — MKMapView via UIViewRepresentable:
+  - Peer markers with callsign, distance, RSSI
+  - Lines from me to the peers (MKPolyline)
+  - showsUserLocation for my own position
 
 - [x] **RadarView.swift** — Canvas (SwiftUI):
-  - Концентрические кольца дистанции (4 кольца)
-  - Вращение по компасу (heading)
-  - Точки пиров с цветом по давности (<5 мин зелёный, <10 жёлтый, >10 красный)
-  - 10 уровней масштаба (0.1 – 100 км)
+  - Concentric distance rings (4 rings)
+  - Rotation by compass (heading)
+  - Peer dots colored by age (<5 min green, <10 yellow, >10 red)
+  - 10 zoom levels (0.1 – 100 km)
   - Cardinal points (N/E/S/W)
-  - Кнопки +/− для масштаба
-  - Пульсирующий центр (своя позиция)
+  - +/− buttons for zoom
+  - Pulsing center (own position)
 
-- [x] **Табы:** Map / Radar (кастомные кнопки)
+- [x] **Tabs:** Map / Radar (custom buttons)
 
 - [x] **LocationManager.swift:**
   - CLLocationManager delegate
   - requestWhenInUseAuthorization
   - desiredAccuracy: kCLLocationAccuracyBest
-  - distanceFilter: 5 м
-  - Heading updates для радара
+  - distanceFilter: 5 m
+  - Heading updates for the radar
 
 ---
 
-## Этап 10 — Settings экран (2 дня)
+## Stage 10 — Settings screen (2 days)
 
 - [x] **SettingsView.swift** — Form/List:
-  - Подключение: Connect / Disconnect / Forget Device
-  - Callsign: TextField, отправка на устройство
-  - Канал: Picker 0-22 (863.15 – 869.75 МГц, шаг 300 кГц)
-  - TX Power: Slider (зависит от устройства)
+  - Connection: Connect / Disconnect / Forget Device
+  - Callsign: TextField, sent to the device
+  - Channel: Picker 0-22 (863.15 – 869.75 MHz, 300 kHz step)
+  - TX Power: Slider (depends on the device)
   - Duty Cycle: Toggle (EU868)
   - Beacon interval: Picker
-  - Peer timeout: Picker (15 мин – 24 ч)
+  - Peer timeout: Picker (15 min – 24 h)
   - RX Volume: Slider (50% – 300%)
-  - PTT RMS порог: Slider (0 = выкл)
+  - PTT RMS threshold: Slider (0 = off)
   - VOX: Threshold + Hangtime sliders
-  - Ретранслятор: SSID, пароль, IP, вкл/выкл
-  - О приложении: версия, сборка
+  - Repeater: SSID, password, IP, on/off
+  - About: version, build
 
-- [ ] Сохранение в UserDefaults
-- [ ] Синхронизация настроек с устройством через BLE (CMD 0x0A-0x0C)
+- [ ] Save to UserDefaults
+- [ ] Sync settings with the device over BLE (CMD 0x0A-0x0C)
 
 ---
 
-## Этап 11 — Peer Discovery и управление (2 дня)
+## Stage 11 — Peer discovery and management (2 days)
 
-- [x] Парсинг PEER_SEEN пакетов (28 байт):
-  - Device ID (4 байта)
-  - Callsign (9 байт)
+- [x] Parse PEER_SEEN packets (28 bytes):
+  - Device ID (4 bytes)
+  - Callsign (9 bytes)
   - RSSI, SNR, TX Power
   - Battery %
-  - GPS координаты (lat_e7, lon_e7)
+  - GPS coordinates (lat_e7, lon_e7)
 
-- [x] Таймер очистки стухших пиров (каждые 60 сек)
-- [x] Настраиваемый таймаут (15 мин – 24 ч)
-- [ ] Персистентность списка пиров
+- [x] Timer for cleaning up stale peers (every 60 s)
+- [x] Configurable timeout (15 min – 24 h)
+- [ ] Peer list persistence
 
 ---
 
-## Этап 12 — Вызовы (2-3 дня)
+## Stage 12 — Calls (2-3 days)
 
-- [x] Типы вызовов: ALL, PRIVATE, GROUP, EMERGENCY
-- [x] Исходящий вызов → CMD 0x18-0x1B
-- [x] Входящий вызов → CMD 0x1F → IncomingCallView
+- [x] Call types: ALL, PRIVATE, GROUP, EMERGENCY
+- [x] Outgoing call → CMD 0x18-0x1B
+- [x] Incoming call → CMD 0x1F → IncomingCallView
 - [x] Accept / Reject / Cancel → CMD 0x1C-0x1E
-- [ ] CallKit интеграция (опционально, для нативного UI звонков)
-- [x] История вызовов (макс 20)
-- [x] Вибрация по типу вызова:
-  - EMERGENCY: 7 пульсов
-  - PRIVATE: 3 пульса
-  - GROUP: 2 пульса
-  - ALL: 1 короткий
+- [ ] CallKit integration (optional, for the native call UI)
+- [x] Call history (max 20)
+- [x] Vibration by call type:
+  - EMERGENCY: 7 pulses
+  - PRIVATE: 3 pulses
+  - GROUP: 2 pulses
+  - ALL: 1 short
 
 ---
 
-## Этап 13 — Фоновая работа (2-3 дня)
+## Stage 13 — Background operation (2-3 days)
 
-iOS имеет жёсткие ограничения на фоновую работу. Критические моменты:
+iOS has strict limits on background work. Critical points:
 
 - [ ] **BLE Background Mode:**
   - `UIBackgroundModes: bluetooth-central`
   - State preservation/restoration (CBCentralManagerOptionRestoreIdentifierKey)
-  - Сканирование по UUID в фоне (не по имени!)
-  - Ограниченный MTU в фоне
+  - Scan by UUID in the background (not by name!)
+  - Limited MTU in the background
 
 - [ ] **Audio Background Mode:**
   - `UIBackgroundModes: audio`
-  - AVAudioSession active в фоне
-  - Обработка прерываний (звонки, Siri)
+  - AVAudioSession active in the background
+  - Handling interruptions (phone calls, Siri)
 
 - [ ] **Local Notifications:**
-  - Входящие сообщения в фоне → UNUserNotificationCenter
-  - Входящие вызовы → Critical alert или VoIP push (при наличии сервера)
-  - Входящие файлы → notification с прогрессом
+  - Incoming messages in the background → UNUserNotificationCenter
+  - Incoming calls → Critical alert or VoIP push (if a server exists)
+  - Incoming files → notification with progress
 
-- [ ] **Bluetooth фоновый приём:**
-  - Все BLE callback'и приходят в фоне
-  - Буферизация данных при suspended state
+- [ ] **Bluetooth background receive:**
+  - All BLE callbacks arrive in the background
+  - Buffer data while in the suspended state
 
 ---
 
-## Этап 14 — Локализация (1 день)
+## Stage 14 — Localization (1 day)
 
 - [ ] Localizable.xcstrings (Xcode 15 String Catalogs):
-  - Русский (основной)
+  - Russian (primary)
   - English
-- [ ] Все строки через `String(localized:)`
-- [ ] Форматы дат/чисел с учётом локали
+- [ ] All strings via `String(localized:)`
+- [ ] Locale-aware date/number formats
 
 ---
 
-## Этап 15 — Тестирование и отладка (3-5 дней)
+## Stage 15 — Testing and debugging (3-5 days)
 
-- [ ] Unit-тесты: Codec2Wrapper, парсинг BLE-пакетов, модели
-- [ ] UI-тесты: навигация, основные flow
-- [ ] Тестирование с реальным Heltec V3:
-  - Подключение / переподключение
-  - PTT голос (качество, задержка)
-  - VOX (срабатывание, отпускание)
-  - Сообщения (отправка/приём, кириллица)
-  - Файлы (фото, текст)
-  - Карта и радар (GPS, компас)
-  - Вызовы всех типов
-  - Фоновая работа (BLE + аудио)
-  - Множественные пиры
-- [ ] Тестирование граничных случаев:
-  - Потеря BLE-связи во время передачи
-  - Большие файлы (100 КБ)
-  - Быстрое переключение PTT
-  - Одновременный приём от нескольких пиров
+- [ ] Unit tests: Codec2Wrapper, BLE packet parsing, models
+- [ ] UI tests: navigation, main flows
+- [ ] Testing with a real Heltec V3:
+  - Connect / reconnect
+  - PTT voice (quality, latency)
+  - VOX (trigger, release)
+  - Messages (send/receive, Cyrillic)
+  - Files (photo, text)
+  - Map and radar (GPS, compass)
+  - Calls of all types
+  - Background operation (BLE + audio)
+  - Multiple peers
+- [ ] Edge case testing:
+  - Losing the BLE link during a transfer
+  - Large files (100 KB)
+  - Rapid PTT toggling
+  - Simultaneous reception from several peers
 
 ---
 
-## Этап 16 — Полировка и релиз (2-3 дня)
+## Stage 16 — Polish and release (2-3 days)
 
-- [ ] Иконка приложения (Assets.xcassets)
+- [ ] App icon (Assets.xcassets)
 - [ ] Launch Screen
-- [ ] Dark/Light тема (автоматическая)
-- [ ] Haptic feedback на ключевых действиях
-- [ ] Оптимизация энергопотребления
-- [ ] TestFlight → бета-тестирование
-- [ ] App Store Review Guidelines — проверка:
-  - Bluetooth usage описание
-  - Микрофон usage описание
-  - Геолокация usage описание
-  - Background modes обоснование
+- [ ] Dark/Light theme (automatic)
+- [ ] Haptic feedback on key actions
+- [ ] Power optimization
+- [ ] TestFlight → beta testing
+- [ ] App Store Review Guidelines — check:
+  - Bluetooth usage description
+  - Microphone usage description
+  - Location usage description
+  - Background modes justification
 
 ---
 
-## Отличия от Android-реализации
+## Differences from the Android implementation
 
-| Аспект | Android | iOS |
+| Aspect | Android | iOS |
 |--------|---------|-----|
 | BLE API | BluetoothGatt | CoreBluetooth |
 | Codec2 | JNI (C → Java) | Bridging Header (C → Swift) |
-| Аудио | AudioRecord/AudioTrack | AVAudioEngine |
-| Карта | OSMDroid | MapKit |
-| Фон | Foreground Service | Background Modes (ограниченно) |
-| Уведомления о вызовах | Fullscreen Activity | Local Notification + fullScreenCover |
-| Хранение | SharedPreferences | UserDefaults + SwiftData |
-| Локализация | strings.xml | Localizable.xcstrings |
-| Навигация | Fragments + BottomNav | TabView (SwiftUI) |
-| Кастом Canvas | Android Canvas | SwiftUI Canvas / Shape |
+| Audio | AudioRecord/AudioTrack | AVAudioEngine |
+| Map | OSMDroid | MapKit |
+| Background | Foreground Service | Background Modes (limited) |
+| Call notifications | Fullscreen Activity | Local Notification + fullScreenCover |
+| Storage | SharedPreferences | UserDefaults + SwiftData |
+| Localization | strings.xml | Localizable.xcstrings |
+| Navigation | Fragments + BottomNav | TabView (SwiftUI) |
+| Custom Canvas | Android Canvas | SwiftUI Canvas / Shape |
 
 ---
 
-## Оценка трудозатрат
+## Effort estimate
 
-| Этап | Дней |
+| Stage | Days |
 |------|------|
-| 0 — Инициализация | 1-2 |
-| 1 — Модели | 1-2 |
+| 0 — Setup | 1-2 |
+| 1 — Models | 1-2 |
 | 2 — BLE | 3-4 |
 | 3 — Codec2 | 2-3 |
-| 4 — Аудио | 3-4 |
+| 4 — Audio | 3-4 |
 | 5 — Splash + Tab | 1 |
 | 6 — Voice | 3-4 |
 | 7 — Messages | 2-3 |
@@ -482,23 +482,23 @@ iOS имеет жёсткие ограничения на фоновую раб�
 | 9 — Map | 3-4 |
 | 10 — Settings | 2 |
 | 11 — Peers | 2 |
-| 12 — Вызовы | 2-3 |
-| 13 — Фоновая работа | 2-3 |
-| 14 — Локализация | 1 |
-| 15 — Тестирование | 3-5 |
-| 16 — Релиз | 2-3 |
-| **Итого** | **~35-50 дней** |
+| 12 — Calls | 2-3 |
+| 13 — Background operation | 2-3 |
+| 14 — Localization | 1 |
+| 15 — Testing | 3-5 |
+| 16 — Release | 2-3 |
+| **Total** | **~35-50 days** |
 
 ---
 
-## Порядок реализации (рекомендуемый)
+## Implementation order (recommended)
 
 ```
-Этап 0 → 1 → 2 → 3 → 4 → 5 → 6 → 10 → 7 → 8 → 9 → 11 → 12 → 13 → 14 → 15 → 16
-         │       │       │
-         └───────┴───────┘
-         Можно параллельно:
-         BLE + Codec2 + Audio
+Stage 0 → 1 → 2 → 3 → 4 → 5 → 6 → 10 → 7 → 8 → 9 → 11 → 12 → 13 → 14 → 15 → 16
+          │       │       │
+          └───────┴───────┘
+          Can be done in parallel:
+          BLE + Codec2 + Audio
 ```
 
-Критический путь: **BLE → Codec2 → Audio → Voice UI** — это ядро приложения, без которого остальное не тестируется на реальном устройстве.
+Critical path: **BLE → Codec2 → Audio → Voice UI** — this is the core of the app, without which nothing else can be tested on a real device.

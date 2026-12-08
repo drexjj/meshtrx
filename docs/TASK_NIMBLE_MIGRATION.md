@@ -1,42 +1,42 @@
-# Задача: Миграция NimBLE на IDF 5.x (pioarduino)
+# Task: Migrate NimBLE to IDF 5.x (pioarduino)
 
-> Статус: ПЛАН
-> Приоритет: ВЫСОКИЙ
-> Цель: разблокировать CPU scaling + light sleep → 4-5 суток от 1200 мАч
-> Оценка: 4-6 часов
+> Status: PLAN
+> Priority: HIGH
+> Goal: unblock CPU scaling + light sleep → 4-5 days on 1200 mAh
+> Estimate: 4-6 hours
 
 ---
 
-## Проблема
+## Problem
 
-BLE controller на ESP32-S3 (Arduino 2.x, NimBLE-Arduino 1.4) требует 240 МГц.
-Любое снижение CPU частоты или включение PM крашит BLE (Guru Meditation LoadProhibited).
-Это блокирует:
-- setCpuFrequencyMhz(160/80) — экономия ~20-30 мА
+The BLE controller on the ESP32-S3 (Arduino 2.x, NimBLE-Arduino 1.4) requires 240 MHz.
+Any CPU frequency reduction or enabling PM crashes BLE (Guru Meditation LoadProhibited).
+This blocks:
+- setCpuFrequencyMhz(160/80) — saves ~20-30 mA
 - CONFIG_PM_ENABLE + tickless idle — auto light sleep
-- BLE modem sleep — CPU спит между BLE events
+- BLE modem sleep — the CPU sleeps between BLE events
 
-## Решение
+## Solution
 
-Миграция на pioarduino (Arduino 3.x + ESP-IDF 5.x) с обновлённым NimBLE.
-pioarduino без custom_sdkconfig уже собирается и работает (проверено).
-NimBLE-Arduino 2.x поддерживает BLE modem sleep нативно.
+Migrate to pioarduino (Arduino 3.x + ESP-IDF 5.x) with an updated NimBLE.
+pioarduino without custom_sdkconfig already builds and runs (verified).
+NimBLE-Arduino 2.x supports BLE modem sleep natively.
 
 ---
 
-## Этапы
+## Stages
 
-### Этап 1: Подготовка (без hardware)
+### Stage 1: Preparation (no hardware)
 
-- [ ] Изучить NimBLE-Arduino 2.x API changes: https://github.com/h2zero/NimBLE-Arduino/blob/release/2.x/Migration_guide.md
-- [ ] Составить список всех изменений для ble_service.cpp
-- [ ] Проверить совместимость RadioLib 6.4, U8g2, ArduinoJson с pioarduino
+- [ ] Study the NimBLE-Arduino 2.x API changes: https://github.com/h2zero/NimBLE-Arduino/blob/release/2.x/Migration_guide.md
+- [ ] List all changes needed in ble_service.cpp
+- [ ] Check RadioLib 6.4, U8g2, ArduinoJson compatibility with pioarduino
 
-### Этап 2: Миграция platformio.ini
+### Stage 2: Migrate platformio.ini
 
-- [ ] Переключить platform на pioarduino
-- [ ] Обновить NimBLE-Arduino до 2.x: `h2zero/NimBLE-Arduino @ ^2.0.0`
-- [ ] Добавить custom_sdkconfig для PM:
+- [ ] Switch the platform to pioarduino
+- [ ] Update NimBLE-Arduino to 2.x: `h2zero/NimBLE-Arduino @ ^2.0.0`
+- [ ] Add custom_sdkconfig for PM:
   ```
   CONFIG_PM_ENABLE=y
   CONFIG_FREERTOS_USE_TICKLESS_IDLE=y
@@ -47,9 +47,9 @@ NimBLE-Arduino 2.x поддерживает BLE modem sleep нативно.
   CONFIG_ESP_PHY_MAC_BB_PD=y
   ```
 
-### Этап 3: Адаптация ble_service.cpp
+### Stage 3: Adapt ble_service.cpp
 
-Известные изменения API NimBLE 1.4 → 2.x:
+Known NimBLE 1.4 → 2.x API changes:
 
 ```cpp
 // Power
@@ -57,81 +57,81 @@ NimBLEDevice::setPower(ESP_PWR_LVL_P6);  →  NimBLEDevice::setPower(6);
 
 // Advertising
 pAdvertising->setScanResponse(false);     →  pAdvertising->enableScanResponse(false);
-pAdvertising->setMinPreferred(160);       →  (убрать — или setPreferredParams)
+pAdvertising->setMinPreferred(160);       →  (remove — or setPreferredParams)
 
-// Callbacks — возможно изменились сигнатуры
-// Проверить: onConnect, onDisconnect, onMTUChange, onWrite
+// Callbacks — signatures may have changed
+// Check: onConnect, onDisconnect, onMTUChange, onWrite
 ```
 
-Файл: `firmware/src/ble_service.cpp` (~100 строк)
+File: `firmware/src/ble_service.cpp` (~100 lines)
 
-- [ ] Обновить setPower
-- [ ] Обновить Advertising API
-- [ ] Обновить Callback signatures (если изменились)
-- [ ] Проверить MTU handling
-- [ ] Проверить setValue/notify
+- [ ] Update setPower
+- [ ] Update the Advertising API
+- [ ] Update callback signatures (if changed)
+- [ ] Check MTU handling
+- [ ] Check setValue/notify
 
-### Этап 4: Power management код
+### Stage 4: Power management code
 
-- [ ] Добавить esp_pm_configure() в setupPowerManagement()
-- [ ] Добавить esp_sleep_enable_bt_wakeup()
-- [ ] Добавить GPIO wakeup для DIO1 и кнопки USER
-- [ ] Добавить PM locks для PTT и file transfer
-- [ ] Опционально: setCpuFrequencyMhz(160) при инициализации
+- [ ] Add esp_pm_configure() in setupPowerManagement()
+- [ ] Add esp_sleep_enable_bt_wakeup()
+- [ ] Add GPIO wakeup for DIO1 and the USER button
+- [ ] Add PM locks for PTT and file transfer
+- [ ] Optional: setCpuFrequencyMhz(160) at initialization
 
-### Этап 5: Тестирование
+### Stage 5: Testing
 
-**Автоматические (47 тестов):**
-- [ ] `pio test -e native` — 20 тестов (CRC, bitmap, packet sizes)
-- [ ] `pio test -e test_embedded` — 28 тестов (hardware init, LoRa, BLE, OLED, GPIO)
+**Automated (47 tests):**
+- [ ] `pio test -e native` — 20 tests (CRC, bitmap, packet sizes)
+- [ ] `pio test -e test_embedded` — 28 tests (hardware init, LoRa, BLE, OLED, GPIO)
 
-**Ручные:**
-- [ ] BLE подключение с телефона
-- [ ] BLE не отваливается при idle
-- [ ] PTT голос работает
-- [ ] Текстовые сообщения
-- [ ] Файловая передача (File Transfer v2)
-- [ ] Вызовы (ALL, PRIVATE)
-- [ ] Beacon виден другим устройствам
-- [ ] OLED работает
-- [ ] Потребление idle BLE connected < 20 мА (мультиметр)
-- [ ] Потребление idle BLE disconnected < 5 мА
-- [ ] Нет crash при длительной работе (8+ часов)
+**Manual:**
+- [ ] BLE connection from the phone
+- [ ] BLE does not drop when idle
+- [ ] PTT voice works
+- [ ] Text messages
+- [ ] File transfer (File Transfer v2)
+- [ ] Calls (ALL, PRIVATE)
+- [ ] Beacon is visible to other devices
+- [ ] OLED works
+- [ ] Idle consumption with BLE connected < 20 mA (multimeter)
+- [ ] Idle consumption with BLE disconnected < 5 mA
+- [ ] No crash during long operation (8+ hours)
 
-### Этап 6: Прошивка обоих девайсов + полевой тест
+### Stage 6: Flash both devices + field test
 
-- [ ] Прошить оба V3
-- [ ] Проверить голос на расстоянии
-- [ ] Проверить файловую передачу
-- [ ] Замерить время работы от батареи
+- [ ] Flash both V3s
+- [ ] Check voice at a distance
+- [ ] Check file transfer
+- [ ] Measure battery runtime
 
 ---
 
-## Файлы для изменения
+## Files to change
 
-| Файл | Изменения |
+| File | Changes |
 |------|-----------|
 | `platformio.ini` | platform → pioarduino, NimBLE 2.x, custom_sdkconfig |
-| `ble_service.cpp` | API адаптация (~10-15 строк) |
-| `ble_service.h` | Возможно обновить includes |
+| `ble_service.cpp` | API adaptation (~10-15 lines) |
+| `ble_service.h` | Possibly update includes |
 | `main.cpp` | setupPowerManagement(), PM locks |
 
-## Риски
+## Risks
 
-| Риск | Вероятность | Mitigation |
+| Risk | Probability | Mitigation |
 |------|-------------|------------|
-| NimBLE 2.x API breaking changes | Высокая | Migration guide + 28 embedded тестов |
-| BLE modem sleep нестабилен | Средняя | Тестировать отдельно, можно отключить |
-| RadioLib несовместим | Низкая | 6.4+ поддерживает IDF 5.x |
-| Codec2 поведение изменилось | Низкая | Тест голоса |
-| Heltec V3 board definition отсутствует | Низкая | Уже проверено — pioarduino имеет board |
+| NimBLE 2.x API breaking changes | High | Migration guide + 28 embedded tests |
+| BLE modem sleep is unstable | Medium | Test separately, can be disabled |
+| RadioLib incompatible | Low | 6.4+ supports IDF 5.x |
+| Codec2 behavior changed | Low | Voice test |
+| Heltec V3 board definition missing | Low | Already checked — pioarduino has the board |
 
-## Ожидаемый результат
+## Expected result
 
-| Метрика | Сейчас | После |
+| Metric | Now | After |
 |---------|--------|-------|
-| CPU idle | 240 МГц (~50 мА) | 80 МГц + light sleep (~3 мА) |
-| BLE connected idle | ~100 мА | ~10-15 мА |
-| BLE disconnected | ~35 мА | ~2-3 мА |
-| Время работы 1200 мАч (BLE) | ~12 часов | ~80-120 часов (3-5 суток) |
-| Время работы 1200 мАч (автономно) | ~34 часа | ~400-600 часов (17-25 суток) |
+| CPU idle | 240 MHz (~50 mA) | 80 MHz + light sleep (~3 mA) |
+| BLE connected idle | ~100 mA | ~10-15 mA |
+| BLE disconnected | ~35 mA | ~2-3 mA |
+| Runtime on 1200 mAh (BLE) | ~12 hours | ~80-120 hours (3-5 days) |
+| Runtime on 1200 mAh (standalone) | ~34 hours | ~400-600 hours (17-25 days) |

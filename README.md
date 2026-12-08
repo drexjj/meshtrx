@@ -34,7 +34,7 @@ MeshTRX is an open-source communication system that provides PTT voice, text mes
 - **Device**: Heltec WiFi LoRa 32 [V3](https://heltec.org/project/wifi-lora-32-v3/) or V4 (ESP32-S3 + SX1262)
 - **Board revisions**: V4 comes as rev 4.2 (GC1109 front-end) and rev 4.3
   (KCT8103L). They need different firmware builds — see the table in the
-  [User Guide](docs/USER_GUIDE.md#аппаратура)
+  [User Guide](docs/USER_GUIDE.md#hardware)
 - **Client**: Android 5.0+ with BLE, or a desktop running the Python client
 - **Range**: measured in the field, not on paper. Solid voice up to ~2 km, text
   further out; in dense city blocks voice starts dropping at around 1 km. The

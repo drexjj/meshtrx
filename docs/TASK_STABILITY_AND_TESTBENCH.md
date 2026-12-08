@@ -1,624 +1,624 @@
-# Задача: восстановление стабильности связи + постоянный тестовый стенд
+# Task: restore link stability + a permanent test bench
 
-> Статус: ПЛАН (составлен 2026-08-18)
-> Приоритет: КРИТИЧЕСКИЙ — сейчас система неработоспособна: BLE рвётся, устройство циклически перезагружается
-> Область: firmware (V3/V4) + Android. iOS отложен.
+> Status: PLAN (written 2026-08-18)
+> Priority: CRITICAL — the system is currently unusable: BLE drops, the device reboots in a loop
+> Scope: firmware (V3/V4) + Android. iOS postponed.
 
 ---
 
-## 0. Краткий диагноз
+## 0. Brief diagnosis
 
-Регрессия внесена последним коммитом `52d42e4` (14.05.2026, «Deploy: rebuild firmware V3/V4»).
-В нём **auto light sleep был заменён на цикл deep sleep**, и это ломает связь по построению:
+The regression was introduced by the last commit `52d42e4` (14.05.2026, "Deploy: rebuild firmware V3/V4").
+In it **auto light sleep was replaced with a deep sleep loop**, and that breaks the link by design:
 
 ```
-Телефон отвалился на 1 секунду (или просто не успел подключиться)
+The phone dropped for 1 second (or simply didn't manage to connect in time)
         ↓
-loraTask видит !bleConnected  →  enterDeepSleep()   (main.cpp:466)
+loraTask sees !bleConnected  →  enterDeepSleep()   (main.cpp:466)
         ↓
-esp_deep_sleep_start()  — это НЕ сон, это выключение с последующим ПЕРЕЗАГРУЗКОЙ
+esp_deep_sleep_start()  — this is NOT sleep, it's a shutdown followed by a REBOOT
         ↓
-через 10 с — полный boot (~1.5-2 с): NVS, LoRa, Codec2, NimBLE
+after 10 s — a full boot (~1.5-2 s): NVS, LoRa, Codec2, NimBLE
         ↓
-окно на подключение телефона = 3 секунды  (BLE_WAKE_SEARCH_MS, main.cpp:182)
-    при этом advertising interval = 1000-2000 мс (ble_service.cpp:88)
-    → за окно уходит 2-3 рекламных пакета, scan response выключен
+the window for the phone to connect = 3 seconds  (BLE_WAKE_SEARCH_MS, main.cpp:182)
+    while the advertising interval = 1000-2000 ms (ble_service.cpp:88)
+    → 2-3 advertising packets go out during the window, scan response is off
         ↓
-телефон не успел → enterDeepSleep() снова → бесконечный цикл ребутов
+the phone didn't make it → enterDeepSleep() again → an endless reboot loop
         ↓
-Android: 10 попыток реконнекта (3,5,7,10,10... с) → «Нет связи» и БОЛЬШЕ НЕ ПРОБУЕТ
+Android: 10 reconnect attempts (3,5,7,10,10... s) → "No link" and it NEVER TRIES AGAIN
         (MeshTRXService.kt:198-217)
 ```
 
-Внешние симптомы ровно те, что наблюдались: устройство «не просыпается» (OLED гасится при
-boot из deep sleep, main.cpp:252-256), телефон теряет BLE и не восстанавливает соединение,
-устройство «периодически ресетится» (это и есть deep sleep — каждое пробуждение = reset).
+The external symptoms are exactly what was observed: the device "doesn't wake up" (the OLED is turned off on
+boot from deep sleep, main.cpp:252-256), the phone loses BLE and doesn't restore the connection,
+the device "periodically resets" (that is the deep sleep — every wakeup = reset).
 
-Второй пласт проблем (существовал и раньше, проявляется как случайные разрывы и зависания):
-доступ к радио и к BLE-нотификациям идёт **из четырёх задач на двух ядрах без синхронизации**,
-а тяжёлые операции LoRa-передачи выполняются **прямо внутри BLE-колбэка**, блокируя стек NimBLE.
+The second layer of problems (existed before too, shows up as random drops and hangs):
+access to the radio and to BLE notifications comes **from four tasks on two cores without synchronization**,
+and heavy LoRa transmit operations run **right inside the BLE callback**, blocking the NimBLE stack.
 
-Энергопотребление: после этого коммита `esp_pm_configure()` удалён совсем — то есть при
-подключённом телефоне никакого энергосбережения нет вообще (~100 мА), а вся «экономия»
-работает только когда телефона нет, ценой полной неработоспособности связи.
+Power consumption: after this commit `esp_pm_configure()` was removed entirely — i.e. with
+the phone connected there is no power saving at all (~100 mA), and all the "savings"
+work only when there is no phone, at the cost of the link not working at all.
 
 ---
 
-## 1. Карта системы (как оно работает по коду)
+## 1. System map (how it works according to the code)
 
-### 1.1 Топология
+### 1.1 Topology
 
 ```
-┌─────────────┐   BLE NUS    ┌──────────────┐   LoRa 868 МГц   ┌──────────────┐   BLE   ┌────────┐
+┌─────────────┐   BLE NUS    ┌──────────────┐   LoRa 868 MHz   ┌──────────────┐   BLE   ┌────────┐
 │ Android app │◄────────────►│ Heltec V3/V4 │◄────────────────►│ Heltec V3/V4 │◄───────►│ Phone  │
-│  (Kotlin)   │  40+ команд  │  ESP32-S3    │  SF7/BW250/CR4-7 │              │         │        │
-└─────────────┘              │  + SX1262    │  23 канала EU868 └──────────────┘         └────────┘
+│  (Kotlin)   │ 40+ commands │  ESP32-S3    │  SF7/BW250/CR4-7 │              │         │        │
+└─────────────┘              │  + SX1262    │  23 EU868 chans  └──────────────┘         └────────┘
                              └──────────────┘
 ```
 
-### 1.2 Firmware — задачи FreeRTOS (нормальный режим)
+### 1.2 Firmware — FreeRTOS tasks (normal mode)
 
-| Задача | Ядро | Приоритет | Стек | Роль |
+| Task | Core | Priority | Stack | Role |
 |--------|------|-----------|------|------|
-| `loraTask` (main.cpp:425) | 0 | 5 | 16 K | RX-обработчик (DIO1 ISR → notify), TX из очередей аудио/текста, управление power mode, **deep sleep** |
-| `bleTask` (main.cpp:886) | 1 | 5 | 4 K | STATUS_UPDATE раз в 10 с, LED, OLED, таймаут файлового RX, выгрузка принятого файла в телефон |
-| `beaconTask` (beacon.cpp:171) | 1 | 2 | 4 K | Запрос GPS у телефона → beacon раз в N минут (длинная преамбула) |
-| `fileSendTask` (main.cpp:1046) | 1 | 3 | 8 K | File Transfer v2: чанки из RAM по LoRa, ожидание ACK/NACK, 3 раунда досылки |
-| `loop()` (main.cpp:337) | 1 | 1 | 16 K | Кнопка USER, OLED-таймаут, `callTick()` |
-| NimBLE host | 0 | — | — | Стек BLE; **колбэк `handleBleData` выполняется в его контексте** |
+| `loraTask` (main.cpp:425) | 0 | 5 | 16 K | RX handler (DIO1 ISR → notify), TX from the audio/text queues, power mode control, **deep sleep** |
+| `bleTask` (main.cpp:886) | 1 | 5 | 4 K | STATUS_UPDATE every 10 s, LED, OLED, file RX timeout, uploading a received file to the phone |
+| `beaconTask` (beacon.cpp:171) | 1 | 2 | 4 K | Requests GPS from the phone → beacon every N minutes (long preamble) |
+| `fileSendTask` (main.cpp:1046) | 1 | 3 | 8 K | File Transfer v2: chunks from RAM over LoRa, waiting for ACK/NACK, 3 resend rounds |
+| `loop()` (main.cpp:337) | 1 | 1 | 16 K | USER button, OLED timeout, `callTick()` |
+| NimBLE host | 0 | — | — | The BLE stack; **the `handleBleData` callback runs in its context** |
 
-Режим ретранслятора — отдельная ветка: `repeaterTask` (ядро 0) + `wifiMonitorTask` + `beaconTask`,
-`loraTask` не создаётся, deep sleep не применяется.
+Repeater mode is a separate branch: `repeaterTask` (core 0) + `wifiMonitorTask` + `beaconTask`,
+`loraTask` is not created, deep sleep is not used.
 
-### 1.3 Слои
+### 1.3 Layers
 
-**Радио** (`lora_radio.*`): RadioLib SX1262, 23 канала 863.15 + n×0.3 МГц, SF7/BW250/CR 4/7,
-sync 0x34, CRC вкл. Три power mode: `CONTINUOUS_RX`, `DUTY_CYCLE_RX` (RadioLib
-`startReceiveDutyCycleAuto`), `SLEEP` (фактически standby). Преамбула 8 обычная / 32 «будящая»
-(`loraSendWake`). На V4 дополнительно GC1109 PA (пины 7/2/46, +6 дБ).
+**Radio** (`lora_radio.*`): RadioLib SX1262, 23 channels 863.15 + n×0.3 MHz, SF7/BW250/CR 4/7,
+sync 0x34, CRC on. Three power modes: `CONTINUOUS_RX`, `DUTY_CYCLE_RX` (RadioLib
+`startReceiveDutyCycleAuto`), `SLEEP` (actually standby). Preamble 8 normal / 32 "wake-up"
+(`loraSendWake`). On the V4 there is additionally the GC1109 PA (pins 7/2/46, +6 dB).
 
-**Пакеты** (`packet.h`): AUDIO 0xA0 (39 Б, Codec2 3200 — 4×8 Б), TEXT 0xB0 / TEXT_ACK 0xB1,
-FILE_START 0xC0 / CHUNK 0xC1 (120 Б данных) / ACK-NACK 0xC2 / END 0xC3, BEACON 0xD0 (36 Б, CRC16),
-CALL_* 0xE0-0xE6. Адресация — последние 2 байта MAC (`dest`), 0x0000 = broadcast; для звонков и
-peer-ID используются 4 байта MAC.
+**Packets** (`packet.h`): AUDIO 0xA0 (39 B, Codec2 3200 — 4×8 B), TEXT 0xB0 / TEXT_ACK 0xB1,
+FILE_START 0xC0 / CHUNK 0xC1 (120 B of data) / ACK-NACK 0xC2 / END 0xC3, BEACON 0xD0 (36 B, CRC16),
+CALL_* 0xE0-0xE6. Addressing — the last 2 bytes of the MAC (`dest`), 0x0000 = broadcast; for calls and
+the peer ID, 4 bytes of the MAC are used.
 
-**BLE** (`ble_service.*`): Nordic UART Service, TX-notify + RX-write-NR, MTU 128, без BLE-security;
-авторизация — 4-значный PIN из MAC, проверяется командой 0x25/0x26 на уровне приложения.
-Команд — 45 (0x01…0x32).
+**BLE** (`ble_service.*`): Nordic UART Service, TX-notify + RX-write-NR, MTU 128, no BLE security;
+authorization — a 4-digit PIN derived from the MAC, checked with command 0x25/0x26 at the app level.
+45 commands (0x01…0x32).
 
-**Приложения**: голос (PTT/VOX, wake-пакет с длинной преамбулой), текст (дедуп 16 записей/30 с,
-ACK для адресных), файлы v2 (загрузка в RAM ESP32 → автономная отправка с NACK-досылкой,
-bitmap пропусков), beacon/peers, звонки (ALL/PRIVATE/GROUP/SOS + accept/reject/cancel),
-ретранслятор (store & forward + WiFi-монитор), OLED, батарея (ADC ×5.55).
+**Applications**: voice (PTT/VOX, wake packet with a long preamble), text (dedup 16 entries/30 s,
+ACK for addressed ones), files v2 (upload to ESP32 RAM → autonomous sending with NACK resends,
+gap bitmap), beacon/peers, calls (ALL/PRIVATE/GROUP/SOS + accept/reject/cancel),
+repeater (store & forward + WiFi monitor), OLED, battery (ADC ×5.55).
 
 ### 1.4 Android
 
-| Компонент | Роль |
+| Component | Role |
 |-----------|------|
-| `MeshTRXService` (1311 стр.) | Foreground service, вся логика: BLE-колбэки, разбор 45 команд, реконнект, peers, сообщения, файлы, звонки, GPS |
-| `BleManager` (302 стр.) | GATT: scan по service UUID, `connectGatt(autoConnect=false)`, MTU 128, notify, write NO_RESPONSE |
-| `AudioEngine` | AudioRecord 8 кГц → Codec2 3200 (JNI) → 4 фрейма/пакет (80 мс), AudioTrack на приём, VOX RMS |
-| `ServiceState` | LiveData-хранилище состояния для всех фрагментов |
-| UI | 5 вкладок: Voice / Messages / Files / Map / Settings + IncomingCallActivity |
+| `MeshTRXService` (1311 lines) | Foreground service, all the logic: BLE callbacks, parsing 45 commands, reconnect, peers, messages, files, calls, GPS |
+| `BleManager` (302 lines) | GATT: scan by service UUID, `connectGatt(autoConnect=false)`, MTU 128, notify, write NO_RESPONSE |
+| `AudioEngine` | AudioRecord 8 kHz → Codec2 3200 (JNI) → 4 frames/packet (80 ms), AudioTrack for receive, VOX RMS |
+| `ServiceState` | LiveData state store for all fragments |
+| UI | 5 tabs: Voice / Messages / Files / Map / Settings + IncomingCallActivity |
 
-Поток PTT: кнопка → `sendPttStart` → запись 640 сэмплов → Codec2 → `CMD_AUDIO_TX` (33 Б)
-каждые ~80 мс → ESP32 кладёт в очередь → `loraTask` шлёт 39-байтный LoRa-пакет.
+PTT flow: button → `sendPttStart` → record 640 samples → Codec2 → `CMD_AUDIO_TX` (33 B)
+every ~80 ms → the ESP32 puts it in a queue → `loraTask` sends a 39-byte LoRa packet.
 
 ---
 
-## 2. Реестр дефектов
+## 2. Defect register
 
-### P0 — ломают связь прямо сейчас
+### P0 — break the link right now
 
-**P0-1. Цикл deep sleep вместо энергосбережения** — `main.cpp:189-213, 425-470`
-Любая потеря BLE (в т.ч. кратковременная) → безусловный `enterDeepSleep()` без grace-периода.
-Пробуждение = reset. Окно на реконнект 3 с. Итог — вечный цикл ребутов.
+**P0-1. Deep sleep loop instead of power saving** — `main.cpp:189-213, 425-470`
+Any BLE loss (including a brief one) → an unconditional `enterDeepSleep()` with no grace period.
+Wakeup = reset. A 3 s reconnect window. The result is an eternal reboot loop.
 
-**P0-2. Android сдаётся навсегда после 10 попыток** — `MeshTRXService.kt:198-217`
-`maxReconnectAttempts = 10`, максимальная пауза 10 с → примерно за 1,5 минуты попытки
-исчерпываются, дальше нужен ручной вход в приложение. `autoConnect()` вызывается только из
-`onResume` MainActivity (`MainActivity.kt:42,178`).
+**P0-2. Android gives up forever after 10 attempts** — `MeshTRXService.kt:198-217`
+`maxReconnectAttempts = 10`, max pause 10 s → the attempts run out in roughly 1.5 minutes,
+after that you have to open the app manually. `autoConnect()` is called only from
+MainActivity's `onResume` (`MainActivity.kt:42,178`).
 
-**P0-3. Медленное обнаружение устройства** — `ble_service.cpp:87-88`
-Advertising interval 1000-2000 мс + `enableScanResponse(false)`. Для окна в 3 с это почти
-гарантированный промах; даже при штатной работе реконнект занимает секунды.
+**P0-3. Slow device discovery** — `ble_service.cpp:87-88`
+Advertising interval 1000-2000 ms + `enableScanResponse(false)`. For a 3 s window that's an almost
+guaranteed miss; even in normal operation a reconnect takes seconds.
 
-**P0-4. LoRa-передача внутри BLE-колбэка** — `main.cpp:1206-1450` (`handleBleData`)
-`PTT_START`, `SEND_MESSAGE`, `FILE_*` вызывают `loraSend()`/`loraSendWake()` — блокирующие
-(mutex до 1000 мс + ожидание TX до 500 мс), плюс `vTaskDelay(50)` в цикле чанков и
-`oledShowMessage()` с `delay(100)` в `oledWake()`. Всё это выполняется в контексте хост-задачи
-NimBLE → пропуск BLE-событий, таймауты, разрывы соединения.
+**P0-4. LoRa transmission inside the BLE callback** — `main.cpp:1206-1450` (`handleBleData`)
+`PTT_START`, `SEND_MESSAGE`, `FILE_*` call `loraSend()`/`loraSendWake()` — blocking
+(mutex up to 1000 ms + TX wait up to 500 ms), plus `vTaskDelay(50)` in the chunk loop and
+`oledShowMessage()` with `delay(100)` in `oledWake()`. All of this runs in the context of the NimBLE
+host task → missed BLE events, timeouts, dropped connections.
 
-**P0-5. Гонки за SPI радио** — `lora_radio.cpp:168,172,182,210-222,266-272`
+**P0-5. Races on the radio SPI** — `lora_radio.cpp:168,172,182,210-222,266-272`
 `loraSetPowerMode()`, `loraSendWake()` (`setPreambleLength`), `getRSSI/getSNR`, `setChannel`,
-`setOutputPower` работают с SX1262 **без mutex**, при том что вызываются из loraTask (ядро 0),
-beaconTask, fileSendTask и BLE-колбэка (ядро 1). Это кандидат №1 на «зависшее радио», порчу
-состояния чипа и на неразгаданный баг №35 (ACK не доходит).
+`setOutputPower` work with the SX1262 **without a mutex**, even though they are called from loraTask (core 0),
+beaconTask, fileSendTask and the BLE callback (core 1). This is candidate #1 for a "hung radio", corrupted
+chip state and the unsolved bug #35 (ACK doesn't arrive).
 
-**P0-6. Гонки за BLE notify** — `ble_service.cpp:113-118`
-`bleSendNotify()` = `setValue()` + `notify()` без mutex, вызывается из loraTask, bleTask,
-beaconTask, callManager и самого колбэка. Потенциально — перемешанные пакеты и падения в стеке.
+**P0-6. Races on BLE notify** — `ble_service.cpp:113-118`
+`bleSendNotify()` = `setValue()` + `notify()` without a mutex, called from loraTask, bleTask,
+beaconTask, callManager and the callback itself. Potentially — interleaved packets and crashes in the stack.
 
-### P1 — мешают диагностике и качеству
+### P1 — hinder diagnostics and quality
 
-- **P1-1.** Нигде не логируется `esp_reset_reason()` — невозможно отличить deep sleep от паники/WDT. Нет счётчика перезагрузок.
-- **P1-2.** `loop()` при отсутствии BLE спит 30 с (`main.cpp:345`) — кнопка не реагирует до 30 с.
-- **P1-3.** Параметры соединения `updateConnParams(48, 80, 2, 500)` (`ble_service.cpp:20`): slave latency = 2 при потоке аудио каждые 80 мс — лишний jitter. Для голоса нужно latency 0.
-- **P1-4.** `bleConnected` выставляется по факту GATT-коннекта, до проверки PIN — прошивка считает «телефон есть», хотя авторизации не было.
-- **P1-5.** Выгрузка принятого файла в телефон: 100 Б каждые 100 мс (`main.cpp:963-978`) — 18 КБ идут 18 с, без flow control.
-- **P1-6.** Wake cause для кнопки: код проверяет `ESP_SLEEP_WAKEUP_GPIO`, а `esp_sleep_enable_ext1_wakeup` даёт `ESP_SLEEP_WAKEUP_EXT1` (`main.cpp:428-437`) — ветка «разбудила кнопка» мертва.
-- **P1-7.** Нет удержания сна во время активности: PTT/файл могут попасть в момент решения о сне.
-- **P1-8.** Android: `send()` без очереди и без учёта того, что write NO_RESPONSE может быть отброшен при переполнении — при PTT возможна тихая потеря пакетов.
-- **P1-9.** Дублирование протокола: старый файловый путь (0x0D/0x0E/0x29) и v2 (0x30-0x32) сосуществуют; `fileSessionId` используется и RX-, и TX-путём (`main.cpp:1391`, `1467`) — коллизия сессий.
+- **P1-1.** `esp_reset_reason()` is never logged — you can't tell deep sleep from a panic/WDT. There is no reboot counter.
+- **P1-2.** Without BLE, `loop()` sleeps 30 s (`main.cpp:345`) — the button doesn't respond for up to 30 s.
+- **P1-3.** Connection parameters `updateConnParams(48, 80, 2, 500)` (`ble_service.cpp:20`): slave latency = 2 with an audio stream every 80 ms — extra jitter. Voice needs latency 0.
+- **P1-4.** `bleConnected` is set as soon as GATT connects, before the PIN check — the firmware thinks "there's a phone" although there was no authorization.
+- **P1-5.** Uploading a received file to the phone: 100 B every 100 ms (`main.cpp:963-978`) — 18 KB take 18 s, without flow control.
+- **P1-6.** Wake cause for the button: the code checks `ESP_SLEEP_WAKEUP_GPIO`, but `esp_sleep_enable_ext1_wakeup` yields `ESP_SLEEP_WAKEUP_EXT1` (`main.cpp:428-437`) — the "woken by the button" branch is dead.
+- **P1-7.** No sleep hold during activity: a PTT/file can land right at the moment of the sleep decision.
+- **P1-8.** Android: `send()` without a queue and without accounting for write NO_RESPONSE being dropped on overflow — silent packet loss is possible during PTT.
+- **P1-9.** Duplicated protocol: the old file path (0x0D/0x0E/0x29) and v2 (0x30-0x32) coexist; `fileSessionId` is used by both the RX and the TX paths (`main.cpp:1391`, `1467`) — a session collision.
 
-### P2 — качество/энергия (после стабилизации)
+### P2 — quality/power (after stabilization)
 
-- Serial включён всегда (`NDEBUG` не задан) — ~5 мА и лишняя нагрузка; нужен режим release.
-- Прямые `Serial.print` мимо `LOG_*` в `lora_radio.cpp`, `beacon.cpp`.
-- Нет task watchdog — зависшая задача не диагностируется.
-- OLED `oledWake()` делает `delay(100)` + полный `u8g2.begin()` из любых контекстов.
-- В `processLoRaPacket` для AUDIO нет фильтра по `dest` (все слышат всех — сейчас by design).
+- Serial is always on (`NDEBUG` not set) — ~5 mA and extra load; a release mode is needed.
+- Direct `Serial.print` calls bypassing `LOG_*` in `lora_radio.cpp`, `beacon.cpp`.
+- No task watchdog — a hung task goes undiagnosed.
+- OLED `oledWake()` does `delay(100)` + a full `u8g2.begin()` from any context.
+- In `processLoRaPacket` there is no `dest` filter for AUDIO (everyone hears everyone — currently by design).
 
 ---
 
-## 3. План работ
+## 3. Work plan
 
-### Этап 0 — Инструментарий и стенд (делаем первым, без него всё остальное — гадание)
+### Stage 0 — Tooling and the bench (done first; without it everything else is guesswork)
 
 - [x] 0.1 `TEST_CONSOLE` — `firmware/src/test_console.*`, env `heltec_v3_dev`/`heltec_v4_dev`
-- [x] 0.2 Формат `EVT <name> k=v` внедрён (BOOT, LORA_RX, FILE_RX/TX, RX_STATS, BLE_CONN/DISC)
-- [x] 0.3 Логирование `esp_reset_reason()` + счётчик boot'ов в NVS при старте — `EVT BOOT reason=… count=…` (18.08.2026)
-- [x] 0.4 Харнесс `firmware/test/harness/` — `device.py` (драйвер+парсер), `run_tests.py` (31 проверка)
-- [ ] 0.5 Эмулятор телефона на ПК (`bleak`): скан, коннект, PIN, notify, все команды NUS
-- [x] 0.6 Окружения `heltec_v3_dev` / `heltec_v4_dev` добавлены
+- [x] 0.2 The `EVT <name> k=v` format introduced (BOOT, LORA_RX, FILE_RX/TX, RX_STATS, BLE_CONN/DISC)
+- [x] 0.3 Logging of `esp_reset_reason()` + a boot counter in NVS at startup — `EVT BOOT reason=… count=…` (18.08.2026)
+- [x] 0.4 Harness `firmware/test/harness/` — `device.py` (driver+parser), `run_tests.py` (31 checks)
+- [ ] 0.5 Phone emulator on the PC (`bleak`): scan, connect, PIN, notify, all NUS commands
+- [x] 0.6 Environments `heltec_v3_dev` / `heltec_v4_dev` added
 
-### Этап 1 — Возврат стабильности (P0-1…P0-3)
+### Stage 1 — Restoring stability (P0-1…P0-3)
 
-- [x] 1.1 Цикл deep sleep удалён; `esp_pm_configure(240/80)` + BT/GPIO wake возвращены. **На V3 `esp_pm_configure` возвращает 0x106 (NOT_SUPPORTED)** — light sleep по-прежнему заблокирован отсутствием `CONFIG_PM_ENABLE` в предсобранных libs (см. этап 4)
-- [ ] 1.2 Политика сна: устройство **всегда** остаётся доступным по BLE; deep sleep — только по явной команде («режим маяка») или после N минут без телефона **с окном поиска ≥ 30 с** и advertising 100-300 мс
-- [x] 1.3 Advertising 100-200 мс + scan response включён. Отдельно исправлено: `setPreferredParams(1600,3200)` просил соединение 1000-2000 мс (комментарий в коде ошибочно называл это интервалом рекламы) → теперь 30-50 мс; `updateConnParams` latency 2 → 0
-- [ ] 1.4 Grace-период: разрыв BLE не действие, а состояние — реагировать только после 30-60 с отсутствия телефона
-- [ ] 1.5 Android: бесконечный реконнект с экспоненциальным backoff 2→5→10→30→60 с (кэп 60 с), плюс параллельно `connectGatt(autoConnect=true)` как «фоновая ловушка»
-- [ ] 1.6 Android: реконнект живёт в foreground-сервисе независимо от Activity; уведомление показывает реальное состояние
-- [x] 1.7 `loop()` — фиксированные 500 мс; `bleTask` без BLE больше не спит 30 с
+- [x] 1.1 The deep sleep loop removed; `esp_pm_configure(240/80)` + BT/GPIO wake restored. **On the V3 `esp_pm_configure` returns 0x106 (NOT_SUPPORTED)** — light sleep is still blocked by the absence of `CONFIG_PM_ENABLE` in the prebuilt libs (see stage 4)
+- [ ] 1.2 Sleep policy: the device **always** stays reachable over BLE; deep sleep — only on an explicit command ("beacon mode") or after N minutes without a phone **with a search window ≥ 30 s** and advertising at 100-300 ms
+- [x] 1.3 Advertising 100-200 ms + scan response on. Fixed separately: `setPreferredParams(1600,3200)` asked for a 1000-2000 ms connection interval (a comment in the code wrongly called this the advertising interval) → now 30-50 ms; `updateConnParams` latency 2 → 0
+- [ ] 1.4 Grace period: a BLE disconnect is a state, not an action — react only after 30-60 s without a phone
+- [ ] 1.5 Android: endless reconnect with exponential backoff 2→5→10→30→60 s (capped at 60 s), plus `connectGatt(autoConnect=true)` in parallel as a "background trap"
+- [ ] 1.6 Android: reconnect lives in the foreground service independently of the Activity; the notification shows the real state
+- [x] 1.7 `loop()` — a fixed 500 ms; `bleTask` without BLE no longer sleeps 30 s
 
-### Этап 2 — Потокобезопасность (P0-4…P0-6)
+### Stage 2 — Thread safety (P0-4…P0-6)
 
-- [x] 2.1 Весь доступ к SX1262 под `loraRadioMutex` (разделение locked/unlocked + RAII `MutexGuard`)
-- [ ] 2.2 Единая точка владения радио: только `loraTask` инициирует TX; остальные задачи кладут пакет в `txQueue` (приоритеты: аудио > ACK > текст > файл > beacon)
-- [ ] 2.3 BLE-колбэк `handleBleData` — только разбор и постановка в очередь; никаких `loraSend`, `vTaskDelay`, `oledShowMessage`, `esp_restart` внутри
-- [ ] 2.4 `bleSendNotify` — mutex + очередь исходящих notify (одна задача-писатель)
-- [ ] 2.5 Проверить стеки задач (`uxTaskGetStackHighWaterMark`) и вывести в `INFO`
+- [x] 2.1 All access to the SX1262 under `loraRadioMutex` (locked/unlocked split + RAII `MutexGuard`)
+- [ ] 2.2 A single owner of the radio: only `loraTask` initiates TX; other tasks put the packet in `txQueue` (priorities: audio > ACK > text > file > beacon)
+- [ ] 2.3 The BLE callback `handleBleData` — parsing and queuing only; no `loraSend`, `vTaskDelay`, `oledShowMessage`, `esp_restart` inside
+- [ ] 2.4 `bleSendNotify` — mutex + an outgoing notify queue (a single writer task)
+- [ ] 2.5 Check task stacks (`uxTaskGetStackHighWaterMark`) and output them in `INFO`
 
-### Этап 3 — Протоколы (после стабилизации канала)
+### Stage 3 — Protocols (after the channel is stabilized)
 
-- [x] 3.1 **Баг №35 закрыт** — причина не в «разнице устройств»: beacon уходил посреди приёма файла, а радио после него не возвращалось в приём
-- [ ] 3.2 Развести `fileSessionId` на RX- и TX-стороны (P1-9), убрать мёртвый старый файловый путь
-- [ ] 3.3 Голос: измерить PER и джиттер на стенде, проверить поведение при duty cycle RX и wake-пакете
-- [ ] 3.4 Текст: проверить ACK для адресных, дедуп broadcast, поведение при потере
-- [ ] 3.5 Звонки: прогнать ALL/PRIVATE/GROUP/SOS парой устройств
+- [x] 3.1 **Bug #35 closed** — the cause wasn't a "difference between devices": the beacon went out in the middle of receiving a file, and the radio did not return to receive after it
+- [ ] 3.2 Split `fileSessionId` into RX and TX sides (P1-9), remove the dead old file path
+- [ ] 3.3 Voice: measure PER and jitter on the bench, check behavior with duty-cycle RX and the wake packet
+- [ ] 3.4 Text: check ACK for addressed messages, broadcast dedup, behavior on loss
+- [ ] 3.5 Calls: run ALL/PRIVATE/GROUP/SOS on a pair of devices
 
-### Этап 4 — Энергия (осознанно и с измерениями)
+### Stage 4 — Power (deliberately and with measurements)
 
-- [ ] 4.1 Базовый замер: idle+BLE, idle без BLE, RX, TX, PTT — таблица мА (мультиметр/USB-тестер)
-- [ ] 4.2 Light sleep + BLE modem sleep, замер, регресс-тест связи после каждого шага
-- [ ] 4.3 Duty cycle RX — только при отсутствии активности, с проверкой, что wake-пакет реально будит
-- [ ] 4.4 Release-сборка с `NDEBUG` (Serial off) — отдельный env, замер выигрыша
-- [ ] 4.5 Цель формулируется после замеров; связь имеет приоритет над часами автономии
+- [ ] 4.1 Baseline measurement: idle+BLE, idle without BLE, RX, TX, PTT — a table in mA (multimeter/USB tester)
+- [ ] 4.2 Light sleep + BLE modem sleep, measure, link regression test after every step
+- [ ] 4.3 Duty-cycle RX — only when there's no activity, verifying that the wake packet really wakes it
+- [ ] 4.4 Release build with `NDEBUG` (Serial off) — a separate env, measure the gain
+- [ ] 4.5 The target is formulated after measurements; the link takes priority over hours of battery life
 
-### Этап 5 — Регрессионная защита
+### Stage 5 — Regression protection
 
-- [ ] 5.1 Все тесты §4 в один прогон `make test` / `pytest`
-- [ ] 5.2 Обязательный прогон стенда перед каждым деплоем прошивки на сайт
-- [ ] 5.3 Чек-лист релиза в PROJECT_LOG + запись результатов замеров
+- [ ] 5.1 All tests from §4 in a single `make test` / `pytest` run
+- [ ] 5.2 Mandatory bench run before every firmware deploy to the site
+- [ ] 5.3 Release checklist in PROJECT_LOG + recording measurement results
 
 ---
 
-## 4. Система тестирования
+## 4. Testing system
 
-Шесть уровней. Первые два уже есть, остальные строим.
+Six levels. The first two already exist, the rest we are building.
 
-### L0 — Native (хост, без железа) — есть, 20 тестов
-`pio test -e native` — CRC16, bitmap, размеры структур. Дополнить: парсер BLE-команд,
-адресация dest/broadcast, дедуп текста, расчёт чанков файла.
+### L0 — Native (host, no hardware) — exists, 20 tests
+`pio test -e native` — CRC16, bitmap, struct sizes. To add: BLE command parser,
+dest/broadcast addressing, text dedup, file chunk calculation.
 
-### L1 — Embedded (одно устройство) — есть, 28 тестов
-`pio test -e test_embedded` — GPIO, OLED, батарея, heap, LoRa init/каналы/мощность, BLE init.
-Дополнить: reset reason, стеки задач, mutex радио под нагрузкой.
+### L1 — Embedded (one device) — exists, 28 tests
+`pio test -e test_embedded` — GPIO, OLED, battery, heap, LoRa init/channels/power, BLE init.
+To add: reset reason, task stacks, radio mutex under load.
 
-### L2 — Serial-консоль в прошивке (новое) — фундамент для L3/L4
+### L2 — Serial console in the firmware (new) — the foundation for L3/L4
 
-Команды (сборка `*_dev`, компилируются под `-DTEST_CONSOLE`):
+Commands (`*_dev` build, compiled with `-DTEST_CONSOLE`):
 
-| Команда | Ответ / действие |
+| Command | Response / action |
 |---------|------------------|
 | `PING` | `EVT PONG id=7E88 ver=4.3.1 build=<git>` |
-| `INFO` | uptime, reset_reason, boot_count, free heap, стеки задач, канал, мощность, power mode, ble_state |
-| `CH <n>` / `PWR <n>` | сменить канал / мощность |
-| `TX TEXT <dest|BCAST> <text>` | отправить текстовый пакет |
-| `TX AUDIO <n> [gap_ms]` | отправить n синтетических аудиопакетов с известным seq |
-| `TX FILE <bytes> <dest>` | сгенерировать псевдофайл (детерминированный паттерн) и отправить по v2 |
-| `TX BEACON` | немедленный beacon |
-| `TX CALL <all|priv|sos> [target]` | инициировать вызов |
-| `RX STATS` | счётчики по типам, потери по seq, дубликаты, min/avg/max RSSI и SNR |
-| `RX RESET` | обнулить счётчики |
-| `LORA MODE <rx|duty|sleep>` | принудительный power mode |
-| `BLE ADV <on|off>` / `BLE STATE` | управление рекламой, состояние + время с последнего разрыва |
-| `SLEEP <off|light|deep <sec>>` | политика сна на лету |
-| `CRASH` / `HANG` | намеренная паника / зависание задачи — проверка диагностики (только dev) |
+| `INFO` | uptime, reset_reason, boot_count, free heap, task stacks, channel, power, power mode, ble_state |
+| `CH <n>` / `PWR <n>` | change channel / power |
+| `TX TEXT <dest|BCAST> <text>` | send a text packet |
+| `TX AUDIO <n> [gap_ms]` | send n synthetic audio packets with a known seq |
+| `TX FILE <bytes> <dest>` | generate a pseudo-file (deterministic pattern) and send it over v2 |
+| `TX BEACON` | immediate beacon |
+| `TX CALL <all|priv|sos> [target]` | initiate a call |
+| `RX STATS` | counters by type, losses by seq, duplicates, min/avg/max RSSI and SNR |
+| `RX RESET` | reset the counters |
+| `LORA MODE <rx|duty|sleep>` | force a power mode |
+| `BLE ADV <on|off>` / `BLE STATE` | advertising control, state + time since the last disconnect |
+| `SLEEP <off|light|deep <sec>>` | sleep policy on the fly |
+| `CRASH` / `HANG` | intentional panic / task hang — tests the diagnostics (dev only) |
 
-Все асинхронные события — одной строкой `EVT <name> k=v …`, например:
+All asynchronous events are a single line `EVT <name> k=v …`, for example:
 `EVT LORA_RX type=A0 seq=12 rssi=-47 snr=9 len=39`, `EVT BLE_CONN`, `EVT BLE_DISC reason=8`,
 `EVT BOOT reason=DEEPSLEEP count=57`, `EVT FILE_ACK sid=3 status=0`.
 
-### L3 — Стенд «два устройства по USB» (главный инструмент)
+### L3 — "Two devices over USB" bench (the main tool)
 
 ```
-        ПК (Linux)
+        PC (Linux)
    ┌────────┴─────────┐
 /dev/ttyUSB0     /dev/ttyUSB1
-   [DUT-A]          [DUT-B]        ← оба Heltec V3, рядом, TX power 1-2 дБм
-        └── LoRa 868 МГц ──┘
+   [DUT-A]          [DUT-B]        ← both Heltec V3, side by side, TX power 1-2 dBm
+        └── LoRa 868 MHz ──┘
 ```
 
 `firmware/test/harness/`:
-- `device.py` — открытие порта, фоновое чтение, разбор `EVT`, отправка команд, ожидание события с таймаутом
-- `conftest.py` — фикстуры `dut_a`, `dut_b` (порты из `MESHTRX_PORT_A/B`), автосброс счётчиков
-- сценарии:
-  - `test_link.py` — PING обоих, INFO, совпадение версий прошивки
-  - `test_text.py` — broadcast и адресный текст, ACK, дедуп, 100 сообщений → PER
-  - `test_voice.py` — 250 аудиопакетов (≈20 с речи) → потери, джиттер, RSSI
-  - `test_file.py` — файлы 2/20/100 КБ в обе стороны, проверка ACK и NACK-досылки (**баг №35**)
-  - `test_beacon.py` — видимость peer, CRC, интервалы
+- `device.py` — opens the port, background reading, parsing `EVT`, sending commands, waiting for an event with a timeout
+- `conftest.py` — fixtures `dut_a`, `dut_b` (ports from `MESHTRX_PORT_A/B`), automatic counter reset
+- scenarios:
+  - `test_link.py` — PING both, INFO, firmware versions match
+  - `test_text.py` — broadcast and addressed text, ACK, dedup, 100 messages → PER
+  - `test_voice.py` — 250 audio packets (≈20 s of speech) → losses, jitter, RSSI
+  - `test_file.py` — 2/20/100 KB files in both directions, checks ACK and NACK resends (**bug #35**)
+  - `test_beacon.py` — peer visibility, CRC, intervals
   - `test_calls.py` — ALL/PRIVATE/SOS, accept/reject/timeout
-  - `test_channels.py` — смена канала на обоих, изоляция соседних каналов
-  - `test_stress.py` — 30 мин смешанного трафика, контроль `boot_count` (не должен расти)
+  - `test_channels.py` — channel change on both, isolation of adjacent channels
+  - `test_stress.py` — 30 min of mixed traffic, watch `boot_count` (must not grow)
 
-### L4 — BLE-эмулятор телефона на ПК (без Android)
+### L4 — BLE phone emulator on the PC (no Android)
 
-На ноутбуке есть Bluetooth 5.2 (`hci0`) — этого достаточно, чтобы `bleak` играл роль телефона:
-скан по service UUID, коннект, MTU, подписка на notify, PIN 0x25, весь набор команд.
+The laptop has Bluetooth 5.2 (`hci0`) — that's enough for `bleak` to play the role of the phone:
+scan by service UUID, connect, MTU, notify subscription, PIN 0x25, the whole command set.
 
-- `ble_phone.py` — класс телефона (connect/disconnect/pin/send/expect)
+- `ble_phone.py` — a phone class (connect/disconnect/pin/send/expect)
 - `test_ble_link.py`:
-  - коннект с холодного старта, время до готовности
-  - **100 циклов connect → 10 с работы → disconnect → пауза 5-30 с** — устройство обязано
-    оставаться доступным и не перезагружаться (`boot_count` не растёт)
-  - разрыв «жёстко» (отключение адаптера / уход из зоны) → время восстановления
-  - поток notify под нагрузкой (аудио 8 пак/с + beacon + status) — потери, порядок
-  - параллельно: LoRa-трафик с DUT-B во время BLE-сессии (проверка гонок P0-4…P0-6)
-  - PIN: верный/неверный/таймаут
+  - connect from a cold start, time until ready
+  - **100 cycles of connect → 10 s of work → disconnect → pause 5-30 s** — the device must
+    stay reachable and not reboot (`boot_count` doesn't grow)
+  - a "hard" disconnect (adapter off / leaving the range) → recovery time
+  - notify stream under load (audio 8 pkt/s + beacon + status) — losses, ordering
+  - in parallel: LoRa traffic from DUT-B during the BLE session (checks races P0-4…P0-6)
+  - PIN: correct/wrong/timeout
 
-### L5 — Реальный Android
+### L5 — A real Android phone
 
-- `adb logcat -s BleManager MeshTRXService` + скрипт-парсер: время реконнекта, число разрывов
-- Прогон сценариев: экран выключен 1 ч, приложение в фоне, самолётный режим вкл/выкл,
-  выход из зоны и возврат, перезапуск Bluetooth, перезагрузка телефона
-- Голос/файл/сообщения в паре «телефон + DUT-A ↔ DUT-B + телефон»
+- `adb logcat -s BleManager MeshTRXService` + a parser script: reconnect time, number of drops
+- Running scenarios: screen off for 1 h, app in the background, airplane mode on/off,
+  leaving the range and coming back, restarting Bluetooth, rebooting the phone
+- Voice/file/messages in a "phone + DUT-A ↔ DUT-B + phone" pair
 
-### L6 — Длительные прогоны
+### L6 — Long runs
 
-- 24 ч: BLE подключён, beacon раз в 5 мин, каждые 10 мин обмен сообщением; критерий — 0 ребутов, uptime монотонен, heap не течёт (лог свободной памяти раз в минуту)
-- 8 ч от батареи с записью напряжения — реальная кривая разряда вместо «10-12 часов на глаз»
+- 24 h: BLE connected, beacon every 5 min, a message exchange every 10 min; criterion — 0 reboots, monotonic uptime, no heap leak (free memory logged every minute)
+- 8 h on battery with voltage logging — a real discharge curve instead of "10-12 hours by eye"
 
-### Метрики приёмки
+### Acceptance metrics
 
-| Показатель | Цель |
+| Metric | Target |
 |-----------|------|
-| Перезагрузки за 24 ч работы с телефоном | 0 |
-| Восстановление BLE после разрыва | < 15 с в 95 % случаев, бесконечные попытки |
-| 100 циклов connect/disconnect | 100/100 без ребута и зависания |
-| Потери голосовых пакетов на 1 м | < 2 % |
-| Файл 20 КБ в обе стороны | 10/10 доставок с ACK |
-| Утечка heap за 24 ч | < 5 % |
+| Reboots over 24 h of operation with a phone | 0 |
+| BLE recovery after a drop | < 15 s in 95% of cases, endless attempts |
+| 100 connect/disconnect cycles | 100/100 without a reboot or hang |
+| Voice packet loss at 1 m | < 2% |
+| 20 KB file in both directions | 10/10 deliveries with ACK |
+| Heap leak over 24 h | < 5% |
 
 ---
 
-## 5. Что нужно от вас
+## 5. What's needed from you
 
-1. **Два устройства по USB** одновременно (`/dev/ttyUSB0`, `/dev/ttyUSB1`), права `dialout` уже есть.
-   Уточнить: оба V3, или V3 + V4 (влияет на сборку — у V4 другой PA и CDC-порт).
-2. **Разрешение перепрошивать** оба устройства dev-сборкой с тестовой консолью.
-3. **Установка пакетов** на ПК: `pyserial`, `bleak`, `pytest` (в venv проекта — предложу команду).
-4. **Телефон с adb** — для уровня L5 (когда дойдём).
-5. **Измеритель тока** (USB-тестер или мультиметр) — для этапа 4.
+1. **Two devices over USB** at the same time (`/dev/ttyUSB0`, `/dev/ttyUSB1`), `dialout` permissions are already there.
+   To clarify: both V3, or V3 + V4 (affects the build — the V4 has a different PA and a CDC port).
+2. **Permission to reflash** both devices with the dev build with the test console.
+3. **Installing packages** on the PC: `pyserial`, `bleak`, `pytest` (in the project venv — I'll suggest a command).
+4. **A phone with adb** — for level L5 (when we get there).
+5. **A current meter** (USB tester or multimeter) — for stage 4.
 
-## 6. Порядок ближайших действий
+## 6. Order of the next steps
 
 ```
-0.1-0.3 (консоль + диагностика boot) → прошить оба → 0.4-0.5 (харнесс)
-   → снять baseline: что именно происходит сейчас (сколько ребутов, где рвётся)
-   → Этап 1 (стабильность) → регресс L3/L4 → Этап 2 (гонки) → регресс
-   → Этап 3 (протоколы, баг №35) → Этап 4 (энергия с замерами)
+0.1-0.3 (console + boot diagnostics) → flash both → 0.4-0.5 (harness)
+   → take a baseline: what exactly happens now (how many reboots, where it drops)
+   → Stage 1 (stability) → L3/L4 regression → Stage 2 (races) → regression
+   → Stage 3 (protocols, bug #35) → Stage 4 (power with measurements)
 ```
 
 ---
 
-## 7. Журнал выполнения
+## 7. Execution log
 
-### 18.08.2026 — горячий фикс связи (устройство 7E88, V3)
+### 18.08.2026 — hot fix for the link (device 7E88, V3)
 
-Замер «до»: непрерывный цикл `boot (2 с) → advertising 3 с → deep sleep 10 с → rst:0x5 (DSLEEP)`,
-период ~15 с, два полных ребута за 25 с захвата. Доступность по BLE ~20 % времени.
+"Before" measurement: a continuous loop `boot (2 s) → advertising 3 s → deep sleep 10 s → rst:0x5 (DSLEEP)`,
+period ~15 s, two full reboots during a 25 s capture. BLE availability ~20% of the time.
 
-Изменено (не закоммичено):
-- `main.cpp` — удалён цикл deep sleep (`enterDeepSleep`, окна поиска, RTC-счётчики); возвращён
-  light sleep + BT/GPIO wakeup; добавлен `logBootInfo()` (`EVT BOOT reason=… code=… count=… heap=…`);
-  `loop()` 500 мс; `bleTask` idle 1 с; без BLE радио уходит в standby, устройство остаётся на связи
-- `ble_service.cpp/h` — advertising 100-200 мс, scan response вкл., preferred conn params 30-50 мс,
-  `updateConnParams(24,40,0,500)`, OLED вынесен из BLE-колбэка через `bleConnEvent`,
-  логи `EVT BLE_CONN` / `EVT BLE_DISC reason=…`
+Changed (not committed):
+- `main.cpp` — the deep sleep loop removed (`enterDeepSleep`, search windows, RTC counters); restored
+  light sleep + BT/GPIO wakeup; added `logBootInfo()` (`EVT BOOT reason=… code=… count=… heap=…`);
+  `loop()` 500 ms; `bleTask` idle 1 s; without BLE the radio goes to standby, the device stays reachable
+- `ble_service.cpp/h` — advertising 100-200 ms, scan response on, preferred conn params 30-50 ms,
+  `updateConnParams(24,40,0,500)`, OLED moved out of the BLE callback via `bleConnEvent`,
+  logs `EVT BLE_CONN` / `EVT BLE_DISC reason=…`
 
-Замер «после» (40 с непрерывного лога): **0 ребутов**, beacon уходит, устройство постоянно видно
-в BLE-скане с ноутбука (`MeshTRX-7E88`). `esp_pm_configure` → 0x106: light sleep на V3 не включился,
-энергосбережения сейчас нет — это задача этапа 4, связь имеет приоритет.
+"After" measurement (40 s of continuous log): **0 reboots**, the beacon goes out, the device is constantly visible
+in a BLE scan from the laptop (`MeshTRX-7E88`). `esp_pm_configure` → 0x106: light sleep did not turn on on the V3,
+there's no power saving right now — that's a stage 4 task, the link takes priority.
 
-Инфраструктура: починен venv PlatformIO (симлинк `penv/bin/python3` указывал на обновлённый
-системный Python 3.12 вместо 3.10 → `pio` не находил модули).
+Infrastructure: fixed the PlatformIO venv (the `penv/bin/python3` symlink pointed to the upgraded
+system Python 3.12 instead of 3.10 → `pio` couldn't find its modules).
 
-### 18.08.2026 — тестовый стенд и закрытие бага №35
+### 18.08.2026 — the test bench and closing bug #35
 
-**Стенд**: две платы V3 — `/dev/ttyUSB0` (6770) и `/dev/ttyUSB1` (7E88), dev-сборка с консолью.
-Мощность в тестах принудительно −9 дБм (аппаратный минимум SX1262): платы лежат рядом,
-при штатных 14 дБм канал ничего не проверяет. Кламп `power < 1` в `loraSetTxPower` снят,
-введён `MIN_RADIO_DBM`.
+**Bench**: two V3 boards — `/dev/ttyUSB0` (6770) and `/dev/ttyUSB1` (7E88), dev build with the console.
+Power in the tests is forced to −9 dBm (the SX1262 hardware minimum): the boards lie side by side,
+and at the standard 14 dBm the channel tests nothing. The `power < 1` clamp in `loraSetTxPower` was removed,
+`MIN_RADIO_DBM` introduced.
 
-**Найдено и исправлено на стенде:**
-1. `loraTask` без телефона уводил радио в standby и делал `continue` — устройство вообще
-   не принимало и не передавало. В TESTMODE подавляется.
-2. **Корень бага №35**: `beaconTask` отправлял beacon посреди файловой передачи, а
-   `loraSendWake` возвращал радио в приём только `if (bleIsConnected())`. Без телефона приёмник
-   после beacon глох: из 43 чанков доходило 26, `FILE_END` терялся, приёмник зависал в
-   `FILE_STATE_RECEIVING` до таймаута и отвечал `busy` на следующие передачи.
-   Улика в логе: `последний чанк 581.9 → [Beacon] Sent seq=5 в 582.1 → тишина`.
-   Исправлено: `loraSendWake` атомарен под mutex и сам возвращает радио в приём;
-   beacon ждёт освобождения радио (`loraAppBusy`) до 60 с.
-3. Принятый файл при отсутствии телефона навсегда оставался в heap (`fileRxBuffer` не
-   освобождался). Исправлено.
+**Found and fixed on the bench:**
+1. Without a phone, `loraTask` put the radio into standby and did `continue` — the device didn't
+   receive or transmit at all. Suppressed in TESTMODE.
+2. **The root of bug #35**: `beaconTask` sent a beacon in the middle of a file transfer, and
+   `loraSendWake` returned the radio to receive only `if (bleIsConnected())`. Without a phone the receiver
+   went deaf after the beacon: of 43 chunks, 26 arrived, `FILE_END` was lost, the receiver hung in
+   `FILE_STATE_RECEIVING` until the timeout and answered `busy` to the following transfers.
+   Evidence in the log: `last chunk 581.9 → [Beacon] Sent seq=5 at 582.1 → silence`.
+   Fixed: `loraSendWake` is atomic under the mutex and itself returns the radio to receive;
+   the beacon waits for the radio to be free (`loraAppBusy`) for up to 60 s.
+3. A received file stayed in the heap forever when there was no phone (`fileRxBuffer` wasn't
+   freed). Fixed.
 
-**Результат прогона (31/31, 172 с):**
+**Run result (31/31, 172 s):**
 
-| Проверка | Результат |
+| Check | Result |
 |----------|-----------|
-| Текст broadcast ×20 | 20/20, RSSI −24 дБм |
-| Адресный текст + ACK | ACK возвращается |
-| Голос, 100 пакетов | 100/100, 0 % потерь, 0 пропусков по seq |
-| Файлы photo/text/bin/voice/pttvoice | 5/5, паттерн целый, 0 NACK-раундов |
-| Файлы 1/5/20 КБ в обе стороны | 6/6, времена симметричны (2,1 / 9,0 / 35,1 с) |
-| Beacon, вызовы ALL/PRIV/SOS | приняты |
-| Каналы: связь и изоляция | работает |
-| Ребуты, утечки памяти | 0 ребутов, min_heap стабилен |
+| Broadcast text ×20 | 20/20, RSSI −24 dBm |
+| Addressed text + ACK | ACK comes back |
+| Voice, 100 packets | 100/100, 0% loss, 0 seq gaps |
+| Files photo/text/bin/voice/pttvoice | 5/5, pattern intact, 0 NACK rounds |
+| Files 1/5/20 KB in both directions | 6/6, times symmetric (2.1 / 9.0 / 35.1 s) |
+| Beacon, calls ALL/PRIV/SOS | received |
+| Channels: link and isolation | works |
+| Reboots, memory leaks | 0 reboots, min_heap stable |
 
-**Ограничение, выявленное замерами:** после инициализации свободно ~97 КБ heap, а
-`FILE_UPLOAD_START` требует `size + 30 КБ`. Реальный потолок файла — **≈65 КБ**, а не
-заявленные в README 100 КБ. Либо править документацию, либо переводить приём/передачу
-на потоковую запись без полного буфера в RAM.
+**A limitation revealed by measurements:** after initialization ~97 KB of heap is free, and
+`FILE_UPLOAD_START` requires `size + 30 KB`. The real file ceiling is **≈65 KB**, not
+the 100 KB stated in the README. Either fix the documentation or move receive/send
+to streaming writes without a full buffer in RAM.
 
-**Скорость файлов:** 20 КБ за 35 с ≈ 585 Б/с (4,7 кбит/с) при SF7/BW250. Половина времени —
-фиксированные паузы 50 мс между чанками, есть запас ускорения примерно вдвое.
+**File speed:** 20 KB in 35 s ≈ 585 B/s (4.7 kbit/s) at SF7/BW250. Half of the time is
+fixed 50 ms pauses between chunks, so there is room to speed it up roughly twofold.
 
-**Не проверено пока:** BLE-путь (нужен эмулятор телефона на `bleak` — для него требуется
-`sudo apt install python3.12-venv`, системный pip закрыт PEP 668), Android-реконнект,
-энергопотребление.
+**Not tested yet:** the BLE path (needs a phone emulator on `bleak` — it requires
+`sudo apt install python3.12-venv`, the system pip is locked by PEP 668), the Android reconnect,
+power consumption.
 
-### 18.08.2026 (продолжение) — LOSS/LOAD и пять протокольных дефектов
+### 18.08.2026 (continued) — LOSS/LOAD and five protocol defects
 
-Добавлены команды `LOSS <pct> [ALL]` (приёмник отбрасывает долю пакетов) и
+Added commands `LOSS <pct> [ALL]` (the receiver drops a share of packets) and
 `LOAD START <text|audio|beacon|mixed> <interval> [dest]` / `LOAD STOP` / `LOAD STATS`
-(фоновый трафик отдельной задачей). Именно они и вскрыли то, что последовательные
-тесты пропускали.
+(background traffic in a separate task). They are exactly what uncovered what the sequential
+tests missed.
 
-**Дефекты, найденные этими двумя тестами:**
+**Defects found by these two tests:**
 
-1. **NACK-досылка не работала вообще.** До появления `LOSS` механизм ни разу не
-   исполнялся (`nack_rounds=0` во всех прогонах). Первый же прогон показал: приёмник
-   считает пропуски и шлёт NACK (`ok=1`), а отправитель не принимает ни одного ответа.
-2. **Корень: ответ прилетает в закрытое окно.** Отправитель возвращался в приём через
-   флаг `loraNeedRxRestart`, который обрабатывает *другая* задача — задержка до 500 мс.
-   Приёмник же отвечает через ~20 мс после `FILE_END`. Исправлено: `fileSendTask` сам
-   переводит радио в приём (mutex делает это безопасным), а приёмник выдерживает
-   turnaround-паузу 30 мс перед ответом. Та же правка понадобилась текстовому ACK.
-3. **Потеря `FILE_END` убивала передачу**: приёмник ждал продолжения, отправитель — ответа,
-   повтора не было. Теперь `FILE_END` повторяется каждые 3 с в течение ожидания.
-4. **Лимит 3 раунда NACK** не вытягивал файл при потерях от 25 %. Поднят до 10 —
-   ограничителем остаётся общий таймаут передачи.
-5. **Встречный чат рвал файловую сессию.** Приёмник продолжал слать текст из очереди,
-   сам себе разбивая приём: файл под фоном шёл 43 с и не доходил. Теперь при активной
-   файловой сессии текст ждёт в очереди, а голос (realtime) — нет. Стало 12-15 с.
+1. **NACK resending didn't work at all.** Before `LOSS` appeared, the mechanism had never
+   run (`nack_rounds=0` in all runs). The very first run showed: the receiver
+   counts the gaps and sends NACK (`ok=1`), but the sender doesn't receive a single reply.
+2. **Root cause: the reply arrives into a closed window.** The sender returned to receive via
+   the `loraNeedRxRestart` flag, which is processed by *another* task — a delay of up to 500 ms.
+   The receiver, meanwhile, replies ~20 ms after `FILE_END`. Fixed: `fileSendTask` itself
+   switches the radio to receive (the mutex makes this safe), and the receiver waits
+   a 30 ms turnaround pause before replying. The text ACK needed the same fix.
+3. **Losing `FILE_END` killed the transfer**: the receiver waited for continuation, the sender for a reply,
+   and there was no retry. Now `FILE_END` is repeated every 3 s while waiting.
+4. **The 3-round NACK limit** couldn't pull a file through at losses from 25%. Raised to 10 —
+   the overall transfer timeout remains the limiter.
+5. **Opposing chat broke the file session.** The receiver kept sending text from its queue,
+   breaking its own reception: a file under background load took 43 s and didn't arrive. Now during an active
+   file session text waits in the queue, while voice (realtime) doesn't. It became 12-15 s.
 
-Побочно найдено и исправлено: аудио-очередь читалась только при поднятом PTT, поэтому
-пакеты, попавшие в неё после отпускания кнопки, оставались там навсегда.
+Found and fixed along the way: the audio queue was read only while PTT was raised, so
+packets that landed in it after the button was released stayed there forever.
 
-**Отдельно про ISR.** Попытка заменить два обработчика DIO1 на один общий дала
-`Guru Meditation: Interrupt wdt timeout on CPU1` и 67 перезагрузок подряд: после передачи
-прерывание уходило в приёмную ветку и устраивало шторм уведомлений. Схема возвращена к
-раздельным обработчикам, добавлен флаг `rxArmed` — уведомление задачи идёт только когда
-радио действительно в приёме. Диагностика загрузки (`EVT BOOT reason=INT_WDT count=…`)
-показала это сразу — ради таких случаев она и добавлялась.
+**Separately about the ISR.** An attempt to replace the two DIO1 handlers with one shared one produced
+`Guru Meditation: Interrupt wdt timeout on CPU1` and 67 reboots in a row: after a transmission
+the interrupt went into the receive branch and caused a notification storm. The scheme was returned to
+separate handlers, and an `rxArmed` flag was added — the task is notified only when
+the radio is actually in receive. The boot diagnostics (`EVT BOOT reason=INT_WDT count=…`)
+showed this immediately — that's exactly what they were added for.
 
-**Итог: 38/38 проверок за 283 с.** Новые метрики:
+**Result: 38/38 checks in 283 s.** New metrics:
 
-| Сценарий | Результат |
+| Scenario | Result |
 |----------|-----------|
-| Файл 5 КБ при потере 10 % чанков | доставлен целым, 2 раунда досылки, 10,5 с |
-| Файл 5 КБ при потере 25 % | доставлен целым, 2 раунда, 11,7 с |
-| Файл 5 КБ при потере 40 % | доставлен целым, 4 раунда, 14,8 с |
-| Файл под встречным трафиком (текст+аудио+beacon) | доставлен, 14,7 с |
-| Голос под встречным трафиком | 41/50 пакетов (18 % потерь) |
-| Встречная передача файлов с двух сторон | обе сессии отклоняются, устройства живы |
+| 5 KB file with 10% chunk loss | delivered intact, 2 resend rounds, 10.5 s |
+| 5 KB file with 25% loss | delivered intact, 2 rounds, 11.7 s |
+| 5 KB file with 40% loss | delivered intact, 4 rounds, 14.8 s |
+| File under opposing traffic (text+audio+beacon) | delivered, 14.7 s |
+| Voice under opposing traffic | 41/50 packets (18% loss) |
+| Opposing file transfers from both sides | both sessions are rejected, devices alive |
 
-**Известные ограничения (физика полудуплекса, не дефекты):**
-- Голос теряет ~18 % пакетов, пока встречная сторона передаёт текст
-- Два файла навстречу одновременно не проходят: побеждает сессия, начатая первой
+**Known limitations (half-duplex physics, not defects):**
+- Voice loses ~18% of packets while the other side is transmitting text
+- Two files in opposite directions at the same time don't go through: the session started first wins
 
-### 19.08.2026 — почему связь пропадала: устройство без телефона не слышало эфир
+### 19.08.2026 — why the link was disappearing: a device without a phone couldn't hear the air
 
-Главная находка дня объясняет исходную жалобу («коннект пропадает и не
-восстанавливается») лучше, чем всё найденное до этого.
+The main finding of the day explains the original complaint ("the connection disappears and doesn't
+recover") better than everything found before.
 
-**Устройство без подключённого телефона было глухим.** В `loraTask` стояла ветка:
-нет BLE и не ретранслятор → `loraSetPowerMode(LORA_POWER_SLEEP)`, то есть радио
-в standby, приём выключен полностью. Замер на стенде: 0 из 4 адресованных
-сообщений принято, 0 из 5 маяков с длинной преамбулой. Для сети это значит, что
-устройство, у которого телефон отвалился (сел, ушёл из зоны, закрыл приложение),
-переставало существовать для остальных до момента нового BLE-подключения.
-Ни вызова, ни сообщения, ни файла оно принять не могло.
+**A device without a connected phone was deaf.** `loraTask` had a branch:
+no BLE and not a repeater → `loraSetPowerMode(LORA_POWER_SLEEP)`, i.e. the radio
+in standby, receive turned off completely. Measured on the bench: 0 of 4 addressed
+messages received, 0 of 5 beacons with a long preamble. For the network this means that
+a device whose phone dropped off (battery died, left the range, closed the app)
+ceased to exist for everyone else until a new BLE connection.
+It couldn't receive a call, a message or a file.
 
-Заменено на duty cycle RX: радио слушает периодически и просыпается на длинную
-преамбулу. Разница в токе против полного standby — около 1 мА при 45 мА, которые
-потребляет контроллер, то есть плата за связь ничтожна. После **4/4 принятых**
-сообщений в том же сценарии.
+Replaced with duty-cycle RX: the radio listens periodically and wakes up on a long
+preamble. The current difference compared to full standby is about 1 mA against the 45 mA
+the controller draws, so the cost of staying reachable is negligible. Afterwards: **4/4 received**
+messages in the same scenario.
 
-**Смена режима стирала уже принятый пакет.** В обработчике приёма переключение
-`duty → continuous` стояло *перед* `readData()`, а внутри переключения вызывается
-`startReceive()`, который сбрасывает буфер чипа. Пакет, ради которого устройство
-проснулось, терялся. Теперь пакет сначала читается и разбирается, и только потом
-меняется режим.
+**A mode change erased an already received packet.** In the receive handler the switch
+`duty → continuous` came *before* `readData()`, and inside the switch `startReceive()` is
+called, which resets the chip's buffer. The packet the device woke up for
+was lost. Now the packet is read and parsed first, and only then
+is the mode changed.
 
-**Первый пакет разговора теперь будящий.** Текст всегда, а первый кадр голоса
-после паузы — с длинной преамбулой (`loraSendWake`). Маяки и вызовы так работали
-и раньше; текст и голос — нет, поэтому спящий приёмник их не слышал.
+**The first packet of a conversation is now a wake-up one.** Text always, and the first voice frame
+after a pause — with a long preamble (`loraSendWake`). Beacons and calls already worked this way
+before; text and voice didn't, so a sleeping receiver didn't hear them.
 
-**Голос под BLE больше не теряется.** Причина, найденная накануне (перерисовка
-OLED на каждый принятый аудиопакет), подтверждена замером: было 27/30 при
-интервале 80 мс, стало **30/30 на всех интервалах**, потери на BLE — ноль.
+**Voice under BLE is no longer lost.** The cause found the day before (redrawing the
+OLED on every received audio packet) is confirmed by measurement: it was 27/30 at a
+80 ms interval, now **30/30 at all intervals**, zero loss on BLE.
 
-**Счётчик notify врал.** `bleNotifyFail` увеличивался и когда телефон просто не
-подключён — на прогоне это давало 30 % «неудач» на пустом месте. Разделено:
-`notify_noconn` (телефона нет), `notify_retry` (удалось со второй попытки),
-`notify_fail` (реальная потеря). Добавлен один повтор через 20 мс — очередь
-контроллера успевает разгрузиться. После правки на прогоне BLE: 195 уведомлений,
-0 неудач.
+**The notify counter lied.** `bleNotifyFail` was incremented even when the phone simply wasn't
+connected — in a run this produced 30% "failures" out of nothing. Split into:
+`notify_noconn` (no phone), `notify_retry` (succeeded on the second attempt),
+`notify_fail` (real loss). Added a single retry after 20 ms — the controller's queue
+has time to drain. After the fix, on a BLE run: 195 notifications,
+0 failures.
 
-**Адрес устройства печатался в одном виде, а принимался в другом.** `EVT INFO`
-выводил `id` побайтово (`%02X%02X`), а `parseDest` в консоли читает строку как
-16-битное значение — байты оказывались переставлены. Тест, подставивший `id` из
-`INFO` в команду отправки, слал пакет по несуществующему адресу; при этом
-диагностический хук печатал `EVT TEXT_RX` до проверки адресата, так что тест
-показывал «принято». Теперь везде один формат — `%04X`. Тесты берут адреса из
-самих устройств, а не из констант в коде.
+**The device address was printed in one form and accepted in another.** `EVT INFO`
+printed `id` byte by byte (`%02X%02X`), while `parseDest` in the console reads the string as a
+16-bit value — the bytes ended up swapped. A test that put the `id` from
+`INFO` into a send command sent the packet to a nonexistent address; meanwhile
+the diagnostic hook printed `EVT TEXT_RX` before checking the recipient, so the test
+showed "received". Now there's one format everywhere — `%04X`. The tests take addresses from
+the devices themselves, not from constants in the code.
 
-**Новое в стенде:**
+**New in the bench:**
 
-- `RADIO TIME [RESET]` — миллисекунды в standby/RX/TX/duty и число передач.
-  Основа для оценки тока без амперметра.
-- `DUTY ON|OFF` — принудительный duty cycle, чтобы проверять режим отдельно.
-  Проверено: в duty приём работает, 6/6 пакетов, после первого — возврат
-  в постоянный приём.
-- `EVT FILE_RX_START` и `EVT FILE_END_RX` — видно, открылась ли сессия приёма и
-  почему приёмник не отвечает на завершение.
-- `power.py` — средний ток и ресурс батареи по фактическому времени в режимах.
-- `soak.py` — многочасовой прогон с CSV: куча, перезагрузки, доли режимов.
-- `test_ble.py` — повторное подключение теперь через скан (BlueZ забывает
-  устройство после разрыва, и connect по адресу падал на 15-м цикле).
+- `RADIO TIME [RESET]` — milliseconds in standby/RX/TX/duty and the number of transmissions.
+  The basis for estimating current without an ammeter.
+- `DUTY ON|OFF` — forced duty cycle, to test the mode on its own.
+  Verified: receive works in duty, 6/6 packets, after the first one — a return
+  to continuous receive.
+- `EVT FILE_RX_START` and `EVT FILE_END_RX` — you can see whether a receive session opened and
+  why the receiver doesn't respond to the end.
+- `power.py` — average current and battery life from the actual time spent in modes.
+- `soak.py` — a multi-hour run with CSV: heap, reboots, mode shares.
+- `test_ble.py` — reconnection now goes through a scan (BlueZ forgets the
+  device after a disconnect, and connecting by address failed on the 15th cycle).
 
-**Замеры энергии (окно 15 с, мощность −9 дБм, расчёт на 2000 мАч):**
+**Power measurements (15 s window, −9 dBm power, calculated for 2000 mAh):**
 
-| Сценарий | Радио | Всего | Ресурс |
+| Scenario | Radio | Total | Runtime |
 |----------|-------|-------|--------|
-| покой, телефона нет | 0,8 мА | 45,8 мА | 43,7 ч |
-| постоянный приём | 5,3 мА | 50,3 мА | 39,8 ч |
-| передача голоса 12 пак/с | 12,4 мА | 74,4 мА | 26,9 ч |
-| приём голоса | 5,3 мА | 67,3 мА | 29,7 ч |
+| idle, no phone | 0.8 mA | 45.8 mA | 43.7 h |
+| continuous receive | 5.3 mA | 50.3 mA | 39.8 h |
+| voice transmit 12 pkt/s | 12.4 mA | 74.4 mA | 26.9 h |
+| voice receive | 5.3 mA | 67.3 mA | 29.7 h |
 
-Вывод по энергии: радиочасть не при чём, всё решает контроллер. Наблюдавшиеся
-10-12 часов от 2000 мАч соответствуют ~170 мА — вчетверо больше расчётных 45 мА,
-так что искать нужно постоянно включённый экран, не выключенный модем или
-питание платы, а не режимы LoRa. Light sleep для контроллера дал бы порядок
-разницы (45 мА → 2,5 мА в покое) — это следующая задача.
+Conclusion on power: the radio part isn't the issue, the controller decides everything. The observed
+10-12 hours on 2000 mAh correspond to ~170 mA — four times the calculated 45 mA,
+so you need to look for a display that's always on, a modem that wasn't turned off or the
+board's power supply, not the LoRa modes. Light sleep for the controller would give an order of
+magnitude difference (45 mA → 2.5 mA at rest) — that's the next task.
 
-**Фаззинг после правок:** 300 пакетов мусора и злонамеренных заголовков — 0 перезагрузок,
-0 просадок памяти. Но обнаружилось другое: одиночный чужой `FILE_START` открывал сессию
-приёма на весь таймаут (60 с), и всё это время устройство отказывало настоящим
-отправителям. Теперь сессия, в которую не пришло ни одного чанка, закрывается через 15 с;
-полный таймаут работает только когда передача действительно идёт.
+**Fuzzing after the fixes:** 300 packets of garbage and malicious headers — 0 reboots,
+0 memory dips. But something else turned up: a single foreign `FILE_START` opened a receive
+session for the whole timeout (60 s), and all that time the device refused real
+senders. Now a session that receives not a single chunk is closed after 15 s;
+the full timeout applies only when a transfer is actually happening.
 
-**Память проверена отдельно:** три файла подряд (1, 2 и 4 КБ) — куча возвращается
-к исходным 97 176 байт после каждого, буфер приёма освобождается и когда файл ушёл
-на телефон, и когда телефона нет.
+**Memory checked separately:** three files in a row (1, 2 and 4 KB) — the heap returns
+to the original 97,176 bytes after each one; the receive buffer is freed both when the file went
+to the phone and when there's no phone.
 
-**Light sleep: подтверждено, что он не работает.** `esp_pm_configure` возвращает `0x106`
-(`ESP_ERR_NOT_SUPPORTED`) — в текущих предсобранных библиотеках нет `CONFIG_PM_ENABLE`,
-вопреки комментарию в `platformio.ini`. Статус теперь виден стенду (`EVT INFO … pm=…`)
-и печатается в шапке `power.py`. Контроллер постоянно работает на 240 МГц, и это главный
-расход: 45 мА против 2,5 мА в покое, то есть 43 часа против нескольких сотен.
+**Light sleep: confirmed that it doesn't work.** `esp_pm_configure` returns `0x106`
+(`ESP_ERR_NOT_SUPPORTED`) — the current prebuilt libraries don't have `CONFIG_PM_ENABLE`,
+contrary to the comment in `platformio.ini`. The status is now visible to the bench (`EVT INFO … pm=…`)
+and printed in the `power.py` header. The controller runs at 240 MHz all the time, and that's the main
+consumer: 45 mA against 2.5 mA at rest, i.e. 43 hours against several hundred.
 
-Включение требует пересборки IDF с `CONFIG_PM_ENABLE=y`. Делать это вслепую опасно:
-в истории проекта два отката подряд (`bb18e06` — CONFIG_PM_ENABLE ронял BLE-контроллер,
-`2a1b727` — BLE падал на частоте ниже 240 МГц). Задача вынесена отдельно, после того как
-восстановленная связь отстоится.
+Enabling it requires rebuilding IDF with `CONFIG_PM_ENABLE=y`. Doing it blindly is dangerous:
+the project history has two rollbacks in a row (`bb18e06` — CONFIG_PM_ENABLE crashed the BLE controller,
+`2a1b727` — BLE crashed at frequencies below 240 MHz). The task has been split out, to be done after the
+restored link has settled.
 
-**Экран не при чём:** OLED гаснет через 30 с и снимает Vext, так что в покое его вклад
-близок к нулю.
+**The display isn't the issue:** the OLED turns off after 30 s and removes Vext, so at rest its contribution
+is close to zero.
 
-**Как измерить батарею честно.** Расчёт по режимам радио не знает тока платы, поэтому
-добавлен `battery.py`: устройство работает от аккумулятора без USB, ноутбук подключается
-по BLE как телефон и раз в минуту пишет напряжение в CSV, пересчитывая его в остаток
-заряда и средний ток по кривой разряда Li-ion. Это и покажет, откуда берутся
-наблюдавшиеся 10-12 часов вместо расчётных 40.
+**How to measure the battery honestly.** A calculation by radio modes doesn't know the board current, so
+`battery.py` was added: the device runs on the battery without USB, the laptop connects
+over BLE like a phone and writes the voltage to CSV once a minute, converting it to the remaining
+charge and average current using the Li-ion discharge curve. That will show where the
+observed 10-12 hours come from instead of the calculated 40.
 
-### 19.08.2026 — Android: две причины, по которым связь не восстанавливалась
+### 19.08.2026 — Android: two reasons the link didn't recover
 
-1. **Поиск сервисов мог провалиться молча.** В `BleManager.onServicesDiscovered`
-   неуспешный статус и отсутствующий сервис приводили к простому `return`. GATT при этом
-   оставался открытым, характеристик не было, событие разрыва не приходило — и
-   переподключение не начиналось никогда. Телефон показывал «подключено», рация молчала.
-   Теперь такой исход закрывает GATT и поднимает `onDisconnected`, то есть включает
-   обычный цикл переподключения. Таймаут подключения больше не снимается по факту
-   установления соединения, а продлевается на 15 с до появления характеристик.
-2. **Переподключение сдавалось после десяти попыток.** `maxReconnectAttempts = 10`
-   с потолком паузы в 10 с — то есть примерно через полторы минуты сервис писал
-   «Нет связи» и замолкал навсегда, даже когда устройство снова было рядом. Лимит снят,
-   пауза растёт до минуты, попытки идут бесконечно. Кроме того, переподключение теперь
-   стартует и если соединение в текущей сессии ещё ни разу не состоялось — при условии,
-   что устройство сохранено и авторизовано.
+1. **Service discovery could fail silently.** In `BleManager.onServicesDiscovered`
+   an unsuccessful status or a missing service led to a plain `return`. GATT then
+   stayed open, there were no characteristics, no disconnect event arrived — and
+   reconnection never started. The phone showed "connected", the radio was silent.
+   Now such an outcome closes GATT and raises `onDisconnected`, i.e. it triggers the
+   normal reconnect cycle. The connection timeout is no longer cleared as soon as the
+   connection is established, but extended by 15 s until the characteristics appear.
+2. **Reconnection gave up after ten attempts.** `maxReconnectAttempts = 10`
+   with a 10 s pause ceiling — i.e. after about a minute and a half the service wrote
+   "No link" and fell silent forever, even when the device was nearby again. The limit was removed,
+   the pause grows up to a minute, attempts go on forever. In addition, reconnection now
+   starts even if a connection has never succeeded in the current session — provided
+   that the device is saved and authorized.
 
-Обе правки собраны (`./gradlew assembleDebug`), проверка на живом телефоне — за вами.
+Both fixes are built (`./gradlew assembleDebug`); testing on a live phone is up to you.
 
-### 19.08.2026 — итоговые прогоны
+### 19.08.2026 — final runs
 
-**Полный набор: 54/55 проверок за 340 с.** Единственный отказ — не принятый маяк, при
-отдельном прогоне блока проходит; устройства сами шлют маяки раз в 5 минут, и два маяка
-в эфире накладываются. Проверка сделана терпимой к одиночной коллизии (три попытки),
-как это уже сделано для текста в BLE-тесте.
+**Full suite: 54/55 checks in 340 s.** The only failure is a beacon that wasn't received; when the
+block is run on its own it passes; the devices send beacons themselves every 5 minutes, and two beacons
+on the air overlap. The check was made tolerant of a single collision (three attempts),
+as was already done for text in the BLE test.
 
-**Длительный прогон 30 минут** (текст, голос, маяки и файлы по кругу): перезагрузок нет,
-куча обоих устройств не сдвинулась ни на байт (97 488 и 97 464 от начала до конца),
-минимум за прогон — 96 100 и 96 076. CSV: `/tmp/meshtrx-soak.csv`.
+**30-minute long run** (text, voice, beacons and files in rotation): no reboots,
+the heap of both devices didn't move by a single byte (97,488 and 97,464 from start to finish),
+the minimum during the run — 96,100 and 96,076. CSV: `/tmp/meshtrx-soak.csv`.
 
-**Ответы на вызов проверены целиком:** приём вызова, `accept` (0xE4), `reject` (0xE5)
-и `cancel` (0xE6) доходят до второй стороны. Раньше блок вызовов проверял только
-доставку самого вызова.
+**Call answers tested in full:** receiving a call, `accept` (0xE4), `reject` (0xE5)
+and `cancel` (0xE6) reach the other side. Previously the calls block checked only
+the delivery of the call itself.
 
-**Итоговое состояние стенда:** 12 блоков, 55 проверок, фаззинг 300 пакетов без падений,
-BLE 14/14 (включая 20 циклов переподключения), soak 30 минут чисто.
+**Final state of the bench:** 12 blocks, 55 checks, fuzzing 300 packets without crashes,
+BLE 14/14 (including 20 reconnection cycles), 30-minute soak clean.
 
-### 19.08.2026 — смешанная пара V3 + V4
+### 19.08.2026 — a mixed V3 + V4 pair
 
-V4 подключается нативным USB и виден как `/dev/ttyACM0`, V3 — через мост как
-`/dev/ttyUSB0`. Скрипты стенда теперь находят порты сами, указывать ничего не нужно.
+The V4 connects over native USB and shows up as `/dev/ttyACM0`, the V3 through the bridge as
+`/dev/ttyUSB0`. The bench scripts now find the ports themselves, nothing needs specifying.
 
-**Что вскрылось только на этой паре:**
+**What surfaced only on this pair:**
 
-1. **Команда `CH` меняла частоту, но не логический канал.** `currentChannel` пишется
-   в поле `channel` каждого пакета и сверяется при приёме, а консоль его не трогала.
-   Устройства слышали друг друга и молча отбрасывали пакеты как «чужой канал». На двух
-   V3 не всплывало: обе стартовали с одинаковым каналом из NVS.
-2. **Телеметрия V4 терялась в USB CDC.** Счётчик радио стабильно показывал 20 принятых
-   пакетов из 20, а до стенда доходило 13-18 событий: запись в переполненный буфер CDC
-   молча отбрасывается, а серия отдельных `printf` вдобавок рвалась посередине
-   (`crc=22E04530`, `EVT TEXT_RX seq=3232`). Событие теперь собирается целиком и уходит
-   одной записью, буфер поднят до 8 КБ, таймаут записи 20 мс. Стало 20/20.
-3. **Уровень сигнала — не константа.** Минимальная мощность подбиралась под две платы
-   рядом. Разнесённые V3 и V4 дали −85 дБм, вплотную — −58 дБм с потерями от насыщения
-   входного тракта V4. Перед прогоном стенд теперь калибрует мощность замером до окна
-   −70…−40 дБм и печатает результат.
+1. **The `CH` command changed the frequency but not the logical channel.** `currentChannel` is written
+   into the `channel` field of every packet and checked on receive, but the console didn't touch it.
+   The devices heard each other and silently dropped packets as "wrong channel". On two
+   V3s this never surfaced: both started with the same channel from NVS.
+2. **V4 telemetry got lost in USB CDC.** The radio counter consistently showed 20 received
+   packets out of 20, but only 13-18 events reached the bench: a write into a full CDC buffer
+   is silently dropped, and a series of separate `printf`s also broke in the middle
+   (`crc=22E04530`, `EVT TEXT_RX seq=3232`). The event is now assembled whole and sent
+   in a single write, the buffer raised to 8 KB, write timeout 20 ms. It became 20/20.
+3. **Signal level isn't a constant.** The minimum power had been chosen for two boards
+   side by side. A V3 and V4 placed apart gave −85 dBm, right next to each other — −58 dBm with losses from saturating
+   the V4's input stage. Before a run the bench now calibrates the power by measurement to a window of
+   −70…−40 dBm and prints the result.
 
-**Проверка усилителя V4.** Уровни GC1109 (power/enable/CTX) подтверждены замером через
-новую команду `FEM`: текущая комбинация 1/1/0 даёт −58 дБм, любая другая −68…−69, то есть
-LNA включён правильно. Дефекта тракта нет — ранняя разница в 30 дБ объяснялась
-перегрузкой приёмника вблизи.
+**Checking the V4 amplifier.** The GC1109 levels (power/enable/CTX) were confirmed by measurement via
+the new `FEM` command: the current combination 1/1/0 gives −58 dBm, any other −68…−69, i.e.
+the LNA is enabled correctly. There's no defect in the chain — the earlier 30 dB difference was explained by
+receiver overload at close range.
 
-**Результат на смешанной паре: 55/56 проверок за 385 с.** Единственный отказ — разовый
-таймаут файла voice; при отдельном прогоне файловый блок проходит целиком, 21/21,
-включая 20 КБ в обе стороны (35,1 с и 35,2 с — время симметрично).
+**Result on the mixed pair: 55/56 checks in 385 s.** The only failure is a one-off
+voice file timeout; when run on its own, the file block passes completely, 21/21,
+including 20 KB in both directions (35.1 s and 35.2 s — the time is symmetric).

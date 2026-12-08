@@ -1,1140 +1,1140 @@
-# MeshTRX — Лог проекта
+# MeshTRX — Project Log
 
-> Файл обновляется автоматически по мере работы над проектом.
-> Последнее обновление: 2026-08-28 (v4.4.4 в продакшене, мост в Telegram на сервере)
-
----
-
-## Обзор
-
-**MeshTRX** — децентрализованная голосовая mesh-сеть на LoRa + BLE.
-- Домен: meshtrx.com
-- Пакет Android: com.meshtrx.app
-- BLE имя: MeshTRX-XXXX
+> This file is updated automatically as work on the project proceeds.
+> Last update: 2026-08-28 (v4.4.4 in production, Telegram bridge on the server)
 
 ---
 
-## Аппаратура
+## Overview
 
-- **Устройство**: Heltec WiFi LoRa 32 V3 (ESP32-S3 + SX1262)
-- **MAC подключённого**: 10:51:DB:52:7E:88
-- **USB порт**: /dev/ttyUSB0 (CP2102)
-- **Android телефон**: Huawei HRX6R20C15006006 (подключён по USB, авторизован для ADB)
+**MeshTRX** — a decentralized voice mesh network over LoRa + BLE.
+- Domain: meshtrx.com
+- Android package: com.meshtrx.app
+- BLE name: MeshTRX-XXXX
 
 ---
 
-## Выполненные работы
+## Hardware
 
-### 1. Прошивка ESP32 (firmware/) — ГОТОВО ✓
+- **Device**: Heltec WiFi LoRa 32 V3 (ESP32-S3 + SX1262)
+- **MAC of the connected one**: 10:51:DB:52:7E:88
+- **USB port**: /dev/ttyUSB0 (CP2102)
+- **Android phone**: Huawei HRX6R20C15006006 (connected over USB, authorized for ADB)
 
-**Дата**: 2026-03-17
+---
 
-**Файлы**:
-- `platformio.ini` — PlatformIO конфиг (Heltec V3, RadioLib 6.6.0, NimBLE 1.4.3, U8g2 2.36.18, ArduinoJson 7.4.3)
-- `src/packet.h` — все структуры пакетов LoRa (аудио 0xA0, текст 0xB0, файлы 0xC0-C3, beacon 0xD0, вызовы 0xE0-E6)
-- `src/lora_radio.h/.cpp` — SX1262, 23 канала (863.15-869.75 МГц, шаг 300 кГц), SF7, BW250
-- `src/ble_service.h/.cpp` — NimBLE NUS, 36+ BLE команд (0x01-0x24)
-- `src/oled_display.h/.cpp` — SSD1306 128x64, Vext GPIO36 питание, два режима + авто-сон 60 сек
-- `src/audio_codec.h/.cpp` — обёртка Codec2 1200bps (6 байт/фрейм, 8 фреймов/пакет = 48 байт)
+## Completed work
+
+### 1. ESP32 firmware (firmware/) — DONE ✓
+
+**Date**: 2026-03-17
+
+**Files**:
+- `platformio.ini` — PlatformIO config (Heltec V3, RadioLib 6.6.0, NimBLE 1.4.3, U8g2 2.36.18, ArduinoJson 7.4.3)
+- `src/packet.h` — all LoRa packet structures (audio 0xA0, text 0xB0, files 0xC0-C3, beacon 0xD0, calls 0xE0-E6)
+- `src/lora_radio.h/.cpp` — SX1262, 23 channels (863.15-869.75 MHz, 300 kHz step), SF7, BW250
+- `src/ble_service.h/.cpp` — NimBLE NUS, 36+ BLE commands (0x01-0x24)
+- `src/oled_display.h/.cpp` — SSD1306 128x64, Vext GPIO36 power, two modes + 60 s auto-sleep
+- `src/audio_codec.h/.cpp` — Codec2 1200bps wrapper (6 bytes/frame, 8 frames/packet = 48 bytes)
 - `src/vox.h/.cpp` — VOX state machine (IDLE→ATTACK→ACTIVE→HANGTIME)
-- `src/roger_beep.h/.cpp` — 5 типов тонов (временно отключён — вызывал BLE disconnect)
-- `src/beacon.h/.cpp` — beacon задача, CRC16-CCITT, PEER_SEEN
-- `src/repeater.h/.cpp` — Store&Forward ретранслятор, дедупликация 64×30сек
-- `src/call_manager.h/.cpp` — ALL/PRIVATE/GROUP/EMERGENCY вызовы
-- `src/main.cpp` — FreeRTOS задачи (LoRa Core 0, BLE Core 1, Beacon Core 1)
-- `lib/codec2/` — Codec2 1.2.0 (минимальный набор для mode 1200) + все codebook-и
+- `src/roger_beep.h/.cpp` — 5 tone types (temporarily disabled — caused a BLE disconnect)
+- `src/beacon.h/.cpp` — beacon task, CRC16-CCITT, PEER_SEEN
+- `src/repeater.h/.cpp` — Store&Forward repeater, dedup 64×30 s
+- `src/call_manager.h/.cpp` — ALL/PRIVATE/GROUP/EMERGENCY calls
+- `src/main.cpp` — FreeRTOS tasks (LoRa Core 0, BLE Core 1, Beacon Core 1)
+- `lib/codec2/` — Codec2 1.2.0 (minimal set for mode 1200) + all codebooks
 
-**Размер**: RAM 23.2%, Flash ~20%
+**Size**: RAM 23.2%, Flash ~20%
 
-**Исправления при сборке** (хронологически):
-1. `codec2/version.h` — создан вручную
-2. `beacon.h`, `call_manager.h` — `#include <stddef.h>` для `size_t`
-3. `audio_codec.cpp` — `#include <Arduino.h>` для Serial
-4. `vox.cpp` — `timerStart` → `voxTimerStart` (конфликт с ESP32 HAL)
-5. `lora_radio.cpp` — убран `radio.setDutyCycle()` (не существует в RadioLib)
-6. `ble_service.cpp` — callback-и NimBLE 1.4.x (`NimBLEConnInfo&` → `ble_gap_conn_desc*`)
+**Build fixes** (chronologically):
+1. `codec2/version.h` — created manually
+2. `beacon.h`, `call_manager.h` — `#include <stddef.h>` for `size_t`
+3. `audio_codec.cpp` — `#include <Arduino.h>` for Serial
+4. `vox.cpp` — `timerStart` → `voxTimerStart` (conflict with the ESP32 HAL)
+5. `lora_radio.cpp` — removed `radio.setDutyCycle()` (doesn't exist in RadioLib)
+6. `ble_service.cpp` — NimBLE 1.4.x callbacks (`NimBLEConnInfo&` → `ble_gap_conn_desc*`)
 7. `main.cpp` — `containsKey()` → `doc["key"].is<T>()` (ArduinoJson 7)
 8. `platformio.ini` — `ARDUINO_USB_CDC_ON_BOOT=0`, `ARDUINO_LOOP_STACK_SIZE=16384`
-9. `oled_display.cpp` — Vext GPIO36 LOW для питания OLED
+9. `oled_display.cpp` — Vext GPIO36 LOW to power the OLED
 10. `main.cpp` — `nvs_flash_init()` / `nvs_flash_erase()`
-11. Codebook-и сгенерированы утилитой `generate_codebook` (codebook.c, codebookd.c, codebookjmv.c, codebookge.c, codebooknewamp1*.c, codebooknewamp2*.c)
-12. `audio_codec.h` — FRAME_BYTES=6 (не 8), FRAMES_PER_PKT=8 (Codec2 1200 = 48 бит = 6 байт)
-13. `main.cpp` — roger beep отключён при PTT_END (блокировал BLE → disconnect)
-14. `main.cpp` — LED индикация: TX=горит, BLE=вспышка/5сек, нет BLE=мигание/300мс
-15. `oled_display.cpp` — авто-сон экрана через 60 сек, `oledWake()`/`oledSleepTick()`/`oledOff()`
-16. `main.cpp` — кнопка USER короткое нажатие = будит экран; OLED обновляется каждые 500мс из bleTask
+11. Codebooks generated with the `generate_codebook` utility (codebook.c, codebookd.c, codebookjmv.c, codebookge.c, codebooknewamp1*.c, codebooknewamp2*.c)
+12. `audio_codec.h` — FRAME_BYTES=6 (not 8), FRAMES_PER_PKT=8 (Codec2 1200 = 48 bits = 6 bytes)
+13. `main.cpp` — roger beep disabled on PTT_END (it blocked BLE → disconnect)
+14. `main.cpp` — LED indication: TX=on, BLE=flash/5 s, no BLE=blink/300 ms
+15. `oled_display.cpp` — screen auto-sleep after 60 s, `oledWake()`/`oledSleepTick()`/`oledOff()`
+16. `main.cpp` — short press of the USER button = wakes the screen; OLED updated every 500 ms from bleTask
 
-### 2. Переименование MeshTalk → MeshTRX — ГОТОВО ✓
+### 2. Renaming MeshTalk → MeshTRX — DONE ✓
 
-**Дата**: 2026-03-17
+**Date**: 2026-03-17
 
-Заменено во всех файлах прошивки и Android. Позывной: MT- → TX-.
+Replaced in all firmware and Android files. Call sign: MT- → TX-.
 
-### 3. Android приложение (android/MeshTRX/) — ГОТОВО ✓
+### 3. Android app (android/MeshTRX/) — DONE ✓
 
-**Дата**: 2026-03-17
+**Date**: 2026-03-17
 
-**Файлы**:
+**Files**:
 - `build.gradle` (project) — Gradle 8.5, Kotlin 1.9.22, AGP 8.2.2
 - `app/build.gradle` — minSdk 26, targetSdk 34, NDK 26.1.10909125, Codec2 JNI CMake
 - `AndroidManifest.xml` — BLE, Audio, Location, FileProvider
-- `app/src/main/jni/CMakeLists.txt` — нативная сборка Codec2 (24 .c файла)
+- `app/src/main/jni/CMakeLists.txt` — native Codec2 build (24 .c files)
 - `app/src/main/jni/codec2_jni.cpp` — JNI: init/encode/decode/free
-- `app/src/main/jni/codec2/` — полная копия Codec2 + все codebook-и
-- `Codec2Wrapper.kt` — Kotlin обёртка JNI (6 байт/фрейм, 8 фреймов/пакет)
-- `BleManager.kt` — BLE scan/connect/disconnect, NUS, @Synchronized send(), все команды
-- `AudioEngine.kt` — запись/воспроизведение 8kHz моно, Codec2, RMS, режимы PTT и VOX мониторинг
-- `VoxEngine.kt` — VOX state machine на Android (IDLE→ATTACK→ACTIVE→HANGTIME)
-- `MainViewModel.kt` — MVVM, LiveData, PTT/VOX режимы, peers, messages, BLE data handling
-- `MainActivity.kt` — UI: PTT, VOX switch, VU-meter, порог/hangtime ползунки, чат, каналы
-- `activity_main.xml` — layout с VOX контролами
-- `res/values/` — темы Material, строки
+- `app/src/main/jni/codec2/` — full copy of Codec2 + all codebooks
+- `Codec2Wrapper.kt` — Kotlin JNI wrapper (6 bytes/frame, 8 frames/packet)
+- `BleManager.kt` — BLE scan/connect/disconnect, NUS, @Synchronized send(), all commands
+- `AudioEngine.kt` — recording/playback 8kHz mono, Codec2, RMS, PTT and VOX monitoring modes
+- `VoxEngine.kt` — VOX state machine on Android (IDLE→ATTACK→ACTIVE→HANGTIME)
+- `MainViewModel.kt` — MVVM, LiveData, PTT/VOX modes, peers, messages, BLE data handling
+- `MainActivity.kt` — UI: PTT, VOX switch, VU meter, threshold/hangtime sliders, chat, channels
+- `activity_main.xml` — layout with VOX controls
+- `res/values/` — Material themes, strings
 - `res/xml/file_paths.xml` — FileProvider
 - `gradlew` + `gradle-wrapper.jar` — Gradle wrapper 8.5
 
-**Исправления при сборке**:
-1. NDK 25 повреждён → указан NDK 26.1.10909125 в build.gradle
-2. Недостающие codebook.c и codebookd.c (lsp_cb, lsp_cbd) — сгенерированы
+**Build fixes**:
+1. NDK 25 corrupted → NDK 26.1.10909125 specified in build.gradle
+2. Missing codebook.c and codebookd.c (lsp_cb, lsp_cbd) — generated
 3. `AudioEngine.kt` — `poll(TimeUnit, Long)` → `poll(Long, TimeUnit)`
 4. `MainViewModel.kt` — `ByteArray.indexOf(Byte, Int)` → `indexOfFirst`
-5. `Codec2Wrapper.kt` — FRAME_BYTES=6, FRAMES_PER_PACKET=8 (краш ArrayIndexOutOfBounds)
-6. `MainViewModel.kt` — `sendPttEnd()` через Thread с задержкой 100мс (BLE disconnect fix)
+5. `Codec2Wrapper.kt` — FRAME_BYTES=6, FRAMES_PER_PACKET=8 (ArrayIndexOutOfBounds crash)
+6. `MainViewModel.kt` — `sendPttEnd()` via a Thread with a 100 ms delay (BLE disconnect fix)
 7. `BleManager.kt` — `send()` @Synchronized + try-catch
 
-**APK**: собирается, устанавливается через ADB, BLE подключение работает.
+**APK**: builds, installs via ADB, the BLE connection works.
 
-### 4. VOX система — ГОТОВО ✓
+### 4. VOX system — DONE ✓
 
-**Дата**: 2026-03-17
+**Date**: 2026-03-17
 
-Реализован на стороне Android (рекомендация спека для v1):
-- `VoxEngine.kt` — state machine: IDLE→ATTACK(50мс)→ACTIVE→HANGTIME(800мс)→IDLE
-- `AudioEngine.kt` — режим `startVoxMonitoring()`: микрофон слушает постоянно, RMS идёт в VoxEngine, кодирование только когда `sendAudio=true`
-- `MainViewModel.kt` — переключение PTT/VOX, callbacks onTxActivated/onTxDeactivated
-- `MainActivity.kt` — SwitchMaterial PTT/VOX, VU-meter ProgressBar, SeekBar порога (0-5000) и hangtime (200-2000мс)
-- В режиме VOX кнопка PTT скрывается, показываются VU-meter и настройки
+Implemented on the Android side (the spec's recommendation for v1):
+- `VoxEngine.kt` — state machine: IDLE→ATTACK(50 ms)→ACTIVE→HANGTIME(800 ms)→IDLE
+- `AudioEngine.kt` — `startVoxMonitoring()` mode: the microphone listens constantly, RMS goes to VoxEngine, encoding only when `sendAudio=true`
+- `MainViewModel.kt` — PTT/VOX switching, onTxActivated/onTxDeactivated callbacks
+- `MainActivity.kt` — SwitchMaterial PTT/VOX, VU meter ProgressBar, threshold SeekBar (0-5000) and hangtime (200-2000 ms)
+- In VOX mode the PTT button is hidden, the VU meter and settings are shown
 
-### 5. OLED авто-сон + LED индикация — ГОТОВО ✓
+### 5. OLED auto-sleep + LED indication — DONE ✓
 
-**Дата**: 2026-03-17
+**Date**: 2026-03-17
 
 **OLED**:
-- Экран гаснет через 60 сек после последней активности (setPowerSave)
-- Кнопка USER (GPIO0) короткое нажатие — будит экран на 60 сек
-- Входящие сообщения/пиры автоматически будят экран (oledShowMessage вызывает oledWake)
-- Обновление каждые 500мс из bleTask (канал, RSSI, SNR, BLE статус, PTT/VOX)
+- The screen turns off 60 s after the last activity (setPowerSave)
+- Short press of the USER button (GPIO0) — wakes the screen for 60 s
+- Incoming messages/peers wake the screen automatically (oledShowMessage calls oledWake)
+- Updated every 500 ms from bleTask (channel, RSSI, SNR, BLE status, PTT/VOX)
 
 **LED (GPIO35)**:
-- TX активен: горит постоянно
-- BLE подключён: короткая вспышка каждые 5 сек
-- Ожидание BLE: быстрое мигание каждые 300мс
+- TX active: steadily on
+- BLE connected: a short flash every 5 s
+- Waiting for BLE: fast blink every 300 ms
 
-**Кнопка USER (GPIO0)**:
-- Короткое нажатие: включить OLED на 60 сек
-- Удержание >3 сек: переключить нормальный/ретранслятор режим
-- Удержание >5 сек (при SOS): отмена SOS
-
----
-
-## Известные проблемы / TODO
-
-1. **Roger Beep** — отключён, вызывает BLE disconnect (нужно отправлять асинхронно через очередь)
-2. **NVS ошибки** — `nvs_open failed: NOT_FOUND` при первом запуске (не критично, пространства создаются при первой записи)
-3. **Полный тест голоса** — требует второе устройство Heltec V3
-4. **Android UI** — пока один экран, по спеку нужны 4 вкладки (Голос, Сообщения, Файлы, Сеть) + Settings + карта
-5. **Передача файлов** — не реализовано в Android
-6. **Карта OpenStreetMap** — не реализована
-7. **Система вызовов** — реализована в firmware, UI в Android не сделан
+**USER button (GPIO0)**:
+- Short press: turn the OLED on for 60 s
+- Hold >3 s: toggle normal/repeater mode
+- Hold >5 s (during SOS): cancel SOS
 
 ---
 
-## Установленные инструменты
+## Known issues / TODO
+
+1. **Roger Beep** — disabled, causes a BLE disconnect (needs to be sent asynchronously through a queue)
+2. **NVS errors** — `nvs_open failed: NOT_FOUND` on first launch (not critical, namespaces are created on the first write)
+3. **Full voice test** — requires a second Heltec V3 device
+4. **Android UI** — a single screen for now; the spec needs 4 tabs (Voice, Messages, Files, Network) + Settings + map
+5. **File transfer** — not implemented in Android
+6. **OpenStreetMap map** — not implemented
+7. **Call system** — implemented in the firmware, the Android UI isn't done
+
+---
+
+## Installed tools
 
 - PlatformIO 6.1.19
 - CMake (pip3)
 - Android SDK: /home/datasub/Android/Sdk (build-tools 34/35, platforms 31/34/35, NDK 26, CMake 3.22.1)
-- ADB: работает, телефон авторизован
+- ADB: works, the phone is authorized
 - Gradle 8.5 (wrapper)
 
 ---
 
-## Текущий план: следующие этапы
+## Current plan: next stages
 
-### ЭТАП: Фоновое аудио — СЛЕДУЮЩИЙ
-- Аудио продолжает играть при свёрнутом приложении
+### STAGE: Background audio — NEXT
+- Audio keeps playing while the app is minimized
 - Notification actions: Mute, Disconnect
 
-### ЭТАП: Система вызовов UI
-- IncomingCallOverlay, зумер/вибрация
-- Управление громкостью по режиму прослушивания
+### STAGE: Call system UI
+- IncomingCallOverlay, buzzer/vibration
+- Volume control by listening mode
 
-### ЭТАП: Roger Beep (асинхронный)
-### ЭТАП: Передача файлов/фото
-### ЭТАП: Карта + GPS
+### STAGE: Roger Beep (asynchronous)
+### STAGE: File/photo transfer
+### STAGE: Map + GPS
 
-### 6. BLE PIN авторизация на уровне приложения — ГОТОВО ✓
+### 6. BLE PIN authorization at the app level — DONE ✓
 
-**Дата**: 2026-03-18
+**Date**: 2026-03-18
 
-- BLE security убран (NimBLE pairing не работал стабильно на Huawei)
-- PIN проверяется на уровне приложения: ESP32 команда 0x25 PIN_CHECK / 0x26 PIN_RESULT
-- PIN генерируется из MAC, показывается на OLED по нажатию кнопки USER
-- Авторизованные устройства сохраняются в SharedPreferences (повторный PIN не нужен)
-- Долгое нажатие "Подключить" → "Новое устройство" → сброс авторизаций → скан 5 сек → список → PIN
-- Автоподключение к последнему устройству при запуске/onResume
+- BLE security removed (NimBLE pairing didn't work reliably on Huawei)
+- The PIN is checked at the app level: ESP32 command 0x25 PIN_CHECK / 0x26 PIN_RESULT
+- The PIN is derived from the MAC, shown on the OLED when the USER button is pressed
+- Authorized devices are saved in SharedPreferences (no repeated PIN needed)
+- Long press "Connect" → "New device" → reset authorizations → 5 s scan → list → PIN
+- Auto-connect to the last device on launch/onResume
 
-### 7. Спецификация v2 обновлена — ГОТОВО ✓
+### 7. Specification v2 updated — DONE ✓
 
-**Дата**: 2026-03-18
+**Date**: 2026-03-18
 
-Добавлено в MESHTRX_SPEC.md:
-- §12: Режимы прослушивания (слушать всех / только мои)
-- §12.2: Приоритет звука вызовов
-- §12.3: Зумер/вибрация по настройке AudioManager
+Added to MESHTRX_SPEC.md:
+- §12: Listening modes (listen to all / mine only)
+- §12.2: Call sound priority
+- §12.3: Buzzer/vibration according to the AudioManager setting
 - §12.4: Foreground Service (MeshTRXService)
-- §12.5: Процесс вызова (отправитель/принимающий)
-- §13: Структура Android v2 — мультиэкран (4 вкладки с wireframes)
-- §14: Этапы реализации v2 (7 этапов)
+- §12.5: The call process (sender/receiver)
+- §13: Android v2 structure — multi-screen (4 tabs with wireframes)
+- §14: v2 implementation stages (7 stages)
 
-### 8. Архитектура v2: Service + 4 вкладки — ГОТОВО ✓
+### 8. v2 architecture: Service + 4 tabs — DONE ✓
 
-**Дата**: 2026-03-18
+**Date**: 2026-03-18
 
-- MeshTRXService (Foreground Service) владеет BLE, Audio, VOX
-- ServiceState singleton для service-to-UI коммуникации
-- 4 вкладки: VoiceFragment, MessagesFragment, FilesFragment, SettingsFragment
-- BottomNavigationView с show/hide фрагментов
-- MainViewModel удалён, логика в Service
+- MeshTRXService (Foreground Service) owns BLE, Audio, VOX
+- ServiceState singleton for service-to-UI communication
+- 4 tabs: VoiceFragment, MessagesFragment, FilesFragment, SettingsFragment
+- BottomNavigationView with show/hide of fragments
+- MainViewModel removed, the logic is in the Service
 - model/Models.kt: BleState, TxMode, ListenMode, Peer, ChatMessage, RecentCall
 
-### 9. CallPickerSheet + Recent Calls + Peer Persistence — ГОТОВО ✓
+### 9. CallPickerSheet + Recent Calls + Peer Persistence — DONE ✓
 
-**Дата**: 2026-03-18
+**Date**: 2026-03-18
 
-- CallPickerSheet BottomSheet: табы Станции/Группы, RecyclerView
-- Сортировка: по сигналу / по имени / по расстоянию (Haversine)
-- Peer из PEER_SEEN beacon (полные данные + координаты) и из текстовых сообщений (минимальные)
-- Peers сохраняются в SharedPreferences, загружаются при старте
-- Auto-cleanup по таймауту (настраивается 15мин-24ч, по умолчанию 60мин)
-- Peers в группах защищены от cleanup
-- Recent calls: последние 5 на Voice экране с redial кнопкой, сохраняются
+- CallPickerSheet BottomSheet: Stations/Groups tabs, RecyclerView
+- Sorting: by signal / by name / by distance (Haversine)
+- Peers from the PEER_SEEN beacon (full data + coordinates) and from text messages (minimal)
+- Peers are saved in SharedPreferences and loaded at startup
+- Auto-cleanup by timeout (configurable 15 min-24 h, 60 min by default)
+- Peers in groups are protected from cleanup
+- Recent calls: the last 5 on the Voice screen with a redial button, saved
 
-### 10. Тёмная тактическая тема — ГОТОВО ✓
+### 10. Dark tactical theme — DONE ✓
 
-**Дата**: 2026-03-18
+**Date**: 2026-03-18
 
-По MESHTRX_DESIGN_SPEC.md:
-- Colors.kt: полная палитра цветов
-- PttButtonView: кастомная круглая кнопка IDLE/TX/RX/VOX с анимацией расходящихся волн по RMS
-- VOX: на кнопке надпись "VOX", волны при голосе, настройки перенесены в Settings
-- Шапка: позывной крупно (#e8e8e8) + имя устройства полутоном (#555555)
-- RSSI цветовой (зелёный/жёлтый/красный)
-- Кнопки: ОБЩИЙ(синяя) ВЫЗВАТЬ(зелёная) SOS(красная) с разделителем
-- Все фоны #141414, навбар #111111
+Per MESHTRX_DESIGN_SPEC.md:
+- Colors.kt: full color palette
+- PttButtonView: a custom round button IDLE/TX/RX/VOX with an animation of expanding waves by RMS
+- VOX: the button shows "VOX", waves on voice, settings moved to Settings
+- Header: call sign large (#e8e8e8) + device name in a half-tone (#555555)
+- Colored RSSI (green/yellow/red)
+- Buttons: ALL (blue) CALL (green) SOS (red) with a divider
+- All backgrounds #141414, navbar #111111
 
-### 11. Позывной из настроек — ГОТОВО ✓
+### 11. Call sign from settings — DONE ✓
 
-**Дата**: 2026-03-18
+**Date**: 2026-03-18
 
-- Позывной задаётся в Settings → "Применить"
-- Сохраняется в SharedPreferences + отправляется на ESP32 через SET_SETTINGS callsign
-- ESP32 парсит callsign из JSON, сохраняет в NVS через beaconSetCallSign()
-- Шапка показывает пользовательский позывной, не сгенерированный TX-XXXX
-- При запуске загружается автоматически
+- The call sign is set in Settings → "Apply"
+- Saved in SharedPreferences + sent to the ESP32 via SET_SETTINGS callsign
+- The ESP32 parses callsign from the JSON, saves it to NVS via beaconSetCallSign()
+- The header shows the user's call sign, not the generated TX-XXXX
+- Loaded automatically at launch
 
-### 12. Система входящих вызовов — ГОТОВО ✓
+### 12. Incoming call system — DONE ✓
 
-**Дата**: 2026-03-18
+**Date**: 2026-03-18
 
-- IncomingCallActivity: полноэкранный overlay поверх экрана блокировки
-  - PRIVATE: кнопки Принять/Отклонить, зелёный акцент
-  - ALL: кнопка Закрыть, синий акцент
-  - GROUP: Принять/Отклонить, жёлтый акцент
-  - EMERGENCY: красный экран, SOS, координаты, нельзя закрыть back
-- CallRinger: зумер/вибрация по режиму AudioManager
-  - Normal → рингтон + вибрация
-  - Vibrate → только вибрация
-  - Silent → вибрация для PRIVATE/EMERGENCY, ничего для ALL
-  - Паттерны: EMERGENCY тревога, PRIVATE 3 импульса, GROUP 2, ALL 1
-- Парсинг CMD_INCOMING_CALL (0x1F) с фильтрацией по ListenMode
-- Парсинг CMD_CALL_STATUS (0x20) для отмены
-- acceptCall()/rejectCall() через BLE
-- Audio RX учитывает callActive (PRIVATE_ONLY + принятый вызов → аудио играет)
-- Таймер 30 сек авто-dismiss
+- IncomingCallActivity: a full-screen overlay over the lock screen
+  - PRIVATE: Accept/Decline buttons, green accent
+  - ALL: Close button, blue accent
+  - GROUP: Accept/Decline, yellow accent
+  - EMERGENCY: red screen, SOS, coordinates, can't be closed with back
+- CallRinger: buzzer/vibration according to the AudioManager mode
+  - Normal → ringtone + vibration
+  - Vibrate → vibration only
+  - Silent → vibration for PRIVATE/EMERGENCY, nothing for ALL
+  - Patterns: EMERGENCY alarm, PRIVATE 3 pulses, GROUP 2, ALL 1
+- Parsing CMD_INCOMING_CALL (0x1F) with filtering by ListenMode
+- Parsing CMD_CALL_STATUS (0x20) for cancellation
+- acceptCall()/rejectCall() over BLE
+- Audio RX takes callActive into account (PRIVATE_ONLY + an accepted call → audio plays)
+- 30 s auto-dismiss timer
 - CallType enum, IncomingCall data class
 
-### 13. Roger Beep асинхронный — ГОТОВО ✓
+### 13. Asynchronous Roger Beep — DONE ✓
 
-**Дата**: 2026-03-18
+**Date**: 2026-03-18
 
-- Roger Beep отправляется из loraTask (Core 0), не из BLE callback
-- PTT_END ставит флаг `rogerBeepPending`, loraTask подхватывает
-- pcmBuf[6400] сделан static (был 12.8 КБ на стеке → краш)
-- loraTask стек увеличен 8192 → 16384 (Codec2 encode ~4-6 КБ)
-- Исправлен Guru Meditation "Stack canary watchpoint triggered (lora)"
-- PTT touch: requestDisallowInterceptTouchEvent — ScrollView не крадёт ACTION_UP
-- Протестировано 30+ циклов PTT без единого краша
+- The Roger Beep is sent from loraTask (Core 0), not from the BLE callback
+- PTT_END sets the `rogerBeepPending` flag, loraTask picks it up
+- pcmBuf[6400] made static (it was 12.8 KB on the stack → crash)
+- loraTask stack increased 8192 → 16384 (Codec2 encode ~4-6 KB)
+- Fixed the Guru Meditation "Stack canary watchpoint triggered (lora)"
+- PTT touch: requestDisallowInterceptTouchEvent — the ScrollView doesn't steal ACTION_UP
+- Tested 30+ PTT cycles without a single crash
 
-### 14. Оба устройства прошиты v2.7 — ГОТОВО ✓
+### 14. Both devices flashed with v2.7 — DONE ✓
 
-**Дата**: 2026-03-18
+**Date**: 2026-03-18
 
-- MeshTRX-7E88 и MeshTRX-6770 на одинаковой прошивке
-- Roger Beep, 16K стек loraTask, async beep, все исправления
+- MeshTRX-7E88 and MeshTRX-6770 on the same firmware
+- Roger Beep, 16K loraTask stack, async beep, all fixes
 
-### 15. Общий хедер + disabled состояния — ГОТОВО ✓
+### 15. Shared header + disabled states — DONE ✓
 
-**Дата**: 2026-03-18
+**Date**: 2026-03-18
 
-- Хедер (позывной + имя устройства + статус подключения) перенесён в activity_main.xml
-- Виден на всех 4 вкладках, observers в MainActivity
-- Убран дублирующий хедер из fragment_voice.xml
-- Без BLE подключения disabled (серые):
-  - PTT кнопка, VOX переключатель, кнопки вызовов (Voice)
-  - Поле ввода + кнопка отправки (Messages)
-  - Кнопка "Применить" (Settings)
-- Кнопка подключения в Settings всегда активна
+- The header (call sign + device name + connection status) moved to activity_main.xml
+- Visible on all 4 tabs, observers in MainActivity
+- Removed the duplicate header from fragment_voice.xml
+- Without a BLE connection these are disabled (gray):
+  - PTT button, VOX toggle, call buttons (Voice)
+  - Input field + send button (Messages)
+  - "Apply" button (Settings)
+- The connect button in Settings is always active
 
-### 16. Передача файлов/фото — ГОТОВО ✓
+### 16. File/photo transfer — DONE ✓
 
-**Дата**: 2026-03-18
+**Date**: 2026-03-18
 
 - ImageProcessor.kt: resize 160x120, JPEG 40%, EXIF rotate
-- FilesFragment: фото picker, файл picker, предпросмотр, отправка
-- Протокол: FILE_START header + FILE_CHUNK (200 байт, 200мс интервал)
-- Прогресс: локальное обновление каждый чанк (setValue на main thread)
-- Повторная отправка обновляет существующую запись (не дублирует)
-- Нажатие на строку: диалог с предпросмотром + Поделиться/Повторить/Удалить
-- Share через FileProvider + стандартный Android intent
-- История: сохраняется в SharedPreferences, загружается при старте
-- Настройки: срок хранения 7/14/30/90 дней
-- Кнопки retry/delete в строке списка
-- Приём файлов: парсинг FILE_RECV и FILE_PROGRESS от ESP32
+- FilesFragment: photo picker, file picker, preview, sending
+- Protocol: FILE_START header + FILE_CHUNK (200 bytes, 200 ms interval)
+- Progress: local update on every chunk (setValue on the main thread)
+- Resending updates the existing entry (doesn't duplicate it)
+- Tapping a row: a dialog with a preview + Share/Retry/Delete
+- Share via FileProvider + the standard Android intent
+- History: saved in SharedPreferences, loaded at startup
+- Settings: retention period 7/14/30/90 days
+- Retry/delete buttons in the list row
+- Receiving files: parsing FILE_RECV and FILE_PROGRESS from the ESP32
 
-### 17. Хранение файлов на диске + адресная передача — ГОТОВО ✓
+### 17. Storing files on disk + addressed transfer — DONE ✓
 
-**Дата**: 2026-03-19
+**Date**: 2026-03-19
 
-**Хранение данных**:
-- Данные файлов сохраняются в `files/transfers/` (internal storage)
-- Имя файла: `{timestamp}_{filename}` для уникальности
-- `localPath` хранится в SharedPreferences вместе с метаданными
-- При удалении из списка — файл удаляется с диска
-- При истечении срока хранения — файлы удаляются автоматически
-- Retry/Share работают после перезапуска (загрузка с диска через `loadData()`)
+**Data storage**:
+- File data is saved in `files/transfers/` (internal storage)
+- File name: `{timestamp}_{filename}` for uniqueness
+- `localPath` is stored in SharedPreferences together with the metadata
+- When removed from the list — the file is deleted from disk
+- When the retention period expires — files are deleted automatically
+- Retry/Share work after a restart (loaded from disk via `loadData()`)
 
-**Адресная передача файлов**:
-- Поле `dest[2]` добавлено в `LoRaFileHeader` и `LoRaFileChunk` (packet.h)
-- `0x0000` = broadcast, иначе последние 2 байта MAC получателя
-- ESP32 фильтрует: игнорирует пакеты не для себя и не broadcast
-- Android: `FileDestPickerSheet` (BottomSheet + RecyclerView) — выбор "Всем" или peer
-- Повторная отправка сохраняет адресат автоматически
-- В деталях файла показывается кому/от кого
+**Addressed file transfer**:
+- A `dest[2]` field added to `LoRaFileHeader` and `LoRaFileChunk` (packet.h)
+- `0x0000` = broadcast, otherwise the last 2 bytes of the recipient's MAC
+- The ESP32 filters: ignores packets that are neither for it nor broadcast
+- Android: `FileDestPickerSheet` (BottomSheet + RecyclerView) — choose "All" or a peer
+- Resending keeps the recipient automatically
+- The file details show to whom/from whom
 
-**Улучшения файлов**:
-- Фото превью: 320×426, JPEG 70%, без метаданных (EXIF)
-- Имя фото берётся из галереи (оригинальное имя файла)
-- Лимит файла: 100 КБ, пауза между чанками: 100мс
-- 60 КБ передаётся за ~35 сек (~1.7 КБ/с)
-- LED мигает при передаче файлов (firmware: fileTxActive/fileRxActive)
-- Кнопки retry/delete убраны из строки списка (остались в деталях)
-- Превью в деталях: масштабируется пропорционально (70% ширины, 40% высоты экрана)
-- Отображается для всех изображений (по расширению .jpg/.png/.webp/.bmp)
+**File improvements**:
+- Photo preview: 320×426, JPEG 70%, no metadata (EXIF)
+- The photo name is taken from the gallery (the original file name)
+- File limit: 100 KB, pause between chunks: 100 ms
+- 60 KB is transferred in ~35 s (~1.7 KB/s)
+- The LED blinks during file transfer (firmware: fileTxActive/fileRxActive)
+- Retry/delete buttons removed from the list row (they remain in the details)
+- Preview in the details: scaled proportionally (70% of the width, 40% of the screen height)
+- Shown for all images (by the .jpg/.png/.webp/.bmp extension)
 
-### 18. Мессенджер — полная переработка — ГОТОВО ✓
+### 18. Messenger — complete rework — DONE ✓
 
-**Дата**: 2026-03-19
+**Date**: 2026-03-19
 
 **UI**:
-- RecyclerView с пузырями сообщений (chat bubbles)
-- Исходящие: справа, синий фон (#1a3a5c), закруглённые углы (хвостик справа)
-- Входящие: слева, тёмно-серый фон (#2a2a2a), позывной отправителя, хвостик слева
-- Тёмная тема: #141414 фон, #111111 панели
-- Кнопка отправки: зелёная с иконкой треугольника (ic_send)
-- Кнопка "Кому": синяя с иконкой @ (как кнопка "ОБЩИЙ")
+- RecyclerView with message bubbles (chat bubbles)
+- Outgoing: right, blue background (#1a3a5c), rounded corners (tail on the right)
+- Incoming: left, dark gray background (#2a2a2a), sender call sign, tail on the left
+- Dark theme: #141414 background, #111111 panels
+- Send button: green with a triangle icon (ic_send)
+- "To" button: blue with an @ icon (like the "ALL" button)
 
-**Адресная отправка сообщений**:
-- Кнопка `@` → FileDestPickerSheet (BottomSheet) → выбор "Всем" или peer
-- "Кому: ..." отображается над полем ввода
-- В мета-строке пузыря: "→ TX-ABCD" для адресных
+**Addressed message sending**:
+- The `@` button → FileDestPickerSheet (BottomSheet) → choose "All" or a peer
+- "To: ..." is shown above the input field
+- In the bubble's meta line: "→ TX-ABCD" for addressed ones
 
-**Фильтр**:
-- Spinner сверху: "Все" + список контактов из истории
-- Фильтрует по отправителю (входящие) или получателю (исходящие)
-- Автообновляется при новых сообщениях
+**Filter**:
+- Spinner at the top: "All" + a list of contacts from the history
+- Filters by sender (incoming) or recipient (outgoing)
+- Auto-updates on new messages
 
 **Persistence**:
-- Сообщения сохраняются в SharedPreferences (tab-delimited)
-- Загружаются при старте сервиса
-- Очистка по дате: 30 дней (настраивается)
-- Поля: id, text, isOutgoing, senderId, senderName, destId, destName, rssi, status, time, timeMs
+- Messages are saved in SharedPreferences (tab-delimited)
+- Loaded at service start
+- Cleanup by date: 30 days (configurable)
+- Fields: id, text, isOutgoing, senderId, senderName, destId, destName, rssi, status, time, timeMs
 
-### 19. Карта + Радар + GPS — ГОТОВО ✓
+### 19. Map + Radar + GPS — DONE ✓
 
-**Дата**: 2026-03-19
+**Date**: 2026-03-19
 
-**5-я вкладка** "Карта" с двумя режимами:
+**5th tab** "Map" with two modes:
 
-**Режим Карта (osmdroid)**:
-- OpenStreetMap тайлы, автокеширование для оффлайн
-- Маркер "Я" (GPS), маркеры peers с позывными и RSSI
-- Пунктирные линии до peers с цветом по давности
-- FAB: "Я" (центр + zoom 16), "Все" (zoom to fit)
-- Автоцентр при первом получении GPS
+**Map mode (osmdroid)**:
+- OpenStreetMap tiles, automatic caching for offline use
+- "Me" marker (GPS), peer markers with call signs and RSSI
+- Dashed lines to peers, colored by age
+- FAB: "Me" (center + zoom 16), "All" (zoom to fit)
+- Auto-center when GPS is first received
 
-**Режим Радар (кастомный Canvas)**:
-- Тактический стиль: чёрный фон, зелёные кольца
-- Peers по реальному азимуту и расстоянию (Haversine + bearing)
-- Компас: TYPE_ROTATION_VECTOR, стороны света С/Ю/З/В
-- Автомасштаб по самому дальнему peer
-- Пульсирующая точка в центре
-- Размер точек по RSSI, цвет по давности
+**Radar mode (custom Canvas)**:
+- Tactical style: black background, green rings
+- Peers at the real bearing and distance (Haversine + bearing)
+- Compass: TYPE_ROTATION_VECTOR, cardinal directions N/S/W/E
+- Auto-scale by the farthest peer
+- Pulsing dot in the center
+- Dot size by RSSI, color by age
 
 **GPS (LocationHelper.kt)**:
-- Android LocationManager (не GMS — Huawei без Play Services)
-- GPS + Network провайдеры, 15 сек интервал
-- Координаты в ServiceState.myLat/myLon
-- GPS статус в углу на обоих режимах
+- Android LocationManager (not GMS — Huawei without Play Services)
+- GPS + Network providers, 15 s interval
+- Coordinates in ServiceState.myLat/myLon
+- GPS status in the corner in both modes
 
-### 20. Локализация ru/en — ГОТОВО ✓
+### 20. ru/en localization — DONE ✓
 
-**Дата**: 2026-03-19
+**Date**: 2026-03-19
 
-- values/strings.xml (English) + values-ru/strings.xml (Русский)
-- Переключатель языка в Settings → activity.recreate()
-- LocaleHelper: attachBaseContext для runtime locale
-- Все экраны: PTT, Chat, Files, Map/Radar, Settings, CallPicker, IncomingCall
-- По умолчанию: русский
+- values/strings.xml (English) + values-ru/strings.xml (Russian)
+- Language switch in Settings → activity.recreate()
+- LocaleHelper: attachBaseContext for the runtime locale
+- All screens: PTT, Chat, Files, Map/Radar, Settings, CallPicker, IncomingCall
+- Default: Russian
 
-### 21. Файловая передача — полная отладка — ГОТОВО ✓
+### 21. File transfer — full debugging — DONE ✓
 
-**Дата**: 2026-03-19
+**Date**: 2026-03-19
 
-Баги найдены и исправлены при тестировании между двумя устройствами:
-- **fileSessionId** не сохранялся отправителем → чанки отклонялись (v3.4)
-- **loraStartReceive()** отсутствовал после приёма чанка → радио застревало
-- **ACK убран** — блокировал приём следующего чанка
-- **CHUNK_SIZE 200→120** — не влезал в BLE MTU 128, данные обрезались
-- **BLE протокол** CMD_FILE_DATA для чанков данных ESP32→телефон
-- **BLE отправка из bleTask** — из loraTask вызывало WDT crash
-- **Bitmap уникальных чанков** — исключает подсчёт дубликатов
-- **Имя файла** обрезается с сохранением расширения (19 символов)
-- **calloc** вместо malloc, таймаут 10 сек на fileRxActive
-- Интервал чанков: 100мс (оптимум, 98/98 без потерь)
-- 11КБ фото передаётся за ~10 сек, данные целые
+Bugs found and fixed while testing between two devices:
+- **fileSessionId** wasn't saved by the sender → chunks were rejected (v3.4)
+- **loraStartReceive()** was missing after receiving a chunk → the radio got stuck
+- **ACK removed** — it blocked receiving the next chunk
+- **CHUNK_SIZE 200→120** — it didn't fit into the 128 BLE MTU, the data was truncated
+- **BLE protocol** CMD_FILE_DATA for data chunks ESP32→phone
+- **BLE sending from bleTask** — from loraTask it caused a WDT crash
+- **Bitmap of unique chunks** — excludes counting duplicates
+- **File name** is truncated while keeping the extension (19 characters)
+- **calloc** instead of malloc, a 10 s timeout on fileRxActive
+- Chunk interval: 100 ms (the optimum, 98/98 with no losses)
+- An 11 KB photo is transferred in ~10 s, the data intact
 
-### 22. Голос — громкая связь, roger beep, громкость, шумоподавление — ГОТОВО ✓
+### 22. Voice — speakerphone, roger beep, volume, noise suppression — DONE ✓
 
-**Дата**: 2026-03-19
+**Date**: 2026-03-19
 
-- **Кнопка громкой связи** на PTT экране (круглая, зелёная/серая), по умолчанию вкл
-- **Roger beep** воспроизводится локально на телефоне (80мс двухтональный)
-  - ESP32 отправляет LoRa пакет с PKT_FLAG_PTT_END при отпускании PTT
-  - Телефон получатель воспроизводит тон при получении флага
-  - Не кодируется через Codec2, не искажается
-- **Громкость приёма** — слайдер в Settings (50%-300%, по умолчанию 200%)
-  - volumeBoost в AudioEngine, усиливает PCM данные
-- **Шумоподавление** — тишина не передаётся (RMS порог 150)
-- **SOS убран** — дублировал общий вызов
-- BLE аудио формат: cmd + flags + senderId + payload (68 байт)
+- **Speakerphone button** on the PTT screen (round, green/gray), on by default
+- **Roger beep** is played locally on the phone (80 ms two-tone)
+  - The ESP32 sends a LoRa packet with PKT_FLAG_PTT_END when PTT is released
+  - The receiving phone plays the tone on receiving the flag
+  - Not encoded through Codec2, not distorted
+- **Receive volume** — a slider in Settings (50%-300%, 200% by default)
+  - volumeBoost in AudioEngine, amplifies the PCM data
+- **Noise suppression** — silence is not transmitted (RMS threshold 150)
+- **SOS removed** — it duplicated the all-call
+- BLE audio format: cmd + flags + senderId + payload (68 bytes)
 
-### 23. Codec2 3200, громкость, PTT RMS настройка — ГОТОВО ✓
+### 23. Codec2 3200, volume, PTT RMS setting — DONE ✓
 
-**Дата**: 2026-03-20
+**Date**: 2026-03-20
 
-**Codec2 1200 → 3200** — значительное улучшение качества речи:
-- Фрейм: 160 сэмплов (20мс) / 8 байт (было 320/40мс/6 байт)
-- Payload: 64 байт (было 48), пакет LoRa: 71 байт (было 55)
-- Задержка: 160мс на пакет (было 320мс) — вдвое меньше
-- Airtime: ~20мс (было ~15мс) при BW250/SF7
-- codebook.c и codebookd.c добавлены в firmware (нужны для mode 3200)
+**Codec2 1200 → 3200** — a significant improvement in speech quality:
+- Frame: 160 samples (20 ms) / 8 bytes (was 320/40 ms/6 bytes)
+- Payload: 64 bytes (was 48), LoRa packet: 71 bytes (was 55)
+- Latency: 160 ms per packet (was 320 ms) — half as much
+- Airtime: ~20 ms (was ~15 ms) at BW250/SF7
+- codebook.c and codebookd.c added to the firmware (needed for mode 3200)
 
-**Громкость исправлена** — AudioTrack переключён с USAGE_VOICE_COMMUNICATION на USAGE_MEDIA:
-- Убирает привязку к тихому STREAM_VOICE_CALL
-- Отключает AEC (echo cancellation), который давил уровень
-- Теперь воспроизведение через медиа-стрим — громкость сопоставима с плеером
+**Volume fixed** — AudioTrack switched from USAGE_VOICE_COMMUNICATION to USAGE_MEDIA:
+- Removes the binding to the quiet STREAM_VOICE_CALL
+- Disables AEC (echo cancellation), which was suppressing the level
+- Playback now goes through the media stream — the volume is comparable to a music player
 
-**PTT RMS** — управление порогом шумоподавления в Settings:
-- Слайдер 0-1000, по умолчанию 0 (отключён)
+**PTT RMS** — noise suppression threshold control in Settings:
+- Slider 0-1000, default 0 (off)
 - ru: "PTT RMS: N (отсечка шума)", en: "PTT RMS: N (noise gate)"
 
-**Исправление roger beep** — PTT_END пакет (нулевой payload) больше не декодируется:
-- Раньше Codec2 декодировал 48 нулей → шум перед тоном
-- Теперь при isLastPacket сразу roger beep без декодирования
+**Roger beep fix** — the PTT_END packet (zero payload) is no longer decoded:
+- Previously Codec2 decoded 48 zeros → noise before the tone
+- Now on isLastPacket the roger beep plays right away without decoding
 
-**Файлы изменены** (firmware):
+**Files changed** (firmware):
 - `audio_codec.h` — FRAME_SAMPLES 160, FRAME_BYTES 8, PKT_BYTES 64
 - `audio_codec.cpp` — CODEC2_MODE_3200
 - `packet.h` — payload[64]
-- `main.cpp` — BLE буферы 68 байт, memcpy 64
+- `main.cpp` — BLE buffers 68 bytes, memcpy 64
 - `lib/codec2/library.json` — CODEC2_MODE_3200_EN=1
-- `lib/codec2/codebook.c`, `codebookd.c` — добавлены
+- `lib/codec2/codebook.c`, `codebookd.c` — added
 
-**Файлы изменены** (Android):
+**Files changed** (Android):
 - `Codec2Wrapper.kt` — MODE_3200, FRAME_SAMPLES 160, FRAME_BYTES 8
 - `AudioEngine.kt` — MODE_3200, FRAME_SAMPLES 160, USAGE_MEDIA, squelchThreshold=0 var
-- `MeshTRXService.kt` — размер аудио BLE пакета 68
+- `MeshTRXService.kt` — BLE audio packet size 68
 - `codec2_jni.cpp` — case 1 → CODEC2_MODE_3200
 - `CMakeLists.txt` — CODEC2_MODE_3200_EN=1
-- `fragment_settings.xml` — слайдер PTT RMS
-- `SettingsFragment.kt` — обработчик PTT RMS
-- `strings.xml` (en/ru) — строка ptt_rms
+- `fragment_settings.xml` — PTT RMS slider
+- `SettingsFragment.kt` — PTT RMS handler
+- `strings.xml` (en/ru) — ptt_rms string
 
-**Тестирование**: качество голоса "даже очень хорошо", громкость на уровне плеера.
+**Testing**: voice quality "actually very good", volume on par with a music player.
 
-### 24. v3.8 — UI, ретранслятор, батарея, кнопка — ГОТОВО ✓
+### 24. v3.8 — UI, repeater, battery, button — DONE ✓
 
-**Дата**: 2026-03-20
+**Date**: 2026-03-20
 
-**1. PTT экран — уникальные вызовы + фиксированный лейаут:**
-- Дедупликация без ограничения 60 сек — уникальные записи по deviceId+callType
-- Корневой ScrollView → LinearLayout, PTT кнопка не скроллится
-- RecyclerView с weight=1 скроллится отдельно, до 20 записей
+**1. PTT screen — unique calls + a fixed layout:**
+- Dedup without the 60 s limit — unique entries by deviceId+callType
+- Root ScrollView → LinearLayout, the PTT button doesn't scroll
+- A RecyclerView with weight=1 scrolls separately, up to 20 entries
 
-**2. Канал перемещён в Settings, listen mode на PTT:**
-- Spinner канала из PTT → Settings (секция "Радио")
-- Частота + канал в шапке справа зелёным: "CH 5 · 864.65 MHz"
-- Toggle "Все"/"Мои" вместо channel spinner на PTT экране
-- RadioGroup listen mode убран
+**2. Channel moved to Settings, listen mode on PTT:**
+- The channel Spinner moved from PTT → Settings ("Radio" section)
+- Frequency + channel in the header on the right in green: "CH 5 · 864.65 MHz"
+- An "All"/"Mine" toggle instead of the channel spinner on the PTT screen
+- The listen mode RadioGroup removed
 
-**3. Подсветка активного таба:**
+**3. Active tab highlight:**
 - Color state list: selected=#4ade80, unselected=#444444
 
-**4. Ретранслятор — полная реализация:**
-- BLE команда 0x28 SET_REPEATER (enable, ssid, pass, static_ip)
-- BLE работает в режиме ретранслятора (для управления через приложение)
-- WiFi веб-монитор: SoftAP "MeshTRX-Repeater" или STA с статическим IP
-- Веб-страница: uptime, канал, TX power, счётчики fwd/drop, RSSI, смена канала
-- UI в Settings: SSID, пароль, статический IP, кнопки вкл/выкл
-- Кнопка 3сек для включения ретранслятора убрана — только через приложение
-- Подтверждающий диалог перед включением
+**4. Repeater — full implementation:**
+- BLE command 0x28 SET_REPEATER (enable, ssid, pass, static_ip)
+- BLE works in repeater mode (for control through the app)
+- WiFi web monitor: SoftAP "MeshTRX-Repeater" or STA with a static IP
+- Web page: uptime, channel, TX power, fwd/drop counters, RSSI, channel change
+- UI in Settings: SSID, password, static IP, on/off buttons
+- The 3 s button press to enable the repeater removed — only through the app
+- A confirmation dialog before enabling
 
-**5. Батарея — единый модуль:**
-- `battery.h/cpp` — единая функция для main и beacon
-- GPIO37 enable, усреднение 8 замеров
-- Множитель 5.32 (калибровка по реальным замерам: 4.09V/4.20V)
-- OLED: 2 знака после запятой (4.09v вместо 4.1v)
+**5. Battery — a single module:**
+- `battery.h/cpp` — one function for main and beacon
+- GPIO37 enable, averaging over 8 readings
+- Multiplier 5.32 (calibrated against real measurements: 4.09V/4.20V)
+- OLED: 2 decimal places (4.09v instead of 4.1v)
 
-**6. Кнопка на девайсе:**
-- Короткое нажатие (<1с) — включить экран
-- Длинное (>1с) — показать PIN + имя устройства 10 сек
-- Кнопка >3с для ретранслятора — убрана
+**6. Button on the device:**
+- Short press (<1 s) — turn the screen on
+- Long (>1 s) — show the PIN + device name for 10 s
+- The >3 s button for the repeater — removed
 
-**Спецификация обновлена**: аудио пакет 71 байт (Codec2 3200), BLE аудио 68 байт, файловый хедер 29 байт, CHUNK_SIZE 120, BLE 0x28
+**Specification updated**: audio packet 71 bytes (Codec2 3200), BLE audio 68 bytes, file header 29 bytes, CHUNK_SIZE 120, BLE 0x28
 
 ---
 
-### 25. Публичный сайт meshtrx.com — ГОТОВО ✓
+### 25. Public website meshtrx.com — DONE ✓
 
-**Дата**: 2026-03-21
+**Date**: 2026-03-21
 
-**Сайт проекта** на Next.js 14 + TypeScript + Tailwind CSS:
-- Домены: meshtrx.com, meshtrx.ru (+ www), SSL Let's Encrypt
-- Static export (`output: 'export'`), хостинг на VPS (nginx)
-- Тёмная тема (#141414 + #4ade80), шрифт JetBrains Mono
-- Двуязычный интерфейс (RU/EN) с переключателем в хедере
+**Project website** on Next.js 14 + TypeScript + Tailwind CSS:
+- Domains: meshtrx.com, meshtrx.ru (+ www), SSL Let's Encrypt
+- Static export (`output: 'export'`), hosted on a VPS (nginx)
+- Dark theme (#141414 + #4ade80), JetBrains Mono font
+- Bilingual interface (RU/EN) with a switch in the header
 
-**Страницы**:
-- **/** — лендинг: Hero с SVG mesh-диаграммой, статистика, 6 фичей, оборудование, роадмап, CTA
-- **/download/** — APK карточка, QR-код, инструкция, changelog
-- **/flash/** — Web Serial wizard (esptool-js), прошивка Heltec V3 через браузер
-- **/docs/** — USER_GUIDE рендерится через react-markdown, sticky TOC
-- **/about/** — описание, лицензия, GitHub, Telegram
+**Pages**:
+- **/** — landing: Hero with an SVG mesh diagram, statistics, 6 features, hardware, roadmap, CTA
+- **/download/** — APK card, QR code, instructions, changelog
+- **/flash/** — Web Serial wizard (esptool-js), flashing the Heltec V3 from the browser
+- **/docs/** — USER_GUIDE rendered via react-markdown, sticky TOC
+- **/about/** — description, license, GitHub, Telegram
 
-**Стек**: Next.js 14, esptool-js, qrcode.react, react-markdown, remark-gfm
+**Stack**: Next.js 14, esptool-js, qrcode.react, react-markdown, remark-gfm
 
-**Файлы**: `web/src/` — 32 файла (app, components, lib, content)
+**Files**: `web/src/` — 32 files (app, components, lib, content)
 
-### 26. Энергооптимизация прошивки + BLE реконнект + GPS beacon fix — ГОТОВО ✓
+### 26. Firmware power optimization + BLE reconnect + GPS beacon fix — DONE ✓
 
-**Дата**: 2026-03-21
+**Date**: 2026-03-21
 
-**Энергооптимизация firmware:**
-- Батарея читается раз в 5 сек вместо каждые 500мс (кеш `getCachedBattery()`)
-- OLED таймаут: 60→30 сек
-- LED вспышка BLE: 100→70мс (30% короче)
-- Калибровка батареи: множитель 5.32→5.55 (среднее по 2 устройствам)
-- Serial логи за макросами LOG_D/LOG_F, отключаются флагом `-DNDEBUG`
+**Firmware power optimization:**
+- The battery is read every 5 s instead of every 500 ms (cache `getCachedBattery()`)
+- OLED timeout: 60→30 s
+- BLE LED flash: 100→70 ms (30% shorter)
+- Battery calibration: multiplier 5.32→5.55 (average over 2 devices)
+- Serial logs behind the LOG_D/LOG_F macros, disabled with the `-DNDEBUG` flag
 
-**BLE авто-реконнект (Android):**
-- При потере связи — автоматическое переподключение (до 10 попыток)
-- Нарастающая задержка: 3, 5, 7, 10 сек
-- Таймаут подключения 10 сек (раньше — бесконечное ожидание)
-- `gatt.close()` при disconnect для освобождения BLE стека
-- Статус "Переподключение #N через Xс..." в UI
-- Ручной disconnect останавливает реконнект
+**BLE auto-reconnect (Android):**
+- On link loss — automatic reconnection (up to 10 attempts)
+- Increasing delay: 3, 5, 7, 10 s
+- Connection timeout 10 s (previously — waiting forever)
+- `gatt.close()` on disconnect to free the BLE stack
+- Status "Reconnecting #N in Xs..." in the UI
+- A manual disconnect stops the reconnect
 
-**GPS в beacon (Android):**
-- Добавлен обработчик `CMD_GET_LOCATION` (0x14) в MeshTRXService
-- ESP32 запрашивает координаты перед отправкой beacon — теперь Android отвечает
-- Peers с GPS-координатами отображаются на радаре и карте
+**GPS in the beacon (Android):**
+- Added a `CMD_GET_LOCATION` (0x14) handler in MeshTRXService
+- The ESP32 requests coordinates before sending a beacon — now Android answers
+- Peers with GPS coordinates are shown on the radar and the map
 
-### 27. v4.2 — Радар улучшения, GPS в вызовах, splash screen, иконка — ГОТОВО ✓
+### 27. v4.2 — Radar improvements, GPS in calls, splash screen, icon — DONE ✓
 
-**Дата**: 2026-03-21
+**Date**: 2026-03-21
 
-**Радар:**
-- Кнопки масштаба +/− (правый нижний угол), диапазон 100м–100км
-- Автомасштаб по дальней станции с ненулевым RSSI, по умолчанию 5 км
-- Кнопка переключения контраста ☾/☀ (левый нижний угол): обычный и высококонтрастный режимы для улицы
-- Яркость точек и текста по уровню RSSI (сильный = ярче, слабый = тусклее)
-- Позывной отображается на точке абонента
-- Точки фиксированного малого размера
+**Radar:**
+- +/− zoom buttons (bottom right corner), range 100 m–100 km
+- Auto-scale by the farthest station with a nonzero RSSI, 5 km by default
+- Contrast toggle button ☾/☀ (bottom left corner): normal and high-contrast modes for outdoors
+- Dot and text brightness by RSSI level (strong = brighter, weak = dimmer)
+- The call sign is shown on the peer's dot
+- Dots of a fixed small size
 
-**GPS в пакетах вызовов:**
-- GPS координаты добавлены в LoRa пакеты ALL/PRIVATE/GROUP вызовов (lat_e7/lon_e7)
-- Android отправляет GPS на ESP32 при подключении BLE и при каждом обновлении (раз в 10 сек)
-- Исправлен баг: ESP32 отбрасывал GPS от телефона (проверка len < 12 вместо < 11)
-- Peer добавляется/обновляется при входящем вызове, сообщении, файле и PTT_END
-- Sender ID добавлен в BLE аудио пакет (66→68 байт) и файловый хедер (27→29 байт)
+**GPS in call packets:**
+- GPS coordinates added to the LoRa ALL/PRIVATE/GROUP call packets (lat_e7/lon_e7)
+- Android sends GPS to the ESP32 when BLE connects and on every update (every 10 s)
+- Fixed a bug: the ESP32 discarded GPS from the phone (check len < 12 instead of < 11)
+- A peer is added/updated on an incoming call, message, file and PTT_END
+- Sender ID added to the BLE audio packet (66→68 bytes) and the file header (27→29 bytes)
 
 **Android UI:**
-- Фиксированная книжная ориентация (portrait)
-- Splash screen: камуфляжный фон + логотип с fade-in анимацией
-- Иконка приложения из logo.png с прозрачным фоном (все плотности mdpi-xxxhdpi)
-- Кнопки "Слушать всех"/"Только мои": autoSizeText 8-12sp (подстройка под экран)
+- Fixed portrait orientation
+- Splash screen: camouflage background + logo with a fade-in animation
+- App icon from logo.png with a transparent background (all densities mdpi-xxxhdpi)
+- "Listen to all"/"Mine only" buttons: autoSizeText 8-12sp (adjusts to the screen)
 
 ---
 
-## Исследования (2026-04-01)
+## Research (2026-04-01)
 
-### Roger Beep — мёртвый код в firmware
+### Roger Beep — dead code in the firmware
 
-- `rogerBeepPending` объявлен, проверяется в loraTask (main.cpp:344), но **нигде не выставляется в true**
-- Единственный живой вызов `sendRogerBeep()` — из VOX деактивации (main.cpp:1013)
-- Roger beep на приёмной стороне реализован локально в Android (`AudioEngine.playEncodedPacket` при PKT_FLAG_PTT_END)
-- **Решение**: удалить roger_beep.h/cpp и все связанные вызовы из firmware
+- `rogerBeepPending` is declared and checked in loraTask (main.cpp:344), but **is never set to true anywhere**
+- The only live call to `sendRogerBeep()` is from VOX deactivation (main.cpp:1013)
+- The roger beep on the receiving side is implemented locally in Android (`AudioEngine.playEncodedPacket` on PKT_FLAG_PTT_END)
+- **Decision**: remove roger_beep.h/cpp and all related calls from the firmware
 
-### VOX на ESP32 — мёртвый код в firmware
+### VOX on the ESP32 — dead code in the firmware
 
-- VOX state machine полностью реализована на стороне Android (`VoxEngine.kt`)
-- Android считает RMS в `AudioEngine`, передаёт в `VoxEngine.process(rms)`
-- При активации VOX Android сам отправляет PTT_START/PTT_END через BLE
-- `BLE_CMD_VOX_LEVEL` (0x13) на ESP32 принимает RMS, но Android его не отправляет — мёртвый путь
-- ESP32-сторона `vox.h/cpp` не задействована в реальном потоке данных
-- **Решение**: удалить vox.h/cpp и все связанные обработчики из firmware main.cpp
+- The VOX state machine is fully implemented on the Android side (`VoxEngine.kt`)
+- Android computes RMS in `AudioEngine` and passes it to `VoxEngine.process(rms)`
+- When VOX activates, Android itself sends PTT_START/PTT_END over BLE
+- `BLE_CMD_VOX_LEVEL` (0x13) on the ESP32 accepts RMS, but Android doesn't send it — a dead path
+- The ESP32-side `vox.h/cpp` is not involved in the real data flow
+- **Decision**: remove vox.h/cpp and all related handlers from the firmware's main.cpp
 
-### Качество голоса на расстоянии >300м
+### Voice quality at distances >300 m
 
-Проблема: речь рвётся, становится "как робот" на расстояниях >300м (пригород).
-Причина: потеря LoRa пакетов → пропуски аудио по 320мс.
+Problem: speech breaks up and becomes "robotic" at distances >300 m (suburbs).
+Cause: LoRa packet loss → 320 ms audio gaps.
 
-**Текущие параметры**: Codec2 3200 bps, 8 фреймов/пакет (320мс), BW250, SF7, CR 4/5, 71 байт/пакет, ~37мс airtime.
+**Current parameters**: Codec2 3200 bps, 8 frames/packet (320 ms), BW250, SF7, CR 4/5, 71 bytes/packet, ~37 ms airtime.
 
-**Codec2 1200 bps**: протестирован на близком расстоянии — очень плохое качество речи, отклонён.
+**Codec2 1200 bps**: tested at close range — very poor speech quality, rejected.
 
-**Варианты улучшения**:
-1. **CR 4/5 → 4/7** — больше FEC, airtime ~60мс (было 37), одна строчка кода
-2. **8 → 4 фрейма/пакет** — потеря = 160мс (не 320), пакет 39 байт, быстрее airtime
-3. **Редундантность** — в каждый пакет дублировать последний фрейм предыдущего (+8 байт)
-4. **SF7 → SF8** — +3дБ чувствительности (~×1.5 дальности), airtime ×2
-5. **BW250 → BW500** — НЕ поможет, -3дБ чувствительности (хуже дальность)
+**Improvement options**:
+1. **CR 4/5 → 4/7** — more FEC, airtime ~60 ms (was 37), a one-line code change
+2. **8 → 4 frames/packet** — a loss = 160 ms (not 320), packet 39 bytes, faster airtime
+3. **Redundancy** — duplicate the last frame of the previous packet in each packet (+8 bytes)
+4. **SF7 → SF8** — +3 dB of sensitivity (~×1.5 range), airtime ×2
+5. **BW250 → BW500** — WON'T help, -3 dB of sensitivity (worse range)
 
-**Нужно проверить при тестировании**: RSSI/SNR на OLED при "роботизации", Serial лог — есть ли CRC ошибки.
+**To check during testing**: RSSI/SNR on the OLED during the "robotization", Serial log — are there CRC errors.
 
 ---
 
-### 28. v4.3 — Устойчивость, cleanup, надёжная доставка — ГОТОВО ✓
+### 28. v4.3 — Resilience, cleanup, reliable delivery — DONE ✓
 
-**Дата**: 2026-04-01
+**Date**: 2026-04-01
 
-**Устойчивость голоса:**
-- CR 4/5 → 4/7 (больше FEC, airtime ~25мс вместо ~18мс)
-- 8 → 4 фрейма/пакет: payload 64→32 байт, пакет 71→39 байт, потеря = 80мс (было 320)
-- Изменения: firmware (lora_radio.h, audio_codec.h, packet.h, main.cpp) + Android (Codec2Wrapper, AudioEngine, MeshTRXService)
+**Voice resilience:**
+- CR 4/5 → 4/7 (more FEC, airtime ~25 ms instead of ~18 ms)
+- 8 → 4 frames/packet: payload 64→32 bytes, packet 71→39 bytes, a loss = 80 ms (was 320)
+- Changes: firmware (lora_radio.h, audio_codec.h, packet.h, main.cpp) + Android (Codec2Wrapper, AudioEngine, MeshTRXService)
 
-**Хедер UI:**
-- Иконка BLE (зелёная/серая) вместо текста "Подключено"/"Отключено"
-- Батарея устройства: иконка с уровнем (full/75/50/25/empty) + напряжение, цвет по уровню
-- STATUS_UPDATE расширен: 6-й байт = напряжение × 10
+**Header UI:**
+- A BLE icon (green/gray) instead of the "Connected"/"Disconnected" text
+- Device battery: an icon with the level (full/75/50/25/empty) + voltage, color by level
+- STATUS_UPDATE extended: 6th byte = voltage × 10
 
-**PTT экран — инфо абонента:**
-- Слева от PTT кнопки: позывной, device ID, RSSI/SNR при приёме аудио
+**PTT screen — peer info:**
+- To the left of the PTT button: call sign, device ID, RSSI/SNR while receiving audio
 - ServiceState: lastRxCallSign, lastRxDeviceId, lastRxRssi, lastRxSnr, isReceiving
-- PTT кнопка переключается в RX состояние при приёме
+- The PTT button switches to the RX state while receiving
 
-**Удалён мёртвый код из firmware:**
-- roger_beep.h/cpp — удалены (rogerBeepPending нигде не выставлялся в true)
-- vox.h/cpp — удалены (VOX работает на стороне Android)
-- Вычищены все ссылки из main.cpp (includes, переменные, settings, BLE handlers)
-- RAM: 34.2% → 30.3% (высвободили ~13КБ)
+**Dead code removed from the firmware:**
+- roger_beep.h/cpp — removed (rogerBeepPending was never set to true)
+- vox.h/cpp — removed (VOX runs on the Android side)
+- All references cleaned out of main.cpp (includes, variables, settings, BLE handlers)
+- RAM: 34.2% → 30.3% (freed ~13 KB)
 
-**Надёжная доставка текстовых сообщений:**
-- Адресные: LoRa ACK (PKT_TYPE_TEXT_ACK 0xB1), retry ×3 с таймаутом 2 сек, UI: SENDING→DELIVERED/FAILED
-- Broadcast: blind repeat ×2 с рандомной задержкой 100-300мс
-- Дедупликация входящих текстов: кеш 16 записей × 30 сек (sender+seq)
-- LoRaTextPacket расширен: dest[2] для адресности
-- BLE SEND_MESSAGE: новый формат [0x07, seq, dest_lo, dest_hi, text...]
+**Reliable delivery of text messages:**
+- Addressed: LoRa ACK (PKT_TYPE_TEXT_ACK 0xB1), retry ×3 with a 2 s timeout, UI: SENDING→DELIVERED/FAILED
+- Broadcast: blind repeat ×2 with a random 100-300 ms delay
+- Dedup of incoming texts: a cache of 16 entries × 30 s (sender+seq)
+- LoRaTextPacket extended: dest[2] for addressing
+- BLE SEND_MESSAGE: new format [0x07, seq, dest_lo, dest_hi, text...]
 
-**Файловая передача — только адресная + NACK:**
-- Broadcast (dest=0x0000) убран из FILE_START и FILE_CHUNK
-- NACK bitmap: после FILE_END получатель отправляет ACK (OK) или NACK (список до 50 пропущенных чанков)
-- LoRaFileAck переработан: status + dest + missing_count + missing[50]
-- Android: "Отправить всем" скрыт в FileDestPickerSheet для файлов (showBroadcast=false)
+**File transfer — addressed only + NACK:**
+- Broadcast (dest=0x0000) removed from FILE_START and FILE_CHUNK
+- NACK bitmap: after FILE_END the recipient sends ACK (OK) or NACK (a list of up to 50 missing chunks)
+- LoRaFileAck reworked: status + dest + missing_count + missing[50]
+- Android: "Send to all" hidden in FileDestPickerSheet for files (showBroadcast=false)
 
-### 29. v4.3.1 — Адресные вызовы, callSign sync, UI фиксы — ГОТОВО ✓
+### 29. v4.3.1 — Addressed calls, callSign sync, UI fixes — DONE ✓
 
-**Дата**: 2026-04-02
+**Date**: 2026-04-02
 
-**Критический баг: String.format byte sign extension:**
-- `String.format("%02X", data[N])` для байтов >= 0x80 давал "FFFFFFXX" вместо "XX"
-- Все deviceId были искажены, matching между peers/calls мог не работать
-- Исправлено во всех 5 местах (CMD_AUDIO_RX, CMD_RECV_MESSAGE, CMD_PEER_SEEN, CMD_FILE_RECV, CMD_INCOMING_CALL): добавлено `.toInt() and 0xFF`
-- При загрузке старые peers с "FFFFFF" в ID отфильтровываются
+**Critical bug: String.format byte sign extension:**
+- `String.format("%02X", data[N])` for bytes >= 0x80 produced "FFFFFFXX" instead of "XX"
+- All deviceIds were corrupted, matching between peers/calls could fail
+- Fixed in all 5 places (CMD_AUDIO_RX, CMD_RECV_MESSAGE, CMD_PEER_SEEN, CMD_FILE_RECV, CMD_INCOMING_CALL): `.toInt() and 0xFF` added
+- On load, old peers with "FFFFFF" in the ID are filtered out
 
-**Адресный вызов (CALL_PRIVATE) не доходил:**
-- targetId хранился как 4 hex (2 байта MAC), при отправке padStart → `[00,00,XX,XX]`
-- ESP32 сравнивает memcmp все 4 байта → не совпадало с реальным deviceId
-- Исправлено: targetId теперь полный 8 hex (4 байта), FileDestPickerSheet возвращает полный deviceId через onSelectedFull callback
-- Исправлены все зависимые места: redial, incoming call auto-target, isReceiving matching, destMac для PTT файлов
+**The addressed call (CALL_PRIVATE) didn't arrive:**
+- targetId was stored as 4 hex (2 MAC bytes), and on sending padStart → `[00,00,XX,XX]`
+- The ESP32 compares all 4 bytes with memcmp → it didn't match the real deviceId
+- Fixed: targetId is now a full 8 hex (4 bytes), FileDestPickerSheet returns the full deviceId via the onSelectedFull callback
+- Fixed all dependent places: redial, incoming call auto-target, isReceiving matching, destMac for PTT files
 
-**CallSign синхронизация телефон ↔ ESP32:**
-- Firmware GET_SETTINGS теперь возвращает `callsign` в JSON ответе
-- Android при SETTINGS_RESP: сверяет callsign телефона с ESP32, если отличается — синхронизирует
-- Если на телефоне пусто — берёт callsign с устройства
-- В CMD_PEER_SEEN: сохраняет существующий callSign если beacon приходит с пустым полем
-- Убрана двойная отправка callsign в SettingsFragment (было setCallSign + sendSettings)
+**CallSign sync phone ↔ ESP32:**
+- Firmware GET_SETTINGS now returns `callsign` in the JSON reply
+- Android on SETTINGS_RESP: compares the phone's callsign with the ESP32's, and if they differ, syncs it
+- If the phone's is empty — takes the callsign from the device
+- In CMD_PEER_SEEN: keeps the existing callSign if a beacon arrives with an empty field
+- Removed the double callsign send in SettingsFragment (it was setCallSign + sendSettings)
 
-**UI улучшения:**
-- Экран входящего вызова: одна кнопка OK (закрыть + стоп зумер), таймаут 10 сек (было 30)
-- PTT кнопка блокируется при приёме адресного голосового файла (новое состояние isReceivingFile)
-- Текст под PTT возвращается в "ожидание" после воспроизведения голосового
-- PTT кнопка переходит в RX при воспроизведении адресного голосового
-- Позывной адресата обновляется live при получении beacon от peers
-- Stale-индикатор в списке звонков: если peer не виден >15 мин — ✗ красным
-- Кнопка "Очистить список абонентов" в настройках (peers + recent calls)
-- Дедупликация recent calls: один ALL, один PRIVATE на deviceId
+**UI improvements:**
+- Incoming call screen: a single OK button (close + stop the buzzer), 10 s timeout (was 30)
+- The PTT button is locked while an addressed voice file is being received (new isReceivingFile state)
+- The text under PTT goes back to "standby" after a voice message plays
+- The PTT button goes to RX while an addressed voice message plays
+- The recipient's call sign updates live when a beacon is received from peers
+- Stale indicator in the call list: if a peer hasn't been seen for >15 min — a red ✗
+- A "Clear peer list" button in settings (peers + recent calls)
+- Dedup of recent calls: one ALL, one PRIVATE per deviceId
 
-**Файлы**: MeshTRXService.kt, ServiceState.kt, VoiceFragment.kt, FileDestPickerSheet.kt, SettingsFragment.kt, IncomingCallActivity.kt, fragment_settings.xml, strings.xml (en/ru), firmware/main.cpp
+**Files**: MeshTRXService.kt, ServiceState.kt, VoiceFragment.kt, FileDestPickerSheet.kt, SettingsFragment.kt, IncomingCallActivity.kt, fragment_settings.xml, strings.xml (en/ru), firmware/main.cpp
 
-### 30. Оптимизация энергопотребления (Power Optimization) — ГОТОВО ✓
+### 30. Power Optimization — DONE ✓
 
-**Дата**: 2026-04-03 — 2026-04-04
+**Date**: 2026-04-03 — 2026-04-04
 
-**Исследование**: полный анализ потребления всех компонентов (LoRa, CPU, BLE, OLED, Serial, PA).
-Исходное idle: ~70-130 мА. Документация: `docs/POWER_OPTIMIZATION.md`, `docs/HELTEC_V4_SPECS.md`.
+**Research**: a full analysis of the consumption of all components (LoRa, CPU, BLE, OLED, Serial, PA).
+Original idle: ~70-130 mA. Documentation: `docs/POWER_OPTIMIZATION.md`, `docs/HELTEC_V4_SPECS.md`.
 
-**Event-driven LoRa task (экономия 15-30 мА):**
-- Заменён busy polling 1мс на `ulTaskNotifyTake()` — задача спит до прерывания DIO1
-- ISR `onRxDone` будит задачу через `vTaskNotifyGiveFromISR()`
-- При PTT active — таймаут 5мс (для TX очереди), иначе 50мс
+**Event-driven LoRa task (saves 15-30 mA):**
+- Replaced 1 ms busy polling with `ulTaskNotifyTake()` — the task sleeps until the DIO1 interrupt
+- The `onRxDone` ISR wakes the task via `vTaskNotifyGiveFromISR()`
+- With PTT active — a 5 ms timeout (for the TX queue), otherwise 50 ms
 
-**BLE tuning (экономия 7-12 мА):**
-- Connection interval: 12мс/12мс → 60мс/100мс, slave latency 0→2
-- Advertising: scan response отключён, interval увеличен (100-200мс)
-- TX power: P9 → P6 (+6dBm вместо +9dBm)
+**BLE tuning (saves 7-12 mA):**
+- Connection interval: 12 ms/12 ms → 60 ms/100 ms, slave latency 0→2
+- Advertising: scan response disabled, interval increased (100-200 ms)
+- TX power: P9 → P6 (+6 dBm instead of +9 dBm)
 
-**OLED Vext полное отключение (экономия 1-5 мА):**
-- При sleep: `digitalWrite(36, HIGH)` — полностью снимает питание Vext
-- При wake: `digitalWrite(36, LOW)` + delay 50мс перед инициализацией дисплея
+**OLED Vext full power-off (saves 1-5 mA):**
+- On sleep: `digitalWrite(36, HIGH)` — removes Vext power completely
+- On wake: `digitalWrite(36, LOW)` + a 50 ms delay before initializing the display
 
-**Serial conditional (экономия 5-10 мА при NDEBUG):**
-- `Serial.begin()` обёрнут в `#ifndef NDEBUG`
-- Создан `debug.h` с макросами LOG_D/LOG_F/DBG_PRINT
-- В platformio.ini: раскомментировать `-DNDEBUG` для release
+**Conditional Serial (saves 5-10 mA with NDEBUG):**
+- `Serial.begin()` wrapped in `#ifndef NDEBUG`
+- Created `debug.h` with the LOG_D/LOG_F/DBG_PRINT macros
+- In platformio.ini: uncomment `-DNDEBUG` for release
 
-**Main loop delay (экономия 3-5 мА):**
-- `delay(50)` → `delay(200)` — кнопка реагирует 200мс (приемлемо)
+**Main loop delay (saves 3-5 mA):**
+- `delay(50)` → `delay(200)` — the button responds within 200 ms (acceptable)
 
-**LoRa sleep при отсутствии BLE (экономия ~5 мА):**
-- BLE не подключен (и не ретранслятор) → LoRa SLEEP (~0 мА)
-- Beacon TX продолжает раз в 5 мин (радио просыпается на ~50мс)
-- При подключении BLE → мгновенный переход в continuous RX
-- Ретранслятор исключён — всегда continuous RX
+**LoRa sleep without BLE (saves ~5 mA):**
+- BLE not connected (and not a repeater) → LoRa SLEEP (~0 mA)
+- Beacon TX continues every 5 min (the radio wakes for ~50 ms)
+- When BLE connects → immediate switch to continuous RX
+- The repeater is excluded — always continuous RX
 
-**Длинная преамбула 32 символа:**
-- `LORA_PREAMBLE` увеличен с 8 до 32 для всех пакетов
-- Добавляет ~12мс к airtime — пренебрежимо
-- Обеспечивает совместимость с RX Duty Cycle (если активируется в будущем)
+**Long 32-symbol preamble:**
+- `LORA_PREAMBLE` increased from 8 to 32 for all packets
+- Adds ~12 ms to airtime — negligible
+- Ensures compatibility with RX Duty Cycle (if it's enabled in the future)
 
-**GC1109 PA управление для V4 (экономия ~5-10 мА):**
-- Добавлен GPIO7 (PA_FEM_POWER) — питание PA
-- `loraPaEnable()` / `loraPaDisable()` — полное вкл/выкл PA
-- PA автоматически выключается в SLEEP, включается при continuous RX
-- При beacon TX из sleep: PA временно включается и выключается
-- V3 не затронут (#ifdef BOARD_V4)
+**GC1109 PA control for the V4 (saves ~5-10 mA):**
+- Added GPIO7 (PA_FEM_POWER) — PA power
+- `loraPaEnable()` / `loraPaDisable()` — full PA on/off
+- The PA is automatically turned off in SLEEP and on in continuous RX
+- For beacon TX from sleep: the PA is turned on and off temporarily
+- The V3 is not affected (#ifdef BOARD_V4)
 
-**LoRa RX Duty Cycle API (реализовано, не активировано):**
-- `loraSetPowerMode(LORA_POWER_DUTY_CYCLE_RX)` — аппаратный duty cycle SX1262
-- Оставлен на будущее для автономного ретранслятора без WiFi
+**LoRa RX Duty Cycle API (implemented, not enabled):**
+- `loraSetPowerMode(LORA_POWER_DUTY_CYCLE_RX)` — the SX1262 hardware duty cycle
+- Left for the future for a standalone repeater without WiFi
 
-**Итого:**
-- V3 idle BLE connected: **~20-28 мА** (было ~70-130 мА, улучшение **4-5x**)
-- V3 idle BLE disconnected: **~6-10 мА** (улучшение **10-15x**)
-- V4 idle BLE connected: **~25-38 мА** (с PA management)
-- V4 idle BLE disconnected: **~6-10 мА** (PA выключен)
-- Время работы 1200мАч BLE connected: **~43-60 часов** (было ~9-17)
+**Totals:**
+- V3 idle BLE connected: **~20-28 mA** (was ~70-130 mA, a **4-5x** improvement)
+- V3 idle BLE disconnected: **~6-10 mA** (a **10-15x** improvement)
+- V4 idle BLE connected: **~25-38 mA** (with PA management)
+- V4 idle BLE disconnected: **~6-10 mA** (PA off)
+- Runtime on 1200 mAh with BLE connected: **~43-60 hours** (was ~9-17)
 
-**Файлы**: debug.h (новый), main.cpp, lora_radio.h, lora_radio.cpp, ble_service.cpp, oled_display.cpp, beacon.cpp, call_manager.cpp
+**Files**: debug.h (new), main.cpp, lora_radio.h, lora_radio.cpp, ble_service.cpp, oled_display.cpp, beacon.cpp, call_manager.cpp
 
-### 31. File Transfer v2 — буферизация на ESP32 — ГОТОВО ✓
+### 31. File Transfer v2 — buffering on the ESP32 — DONE ✓
 
-**Дата**: 2026-04-06
+**Date**: 2026-04-06
 
-**Проблема**: старый протокол терял ~30% чанков — телефон слал BLE→LoRa напрямую, ESP32 был прозрачным мостом без контроля.
+**Problem**: the old protocol lost ~30% of chunks — the phone sent BLE→LoRa directly, the ESP32 was a transparent bridge without any control.
 
-**Решение**: файл загружается в RAM ESP32 (~230 КБ свободно), ESP32 автономно управляет LoRa отправкой с retry.
+**Solution**: the file is loaded into ESP32 RAM (~230 KB free), and the ESP32 autonomously manages LoRa sending with retry.
 
-**Новый BLE протокол:**
-- `FILE_UPLOAD_START` (0x30): телефон→ESP32, заголовок файла (тип, dest, размер, имя)
-- `FILE_UPLOAD_DATA` (0x31): телефон→ESP32, чанки данных по 120 байт (BLE delay 50мс)
-- `FILE_UPLOAD_STATUS` (0x32): ESP32→телефон, статус (ACCEPTED/BUSY/SENDING/DELIVERED/FAILED/NO_MEMORY)
+**New BLE protocol:**
+- `FILE_UPLOAD_START` (0x30): phone→ESP32, file header (type, dest, size, name)
+- `FILE_UPLOAD_DATA` (0x31): phone→ESP32, data chunks of 120 bytes (BLE delay 50 ms)
+- `FILE_UPLOAD_STATUS` (0x32): ESP32→phone, status (ACCEPTED/BUSY/SENDING/DELIVERED/FAILED/NO_MEMORY)
 
-**Автономная LoRa отправка (fileSendTask, Core 1):**
-- FILE_START с длинной преамбулой 32 (loraSendWake)
-- Чанки с паузой 50мс, стандартная преамбула 8
-- FILE_END после последнего чанка
-- Ожидание ACK/NACK до 30 сек
-- При NACK: досылка пропущенных чанков (макс 3 раунда)
-- При ACK: DELIVERED на телефон
-- При таймауте: FAILED на телефон
+**Autonomous LoRa sending (fileSendTask, Core 1):**
+- FILE_START with a long 32-symbol preamble (loraSendWake)
+- Chunks with a 50 ms pause, standard 8-symbol preamble
+- FILE_END after the last chunk
+- Waiting for ACK/NACK up to 30 s
+- On NACK: resend the missing chunks (max 3 rounds)
+- On ACK: DELIVERED to the phone
+- On timeout: FAILED to the phone
 
-**ACK/NACK надёжность:**
-- ACK/NACK отправляются с длинной преамбулой (loraSendWake) — решило проблему потери ACK
-- Кеш ответа на приёмнике (30 сек) — при повторном FILE_END переотправляет из кеша
-- DELIVERED дублируется через bleTask (pendingUploadStatus)
+**ACK/NACK reliability:**
+- ACK/NACK are sent with a long preamble (loraSendWake) — this solved the ACK loss problem
+- Reply cache on the receiver (30 s) — on a repeated FILE_END it resends from the cache
+- DELIVERED is duplicated through bleTask (pendingUploadStatus)
 
 **Radio mutex (loraRadioMutex):**
-- SemaphoreHandle_t защищает loraSend() и loraStartReceive()
-- Предотвращает SPI конфликт между fileSendTask (Core 1) и loraTask (Core 0)
-- PTT голос и текст работают во время файловой передачи (mutex serializes)
+- A SemaphoreHandle_t protects loraSend() and loraStartReceive()
+- Prevents an SPI conflict between fileSendTask (Core 1) and loraTask (Core 0)
+- PTT voice and text work during a file transfer (the mutex serializes them)
 
 **State machine:**
 - FILE_STATE_IDLE → UPLOADING → SENDING → IDLE
-- FILE_STATE_RECEIVING (приём из LoRa)
-- BUSY при попытке отправки/приёма в занятом состоянии
-- Приём имеет приоритет над отправкой
+- FILE_STATE_RECEIVING (receiving from LoRa)
+- BUSY on an attempt to send/receive in a busy state
+- Receiving takes priority over sending
 
-**Настраиваемый таймаут:**
-- `file_timeout` в NVS (30-180 сек, по умолчанию 60)
-- Доступен через JSON settings (GET/SET)
-- Android: 120 сек таймаут по умолчанию
+**Configurable timeout:**
+- `file_timeout` in NVS (30-180 s, 60 by default)
+- Available through JSON settings (GET/SET)
+- Android: 120 s timeout by default
 
 **UI:**
-- Прогресс: ⏳ (песочные часы, жёлтый) при передаче
-- Доставлено: ✓ (зелёный)
-- Ошибка: ✗ (красный)
-- Голосовые файлы (0x04, 0x05) скрыты из вкладки "Файлы"
+- Progress: ⏳ (hourglass, yellow) during transfer
+- Delivered: ✓ (green)
+- Error: ✗ (red)
+- Voice files (0x04, 0x05) are hidden from the "Files" tab
 
-**Тестирование:**
-- 21 КБ фото: 179/179 чанков, 0 потерь, ACK подтверждён (RSSI -19)
-- 23 КБ фото: 194/194 чанков, 0 потерь, ACK подтверждён (RSSI -31)
-- Тест на минимальной мощности (1 dBm): доставлено успешно
-- NACK при потере: 2 чанка пропущено → NACK отправлен (проверено)
+**Testing:**
+- 21 KB photo: 179/179 chunks, 0 losses, ACK confirmed (RSSI -19)
+- 23 KB photo: 194/194 chunks, 0 losses, ACK confirmed (RSSI -31)
+- Test at minimum power (1 dBm): delivered successfully
+- NACK on loss: 2 chunks missed → NACK sent (verified)
 
-**Файлы:**
+**Files:**
 - Firmware: main.cpp (fileSendTask, state machine, BLE handlers, ACK cache), lora_radio.h/cpp (mutex, loraSendWake), ble_service.h (0x30-0x32)
-- Android: BleManager.kt (CMD_FILE_UPLOAD_*), MeshTRXService.kt (sendFile v2, UPLOAD_STATUS handler), FilesFragment.kt (⏳ иконка)
-- Документация: docs/TASK_FILE_TRANSFER_V2.md
+- Android: BleManager.kt (CMD_FILE_UPLOAD_*), MeshTRXService.kt (sendFile v2, UPLOAD_STATUS handler), FilesFragment.kt (⏳ icon)
+- Documentation: docs/TASK_FILE_TRANSFER_V2.md
 
-### 32. Голосовые сообщения (Voice Messages) — В РАБОТЕ
+### 32. Voice Messages — IN PROGRESS
 
-**Концепция**: кнопка 🎤 в чате → запись до 10 сек → Codec2 → отправка через файловый протокол → воспроизведение в чате.
+**Concept**: a 🎤 button in the chat → record up to 10 s → Codec2 → send through the file protocol → playback in the chat.
 
-**Размер**: 10 сек = 4 КБ (Codec2 3200), передача ~3.4 сек по LoRa.
+**Size**: 10 s = 4 KB (Codec2 3200), transfer ~3.4 s over LoRa.
 
-**Решения**:
-- Транспорт: FILE_TYPE_VOICE (0x04) через существующий файловый протокол
-- UI: голосовые видны только в чате (не на вкладке "Файлы")
-- Хранение: 30 дней (как файлы), .c2 файл на диске
-- Запись: удержание кнопки (как Telegram)
+**Decisions**:
+- Transport: FILE_TYPE_VOICE (0x04) through the existing file protocol
+- UI: voice messages are visible only in the chat (not on the "Files" tab)
+- Storage: 30 days (like files), a .c2 file on disk
+- Recording: hold the button (like Telegram)
 
-### Запланированное
+### Planned
 
-**Интеграционные тесты между двумя девайсами (Python скрипт):**
-- Два ESP32 подключены по USB (/dev/ttyUSB0 + /dev/ttyUSB1)
-- Python скрипт загружает тестовую прошивку на оба, управляет через Serial
-- Тесты: LoRa TX→RX (отправить пакет, проверить приём), файловая передача end-to-end,
-  голосовой PTT (отправить аудио пакеты, проверить приём), вызовы (CALL_ALL, CALL_PRIVATE),
-  beacon visibility, NACK retry при потерях
-- Скрипт читает Serial обоих устройств, парсит логи, проверяет результат
-- Запуск: `python test/test_integration.py`
+**Integration tests between two devices (a Python script):**
+- Two ESP32s connected over USB (/dev/ttyUSB0 + /dev/ttyUSB1)
+- A Python script flashes a test firmware onto both and controls them over Serial
+- Tests: LoRa TX→RX (send a packet, check reception), end-to-end file transfer,
+  PTT voice (send audio packets, check reception), calls (CALL_ALL, CALL_PRIVATE),
+  beacon visibility, NACK retry on losses
+- The script reads the Serial of both devices, parses the logs, checks the result
+- Run: `python test/test_integration.py`
 
-**Миграция на pioarduino (Path B — Light Sleep):**
-- Переход на Arduino 3.x + ESP-IDF 5.x для auto light sleep с BLE
-- Тесты (48 шт) проверят совместимость после миграции
-- См. `docs/PLAN_LIGHT_SLEEP.md`
+**Migration to pioarduino (Path B — Light Sleep):**
+- Move to Arduino 3.x + ESP-IDF 5.x for auto light sleep with BLE
+- The tests (48 of them) will check compatibility after the migration
+- See `docs/PLAN_LIGHT_SLEEP.md`
 
-### 33. Тесты firmware — ГОТОВО ✓
+### 33. Firmware tests — DONE ✓
 
-**Дата**: 2026-04-07
+**Date**: 2026-04-07
 
-**Native тесты (20 шт, pio test -e native):**
-- CRC16-CCITT: пустой буфер, single zero, known vector "123456789"→0x29B1, детерминизм, различие, большой буфер
-- Bitmap операции: clear, set/get, various positions, no duplicates, find_missing (none/some/all/max_limit), count_set
-- Размеры структур пакетов: Audio(39), Beacon(36), FileHeader(35), FileAck(107), FileEnd(5)
-- utils.h — вынесены чистые функции (CRC16, bitmap) для тестируемости
+**Native tests (20, pio test -e native):**
+- CRC16-CCITT: empty buffer, single zero, known vector "123456789"→0x29B1, determinism, difference, large buffer
+- Bitmap operations: clear, set/get, various positions, no duplicates, find_missing (none/some/all/max_limit), count_set
+- Packet struct sizes: Audio(39), Beacon(36), FileHeader(35), FileAck(107), FileEnd(5)
+- utils.h — pure functions (CRC16, bitmap) moved out for testability
 
-**Embedded тесты (28 шт, pio test -e test_embedded):**
-- CPU: частота 160 МГц (тест прошёл, но BLE Advertising крашится — подтверждение блокера)
-- GPIO: LED(35), кнопка(0), Vext(36)
+**Embedded tests (28, pio test -e test_embedded):**
+- CPU: 160 MHz frequency (the test passed, but BLE Advertising crashes — confirmation of the blocker)
+- GPIO: LED(35), button(0), Vext(36)
 - OLED: init, sleep/wake, show message
-- Батарея: напряжение 3.0-4.5V, процент 0-255
-- Heap: >100 КБ свободно, malloc 200 КБ + write pattern
-- WiFi: безопасное отключение WIFI_OFF
-- LoRa (10 тестов): init, mutex, set channel (valid/invalid), frequency mapping, TX power, start receive, send small packet, power mode continuous/sleep, send wake
+- Battery: voltage 3.0-4.5V, percent 0-255
+- Heap: >100 KB free, malloc 200 KB + write pattern
+- WiFi: safe shutdown WIFI_OFF
+- LoRa (10 tests): init, mutex, set channel (valid/invalid), frequency mapping, TX power, start receive, send small packet, power mode continuous/sleep, send wake
 - BLE: init, PIN <10000, not connected
 - Beacon: init, callsign, send
 
-**Файлы:** firmware/test/test_native/test_main.cpp (199 строк), firmware/test/test_embedded/test_hardware.cpp (289 строк)
+**Files:** firmware/test/test_native/test_main.cpp (199 lines), firmware/test/test_embedded/test_hardware.cpp (289 lines)
 **platformio.ini:** `[env:native]` test_build_src=false, `[env:test_embedded]` test_build_src=true + PIO_UNIT_TESTING
 
-### 34. Миграция на pioarduino + NimBLE 2.x + Power Optimization — В РАБОТЕ
+### 34. Migration to pioarduino + NimBLE 2.x + Power Optimization — IN PROGRESS
 
-**Дата**: 2026-04-08
+**Date**: 2026-04-08
 
-**Контекст**: полевой тест показал 12 часов на 1200 мА·ч ≈ 100 мА среднее (ожидалось 20-28 мА).
-Подключили Serial — обнаружили `[Power] esp_pm_configure failed: 0x106` (NOT_SUPPORTED).
+**Context**: a field test showed 12 hours on 1200 mAh ≈ 100 mA average (20-28 mA was expected).
+We connected Serial and found `[Power] esp_pm_configure failed: 0x106` (NOT_SUPPORTED).
 
-**Причина**: `custom_sdkconfig` был в `[common]`, но НЕ наследовался в `[env:heltec_wifi_lora_32_V3]`.
-`CONFIG_PM_ENABLE` отсутствует в предсобранных Arduino 3.x libs → esp_pm_configure() — заглушка.
+**Cause**: `custom_sdkconfig` was in `[common]`, but was NOT inherited in `[env:heltec_wifi_lora_32_V3]`.
+`CONFIG_PM_ENABLE` is missing from the prebuilt Arduino 3.x libs → esp_pm_configure() is a stub.
 
-**Попытка исправить custom_sdkconfig**: добавлен `custom_sdkconfig = ${common.custom_sdkconfig}` в env V3.
-Результат: pioarduino 55.03.37 не компилирует IDF 5.5.2 из исходников:
-- `esp_adapter.c`: `os_get_time`, `os_get_random` undeclared (include path баг)
-- `eloop.c`: `os_reltime`, `os_semphr_give` undeclared (та же проблема)
+**Attempt to fix custom_sdkconfig**: added `custom_sdkconfig = ${common.custom_sdkconfig}` to the V3 env.
+Result: pioarduino 55.03.37 doesn't compile IDF 5.5.2 from source:
+- `esp_adapter.c`: `os_get_time`, `os_get_random` undeclared (include path bug)
+- `eloop.c`: `os_reltime`, `os_semphr_give` undeclared (the same problem)
 - `esp_insights`/`esp_rainmaker`: missing `.S` files from `target_add_binary_data`
-- **Вердикт**: custom_sdkconfig с pioarduino 55.03.37 + IDF 5.5.2 не работает. Light sleep отложен.
-- Патч `esp_adapter.c` (forward declarations) решает одну ошибку, но за ней десятки других.
+- **Verdict**: custom_sdkconfig with pioarduino 55.03.37 + IDF 5.5.2 doesn't work. Light sleep postponed.
+- Patching `esp_adapter.c` (forward declarations) solves one error, but dozens of others follow it.
 
-**Что сделано (софтверные оптимизации, без light sleep):**
+**What was done (software optimizations, without light sleep):**
 
 **platformio.ini:**
 - `platform` → pioarduino (Arduino 3.x + ESP-IDF 5.x)
-- `NimBLE-Arduino` 1.4.x → **2.5.0** (новый API)
-- `custom_sdkconfig` подготовлен в `[common]`, но закомментирован в env V3 (см. выше)
-- Добавлен `gen_cert_stubs.py` — workaround для pioarduino `target_add_binary_data` (пока не нужен)
+- `NimBLE-Arduino` 1.4.x → **2.5.0** (new API)
+- `custom_sdkconfig` prepared in `[common]`, but commented out in the V3 env (see above)
+- Added `gen_cert_stubs.py` — a workaround for pioarduino's `target_add_binary_data` (not needed yet)
 
-**ble_service.cpp — NimBLE 2.x API миграция:**
+**ble_service.cpp — NimBLE 2.x API migration:**
 - `ble_gap_conn_desc*` → `NimBLEConnInfo&`
-- `std::string` → `NimBLEAttValue` для getValue()
+- `std::string` → `NimBLEAttValue` for getValue()
 - `ESP_PWR_LVL_P6` → `NimBLEDevice::setPower(6)`
 - `setScanResponse(false)` → `enableScanResponse(false)`
 - `setMinPreferred/setMaxPreferred` → `setPreferredParams(160, 320)`
-- Добавлен `pServer->advertiseOnDisconnect(true)` (NimBLE 2.x не рестартует advertising автоматически)
-- Убран ручной `NimBLEDevice::startAdvertising()` из onDisconnect
+- Added `pServer->advertiseOnDisconnect(true)` (NimBLE 2.x doesn't restart advertising automatically)
+- Removed the manual `NimBLEDevice::startAdvertising()` from onDisconnect
 
 **main.cpp — Power Management + Duty Cycle + Wake Packet:**
-- `setupPowerManagement()` вызывает `esp_pm_configure()` — пока возвращает 0x106 (NOT_SUPPORTED без custom_sdkconfig)
-- Добавлен `esp_sleep_enable_bt_wakeup()`, GPIO wakeup: DIO1(14) + кнопка USER(0)
+- `setupPowerManagement()` calls `esp_pm_configure()` — for now it returns 0x106 (NOT_SUPPORTED without custom_sdkconfig)
+- Added `esp_sleep_enable_bt_wakeup()`, GPIO wakeup: DIO1(14) + USER button(0)
 
-**main.cpp — LoRa duty cycle (АКТИВИРОВАНО):**
-- После 10 сек idle при BLE connected → `LORA_POWER_DUTY_CYCLE_RX` (аппаратный SX1262 duty cycle)
-- При получении любого LoRa пакета → мгновенный возврат в `LORA_POWER_CONTINUOUS_RX`
-- При PTT/file transfer → continuous RX (duty cycle не включается)
-- Без BLE → `LORA_POWER_SLEEP` (standby, только beacon TX)
+**main.cpp — LoRa duty cycle (ENABLED):**
+- After 10 s of idle with BLE connected → `LORA_POWER_DUTY_CYCLE_RX` (the SX1262 hardware duty cycle)
+- On receiving any LoRa packet → an immediate return to `LORA_POWER_CONTINUOUS_RX`
+- During PTT/file transfer → continuous RX (duty cycle doesn't engage)
+- Without BLE → `LORA_POWER_SLEEP` (standby, beacon TX only)
 
-**main.cpp — PTT wake-пакет:**
-- При `BLE_CMD_PTT_START` отправляется аудио пакет с `PKT_FLAG_PTT_START` + **длинная преамбула (32)**
-- Будит приёмники из duty cycle перед началом голосовой передачи
-- Приёмник получает wake-пакет → переключается в continuous RX → ловит все последующие аудио пакеты с короткой преамбулой
+**main.cpp — PTT wake packet:**
+- On `BLE_CMD_PTT_START` an audio packet with `PKT_FLAG_PTT_START` + a **long preamble (32)** is sent
+- Wakes receivers from duty cycle before the voice transmission starts
+- The receiver gets the wake packet → switches to continuous RX → catches all following audio packets with the short preamble
 
-**main.cpp — Таймауты оптимизированы:**
-- loraTask idle: 50мс → **500мс** (CPU просыпается в 10× реже, DIO1 ISR по-прежнему будит мгновенно)
-- BLE STATUS_UPDATE: 2 сек → **10 сек** (реже будит BLE radio)
-- Arduino loop(): 200мс → **500мс** (кнопка/OLED)
+**main.cpp — Timeouts optimized:**
+- loraTask idle: 50 ms → **500 ms** (the CPU wakes up 10× less often, the DIO1 ISR still wakes it instantly)
+- BLE STATUS_UPDATE: 2 s → **10 s** (wakes the BLE radio less often)
+- Arduino loop(): 200 ms → **500 ms** (button/OLED)
 
-**Тестирование 2026-04-08:**
-- Serial лог подтверждает: BLE connected → CONTINUOUS_RX → idle 10 сек → DUTY_CYCLE_RX ✓
-- Beacon от второго устройства: получен в DUTY_CYCLE (long preamble) → переход в CONTINUOUS_RX ✓
-- Без BLE → STANDBY ✓
-- Отправка файла (24.6 КБ, 206 чанков): ACCEPTED → SENDING → ACK received → **DELIVERED** за 42 сек ✓
-- PTT и сообщения: нужен полевой тест на расстоянии
+**Testing 2026-04-08:**
+- The Serial log confirms: BLE connected → CONTINUOUS_RX → idle 10 s → DUTY_CYCLE_RX ✓
+- A beacon from the second device: received in DUTY_CYCLE (long preamble) → switch to CONTINUOUS_RX ✓
+- Without BLE → STANDBY ✓
+- Sending a file (24.6 KB, 206 chunks): ACCEPTED → SENDING → ACK received → **DELIVERED** in 42 s ✓
+- PTT and messages: a field test at a distance is needed
 
-**Ожидаемое потребление (без light sleep, с duty cycle):**
-| Состояние | Оценка | Время на 1200 мА·ч |
+**Expected consumption (without light sleep, with duty cycle):**
+| State | Estimate | Runtime on 1200 mAh |
 |-----------|--------|---------------------|
-| BLE connected, idle (duty cycle) | ~40-60 мА | ~20-30 ч |
-| BLE disconnected (standby) | ~6-10 мА | ~120-200 ч |
-| С light sleep (будущее) | ~10-18 мА | ~67-120 ч |
+| BLE connected, idle (duty cycle) | ~40-60 mA | ~20-30 h |
+| BLE disconnected (standby) | ~6-10 mA | ~120-200 h |
+| With light sleep (future) | ~10-18 mA | ~67-120 h |
 
-**Блокер для light sleep:**
-pioarduino 55.03.37 не поддерживает `custom_sdkconfig` корректно (IDF 5.5.2 WiFi/WPA supplicant не компилируется из исходников). Варианты:
-1. Ждать обновлённую версию pioarduino с исправленным IDF
-2. Собирать IDF libs отдельно через `idf.py` и подменять
-3. Попробовать другую версию pioarduino (51.x / 53.x)
+**Blocker for light sleep:**
+pioarduino 55.03.37 doesn't support `custom_sdkconfig` correctly (the IDF 5.5.2 WiFi/WPA supplicant doesn't compile from source). Options:
+1. Wait for an updated pioarduino version with a fixed IDF
+2. Build the IDF libs separately with `idf.py` and swap them in
+3. Try another pioarduino version (51.x / 53.x)
 
-### 35. Баг: ACK не доходит при отправке с MeshTRX-6770 — НЕ РЕШЕНО
+### 35. Bug: ACK doesn't arrive when sending from MeshTRX-6770 — NOT SOLVED
 
-**Дата**: 2026-04-08
+**Date**: 2026-04-08
 
-**Симптом**: при отправке файла с 6770→7E88, файл доходит полностью (0 потерь), но ACK от приёмника (7E88) не принимается отправителем (6770). Таймаут 30 сек → FAILED. В обратном направлении (7E88→6770) ACK приходит и файл помечается DELIVERED.
+**Symptom**: when sending a file from 6770→7E88, the file arrives completely (0 losses), but the ACK from the receiver (7E88) isn't received by the sender (6770). 30 s timeout → FAILED. In the opposite direction (7E88→6770) the ACK arrives and the file is marked DELIVERED.
 
-**Подтверждено Serial логами обоих устройств:**
+**Confirmed by Serial logs of both devices:**
 
-*На приёмнике (7E88) — всё работает:*
+*On the receiver (7E88) — everything works:*
 ```
 [File] RX start: i.jpeg (18275 bytes, 153 chunks)
-[LoRa RX] type=0xC1 ... (153 чанков, 0 потерь)
+[LoRa RX] type=0xC1 ... (153 chunks, 0 losses)
 [File] RX all chunks: i.jpeg (153/153) — waiting for FILE_END
 [File] RX complete via FILE_END: i.jpeg (18275 bytes)
 [File] Sending ACK (long preamble)
 [File] Sent to phone OK
 ```
 
-*На отправителе (6770) — ACK не приходит:*
+*On the sender (6770) — the ACK doesn't arrive:*
 ```
 [FileSend] Starting: i.jpeg (18275 bytes, 153 chunks)
 [LoRa] Power: CONTINUOUS_RX
 [FileSend] FILE_END sent, waiting for ACK...
-[LoRa] RX restarted by loraTask    ← 15 перезапусков RX за 30 сек
+[LoRa] RX restarted by loraTask    ← 15 RX restarts in 30 s
 ...
 [FileSend] ACK timeout
 [FileSend] FAILED (61306 ms, 0 NACK rounds)
 ```
 
-**Что проверено (всё не помогло):**
-1. ~~`loraStartReceive()` из fileSendTask (Core 1)~~ — заменён на флаг `loraNeedRxRestart`, loraTask (Core 0) перезапускает RX
-2. ~~Периодический перезапуск RX каждые 2 сек в цикле ожидания ACK~~ — 15 перезапусков, ни один пакет не получен
-3. ~~Duty cycle мешает приёму~~ — CONTINUOUS_RX подтверждён логом
-4. ~~Радио не в RX~~ — `[LoRa] RX restarted by loraTask` подтверждает startReceive()
+**What was checked (none of it helped):**
+1. ~~`loraStartReceive()` from fileSendTask (Core 1)~~ — replaced with the `loraNeedRxRestart` flag, loraTask (Core 0) restarts RX
+2. ~~A periodic RX restart every 2 s in the ACK wait loop~~ — 15 restarts, not a single packet received
+3. ~~Duty cycle interferes with reception~~ — CONTINUOUS_RX confirmed by the log
+4. ~~The radio is not in RX~~ — `[LoRa] RX restarted by loraTask` confirms startReceive()
 
-**Характеристики проблемы:**
-- Направление 6770→7E88 (данные): работает идеально, 0 потерь, RSSI -47...-55
-- Направление 7E88→6770 (данные): работает идеально, 0 потерь
-- Направление 7E88→6770 (ACK после файла 7E88→6770): **работает** ✓
-- Направление 7E88→6770 (ACK после файла 6770→7E88): **НЕ работает** ✗
-- При этом beacons от 7E88 на 6770 приходят нормально (вне окна file transfer)
-- RSSI отличный (-28...-59 dBm), TX power 1 dBm, расстояние ~1м
+**Characteristics of the problem:**
+- Direction 6770→7E88 (data): works perfectly, 0 losses, RSSI -47...-55
+- Direction 7E88→6770 (data): works perfectly, 0 losses
+- Direction 7E88→6770 (ACK after a 7E88→6770 file): **works** ✓
+- Direction 7E88→6770 (ACK after a 6770→7E88 file): **does NOT work** ✗
+- Meanwhile beacons from 7E88 reach 6770 fine (outside the file transfer window)
+- Excellent RSSI (-28...-59 dBm), TX power 1 dBm, distance ~1 m
 
-**Гипотезы для следующей сессии:**
-1. **Устройства на РАЗНОЙ прошивке** — 7E88 прошит ранее (до loraNeedRxRestart), 6770 — позже. Нужно прошить оба одинаково и протестировать.
-2. **Cross-core SPI race**: fileSendTask (Core 1) вызывает `loraSend()` через SPI, затем loraTask (Core 0) вызывает `loraStartReceive()` через тот же SPI. Mutex защищает, но возможны тонкие проблемы с DMA/кешем.
-3. **RadioLib state**: после `loraSend()` из Core 1 RadioLib/SX1262 может оставаться в неконсистентном состоянии, и `radio.startReceive()` из Core 0 не работает корректно.
-4. **DIO1 ISR не срабатывает**: ISR привязана к DIO1 через RadioLib. После `loraSend()` DIO1 переключается с onTxDone на onRxDone. Может быть edge case с пропуском прерывания.
-5. **Аппаратная проблема 6770**: возможна разница в кристалле/PA/настройке приёмника именно 6770.
+**Hypotheses for the next session:**
+1. **The devices are on DIFFERENT firmware** — 7E88 was flashed earlier (before loraNeedRxRestart), 6770 later. Both need to be flashed the same and tested.
+2. **Cross-core SPI race**: fileSendTask (Core 1) calls `loraSend()` over SPI, then loraTask (Core 0) calls `loraStartReceive()` over the same SPI. The mutex protects it, but subtle DMA/cache problems are possible.
+3. **RadioLib state**: after `loraSend()` from Core 1, RadioLib/the SX1262 may remain in an inconsistent state, and `radio.startReceive()` from Core 0 doesn't work correctly.
+4. **The DIO1 ISR doesn't fire**: the ISR is bound to DIO1 through RadioLib. After `loraSend()`, DIO1 switches from onTxDone to onRxDone. There may be an edge case where the interrupt is missed.
+5. **A hardware problem with 6770**: a possible difference in the crystal/PA/receiver tuning of 6770 specifically.
 
-**Текущее состояние кода (незакоммичено):**
-- `loraNeedRxRestart` — volatile bool флаг, fileSendTask ставит, loraTask обрабатывает
-- fileSendTask НЕ вызывает `loraStartReceive()` напрямую (всё через флаг)
-- Периодический перезапуск RX каждые 2 сек в ACK wait loop
-- `loraSetPowerMode(CONTINUOUS_RX)` вызывается в начале fileSendTask
+**Current state of the code (uncommitted):**
+- `loraNeedRxRestart` — a volatile bool flag, fileSendTask sets it, loraTask handles it
+- fileSendTask does NOT call `loraStartReceive()` directly (everything through the flag)
+- A periodic RX restart every 2 s in the ACK wait loop
+- `loraSetPowerMode(CONTINUOUS_RX)` is called at the start of fileSendTask
 
-**План для следующей сессии:**
-1. Прошить ОБА устройства одинаковой прошивкой
-2. Тест в обоих направлениях: 7E88→6770 и 6770→7E88
-3. Если 6770→7E88 всё ещё fail — добавить лог в ACK wait: проверить `radio.getModemStatus()` или аналог для подтверждения что SX1262 реально в RX
-4. Попробовать вариант: fileSendTask ставит FILE_END в очередь, loraTask отправляет его (весь SPI доступ с Core 0)
-5. Попробовать вариант: после loraSend() в fileSendTask вызвать `radio.standby()` + задержка + затем флаг на loraTask
+**Plan for the next session:**
+1. Flash BOTH devices with the same firmware
+2. Test in both directions: 7E88→6770 and 6770→7E88
+3. If 6770→7E88 still fails — add a log to the ACK wait: check `radio.getModemStatus()` or similar to confirm the SX1262 is really in RX
+4. Try a variant: fileSendTask puts FILE_END in a queue, loraTask sends it (all SPI access from Core 0)
+5. Try a variant: after loraSend() in fileSendTask, call `radio.standby()` + a delay + then the flag for loraTask
 
 ---
 
-### 36. NimBLE 2.x миграция + power management — ГОТОВО ✓
+### 36. NimBLE 2.x migration + power management — DONE ✓
 
-**Дата**: 2026-04-14
+**Date**: 2026-04-14
 
-**Что сделано:**
-- **NimBLE-Arduino 2.5.0** — полная миграция API в `ble_service.cpp`:
+**What was done:**
+- **NimBLE-Arduino 2.5.0** — full API migration in `ble_service.cpp`:
   - `ble_gap_conn_desc*` → `NimBLEConnInfo&`
   - `setPower(ESP_PWR_LVL_P6)` → `setPower(6)`
-  - `advertiseOnDisconnect(true)` — авто-рестарт advertising
-  - `enableScanResponse()` / `setPreferredParams()` — новый API
-- **pioarduino** (platform-espressif32 stable) — замена стандартной espressif32
-- **custom_sdkconfig** для V4/test_embedded:
+  - `advertiseOnDisconnect(true)` — automatic advertising restart
+  - `enableScanResponse()` / `setPreferredParams()` — the new API
+- **pioarduino** (platform-espressif32 stable) — replacing the standard espressif32
+- **custom_sdkconfig** for V4/test_embedded:
   - `CONFIG_PM_ENABLE=y` + `CONFIG_FREERTOS_USE_TICKLESS_IDLE=y`
   - `CONFIG_BT_CTRL_MODEM_SLEEP=y` + modem sleep mode 1
   - `CONFIG_BT_CTRL_MAIN_XTAL_PU_DURING_LIGHT_SLEEP=y`
   - `CONFIG_ESP_PHY_MAC_BB_PD=y` — power down MAC/BB during sleep
-- **Auto light sleep** в `main.cpp`: `esp_pm_configure()` (240/80 МГц)
+- **Auto light sleep** in `main.cpp`: `esp_pm_configure()` (240/80 MHz)
 - **BT wakeup**: `esp_sleep_enable_bt_wakeup()`
-- **Duty cycle RX**: idle 10 сек → DUTY_CYCLE_RX, активность → CONTINUOUS_RX
-- V3 env: `custom_sdkconfig` закомментирован (pioarduino не компилирует IDF из исходников)
+- **Duty cycle RX**: idle 10 s → DUTY_CYCLE_RX, activity → CONTINUOUS_RX
+- V3 env: `custom_sdkconfig` commented out (pioarduino doesn't compile IDF from source)
 
-**Результат тестирования:**
-- Прошивка залита и протестирована на устройствах
-- Аккумулятор 1200 мАч: **10–12 часов** автономной работы
-- BLE, LoRa, OLED — всё работает стабильно
-
----
-
-### Анализ энергопотребления — статус проблем (2026-04-08)
-
-**Проблема 1: LoRa duty cycle НЕ активирован — РЕШЕНО ✓**
-- Был комментарий `// Duty cycle отключён`. Теперь: idle 10 сек → DUTY_CYCLE_RX, активность → CONTINUOUS_RX.
-- PTT wake-пакет с длинной преамбулой будит приёмники перед голосом.
-
-**Проблема 2: loraTask будит Core 0 каждые 50мс — РЕШЕНО ✓**
-- Таймаут idle: 50мс → 500мс. DIO1 ISR по-прежнему будит мгновенно при пакете.
-
-**Проблема 3: Arduino loop() каждые 200мс — РЕШЕНО ✓**
-- Увеличен до 500мс.
-
-**Проблема 4: BLE STATUS_UPDATE каждые 2 сек — РЕШЕНО ✓**
-- Увеличен до 10 сек.
-
-**Проблема 5: Serial включён (debug build) — НЕ РЕШЕНО**
-- `NDEBUG` не определён. UART ~5 мА. Не критично пока идёт отладка.
-
-**Проблема 6: esp_pm_configure() не работает — РЕШЕНО ✓ (V4), НЕ РЕШЕНО (V3)**
-- V4: pioarduino + `custom_sdkconfig` с CONFIG_PM_ENABLE=y — light sleep работает.
-- V3: `custom_sdkconfig` закомментирован (pioarduino 55.03.37 не компилирует IDF из исходников).
-
-**Проблема 7: Serial.print без LOG_D — НЕ РЕШЕНО**
-- lora_radio.cpp, beacon.cpp используют `Serial.print()` напрямую. Не критично пока NDEBUG не включён.
-
-**Прочее:**
-- Pre-emphasis/de-emphasis фильтр (дополнительное улучшение разборчивости)
-- AGC (нормализация уровня микрофона)
-- Скрипты автоматизации (install_deps, flash, build)
-- Полный тест ретранслятора (WiFi монитор, смена канала через веб)
-- Шифрование AES-128 для голоса и сообщений
-- Групповые вызовы с аудио-микшированием
+**Test result:**
+- Firmware flashed and tested on the devices
+- 1200 mAh battery: **10–12 hours** of standalone operation
+- BLE, LoRa, OLED — everything works stably
 
 ---
 
-### 37. Восстановление связи + тестовый стенд + закрытие бага №35 — ГОТОВО ✓
+### Power consumption analysis — problem status (2026-04-08)
 
-**Дата**: 2026-08-18
+**Problem 1: LoRa duty cycle NOT enabled — SOLVED ✓**
+- There was a comment `// Duty cycle disabled`. Now: idle 10 s → DUTY_CYCLE_RX, activity → CONTINUOUS_RX.
+- The PTT wake packet with the long preamble wakes receivers before voice.
 
-**Исходная проблема**: после коммита `52d42e4` устройство циклически перезагружалось
-(`boot → advertising 3 с → deep sleep 10 с → rst:0x5 DSLEEP`, период ~15 с), телефон терял
-BLE и не мог переподключиться. Замерено вживую: 2 полных ребута за 25 с лога.
+**Problem 2: loraTask wakes Core 0 every 50 ms — SOLVED ✓**
+- Idle timeout: 50 ms → 500 ms. The DIO1 ISR still wakes it instantly on a packet.
 
-**Firmware — стабильность связи:**
-- Удалён цикл deep sleep целиком; возвращены `esp_pm_configure(240/80)` + BT/GPIO wakeup
-  (на V3 `esp_pm_configure` → 0x106, light sleep по-прежнему недоступен — см. этап 4 плана)
-- `EVT BOOT reason=… count=…` — причина reset и счётчик перезагрузок в NVS
-- Advertising 100-200 мс + scan response; `setPreferredParams(1600,3200)` просил соединение
-  1000-2000 мс (в коде это ошибочно называлось интервалом рекламы) → 30-50 мс;
+**Problem 3: Arduino loop() every 200 ms — SOLVED ✓**
+- Increased to 500 ms.
+
+**Problem 4: BLE STATUS_UPDATE every 2 s — SOLVED ✓**
+- Increased to 10 s.
+
+**Problem 5: Serial on (debug build) — NOT SOLVED**
+- `NDEBUG` isn't defined. UART ~5 mA. Not critical while debugging is ongoing.
+
+**Problem 6: esp_pm_configure() doesn't work — SOLVED ✓ (V4), NOT SOLVED (V3)**
+- V4: pioarduino + `custom_sdkconfig` with CONFIG_PM_ENABLE=y — light sleep works.
+- V3: `custom_sdkconfig` commented out (pioarduino 55.03.37 doesn't compile IDF from source).
+
+**Problem 7: Serial.print without LOG_D — NOT SOLVED**
+- lora_radio.cpp, beacon.cpp use `Serial.print()` directly. Not critical while NDEBUG isn't on.
+
+**Other:**
+- Pre-emphasis/de-emphasis filter (an extra improvement to intelligibility)
+- AGC (microphone level normalization)
+- Automation scripts (install_deps, flash, build)
+- A full repeater test (WiFi monitor, channel change through the web)
+- AES-128 encryption for voice and messages
+- Group calls with audio mixing
+
+---
+
+### 37. Restoring the link + the test bench + closing bug #35 — DONE ✓
+
+**Date**: 2026-08-18
+
+**Original problem**: after commit `52d42e4` the device rebooted in a loop
+(`boot → advertising 3 s → deep sleep 10 s → rst:0x5 DSLEEP`, period ~15 s), the phone lost
+BLE and couldn't reconnect. Measured live: 2 full reboots in 25 s of log.
+
+**Firmware — link stability:**
+- The deep sleep loop removed entirely; restored `esp_pm_configure(240/80)` + BT/GPIO wakeup
+  (on the V3 `esp_pm_configure` → 0x106, light sleep is still unavailable — see stage 4 of the plan)
+- `EVT BOOT reason=… count=…` — the reset reason and a reboot counter in NVS
+- Advertising 100-200 ms + scan response; `setPreferredParams(1600,3200)` asked for a connection interval of
+  1000-2000 ms (in the code this was wrongly called the advertising interval) → 30-50 ms;
   `updateConnParams` slave latency 2 → 0
-- OLED убран из BLE-колбэка (там были `delay(100)` и реинициализация I2C в контексте NimBLE)
-- `loop()` 500 мс независимо от BLE; `bleTask` не спит 30 с без телефона
+- OLED moved out of the BLE callback (it had `delay(100)` and I2C re-initialization in the NimBLE context)
+- `loop()` 500 ms regardless of BLE; `bleTask` doesn't sleep 30 s without a phone
 
-**Firmware — потокобезопасность радио:**
-- Весь доступ к SX1262 под `loraRadioMutex`: разделение locked/unlocked + RAII `MutexGuard`
-- `loraSendWake` атомарен (преамбула → TX → возврат в приём) и возвращает приём безусловно
-- `loraAppBusy` — beacon больше не влезает в активную передачу
-- Утечка: принятый файл без телефона навсегда оставался в heap — освобождается
+**Firmware — radio thread safety:**
+- All access to the SX1262 under `loraRadioMutex`: a locked/unlocked split + RAII `MutexGuard`
+- `loraSendWake` is atomic (preamble → TX → back to receive) and returns to receive unconditionally
+- `loraAppBusy` — the beacon no longer cuts into an active transfer
+- Leak: a file received without a phone stayed in the heap forever — it's freed now
 
-**Баг №35 (ACK не доходил) — закрыт.** Причина не в «разнице устройств»: beacon уходил
-посреди приёма файла, после чего радио не возвращалось в приём (`loraSendWake` делал это
-только при подключённом телефоне). Из 43 чанков доходило 26, `FILE_END` терялся, приёмник
-зависал в `FILE_STATE_RECEIVING` и отвечал `busy`. После фикса файлы 1/5/20 КБ проходят
-в обе стороны с симметричным временем и 0 NACK-раундов.
+**Bug #35 (ACK didn't arrive) — closed.** The cause wasn't a "difference between devices": the beacon went out
+in the middle of receiving a file, after which the radio didn't return to receive (`loraSendWake` did that
+only with a connected phone). Of 43 chunks, 26 arrived, `FILE_END` was lost, the receiver
+hung in `FILE_STATE_RECEIVING` and answered `busy`. After the fix, 1/5/20 KB files go through
+in both directions with symmetric times and 0 NACK rounds.
 
-**Тестовый стенд (новое):**
-- `firmware/src/test_console.*` — консоль в dev-сборке (`-DTEST_CONSOLE`), env `heltec_v3_dev` /
-  `heltec_v4_dev`; команды PING/INFO/TESTMODE/CH/PWR/TX TEXT|AUDIO|FILE|BEACON|CALL/RX STATS/LORA/BLE
-- Ответы машинного формата `EVT <NAME> k=v` — парсятся стендом
-- `firmware/test/harness/` — `device.py` (драйвер UART + парсер событий), `run_tests.py`
-  (31 проверка), `README.md`; `pyserial` в `vendor/` (системный pip закрыт PEP 668)
-- Тесты гоняются на минимальной мощности −9 дБм: платы лежат рядом, при 14 дБм канал
-  ничего не проверяет (кламп `power < 1` снят, введён `MIN_RADIO_DBM`)
+**Test bench (new):**
+- `firmware/src/test_console.*` — a console in the dev build (`-DTEST_CONSOLE`), env `heltec_v3_dev` /
+  `heltec_v4_dev`; commands PING/INFO/TESTMODE/CH/PWR/TX TEXT|AUDIO|FILE|BEACON|CALL/RX STATS/LORA/BLE
+- Machine-format replies `EVT <NAME> k=v` — parsed by the bench
+- `firmware/test/harness/` — `device.py` (UART driver + event parser), `run_tests.py`
+  (31 checks), `README.md`; `pyserial` in `vendor/` (the system pip is locked by PEP 668)
+- Tests run at the minimum power of −9 dBm: the boards lie side by side, and at 14 dBm the channel
+  tests nothing (the `power < 1` clamp removed, `MIN_RADIO_DBM` introduced)
 
-**Результат: 31/31 проверка за 172 с.** Голос 100/100 пакетов без потерь; текст, ACK, beacon,
-вызовы ALL/PRIV/SOS, изоляция каналов — работают; 0 ребутов, память стабильна.
+**Result: 31/31 checks in 172 s.** Voice 100/100 packets with no loss; text, ACK, beacon,
+ALL/PRIV/SOS calls, channel isolation — work; 0 reboots, memory stable.
 
-**Выявленные ограничения:**
-- Реальный потолок файла ≈65 КБ (heap ~97 КБ, требуется size+30 КБ), а README обещает 100 КБ
-- Скорость файлов 585 Б/с — половина времени уходит на паузы 50 мс между чанками
-- Энергосбережение сейчас отсутствует (связь важнее); light sleep на V3 требует CONFIG_PM_ENABLE
-- Не проверены: BLE-путь эмулятором телефона, Android-реконнект (лимит 10 попыток не снят)
+**Limitations found:**
+- The real file ceiling is ≈65 KB (heap ~97 KB, size+30 KB required), while the README promises 100 KB
+- File speed 585 B/s — half the time goes to the 50 ms pauses between chunks
+- There's no power saving right now (the link matters more); light sleep on the V3 needs CONFIG_PM_ENABLE
+- Not tested: the BLE path with a phone emulator, the Android reconnect (the 10-attempt limit hasn't been removed)
 
-**План работ**: `docs/TASK_STABILITY_AND_TESTBENCH.md`
+**Work plan**: `docs/TASK_STABILITY_AND_TESTBENCH.md`
 
 ---
 
-## Git коммиты
+## Git commits
 
 - `2b16391` v1.0 — firmware + Android app, full working state
 - `4131919` v1.1 — PIN auth, auto-connect, spec v2
@@ -1181,1668 +1181,1666 @@ BLE и не мог переподключиться. Замерено вживу
 - `bb18e06` Revert pioarduino: CONFIG_PM_ENABLE crashes BLE controller
 - `2a1b727` Revert CPU 160MHz: BLE controller crashes on non-240MHz
 - `8b4f5f3` Task: NimBLE migration to IDF 5.x — unlock light sleep and CPU scaling
-- (незакоммичено) NimBLE 2.x API migration, pioarduino + custom_sdkconfig, auto light sleep, duty cycle RX
+- (uncommitted) NimBLE 2.x API migration, pioarduino + custom_sdkconfig, auto light sleep, duty cycle RX
 
 ---
 
-### 38. Устройство без телефона снова слышит эфир + энергетика с цифрами — ГОТОВО ✓
+### 38. A device without a phone hears the air again + power figures — DONE ✓
 
-**Дата**: 2026-08-19
+**Date**: 2026-08-19
 
-**Главная находка.** В `loraTask` устройство без подключённого телефона уводило радио
-в полный standby (`LORA_POWER_SLEEP`). Замер на стенде: **0 из 4** адресованных сообщений
-и **0 из 5** маяков. То есть узел, у которого телефон разрядился, ушёл из зоны или просто
-закрыл приложение, полностью выпадал из сети до следующего BLE-подключения — ровно то,
-что выглядело как «связь пропадает и не восстанавливается». Заменено на duty cycle RX
-(слушает периодически, просыпается на длинную преамбулу): **4/4** после правки.
-Цена — около 1 мА против standby при 45 мА, которые потребляет контроллер.
+**The main finding.** In `loraTask`, a device without a connected phone put the radio
+into full standby (`LORA_POWER_SLEEP`). Measured on the bench: **0 of 4** addressed messages
+and **0 of 5** beacons. So a node whose phone ran out of battery, left the range or simply
+closed the app dropped out of the network entirely until the next BLE connection — exactly what
+looked like "the link disappears and doesn't recover". Replaced with duty-cycle RX
+(listens periodically, wakes up on a long preamble): **4/4** after the fix.
+The cost is about 1 mA over standby against the 45 mA the controller draws.
 
-**Сопутствующие дефекты, найденные по дороге:**
-- Смена режима радио стояла *перед* `readData()`, а внутри неё `startReceive()` сбрасывает
-  буфер чипа — пакет, ради которого устройство проснулось, стирался. Теперь читаем, потом
-  переключаем.
-- Текст и первый кадр голоса шли короткой преамбулой, поэтому спящий приёмник их не слышал
-  (маяки и вызовы будили правильно). Теперь текст всегда, а голос после паузы — `loraSendWake`.
-- Перерисовка OLED на каждый принятый аудиопакет не давала задаче приёма вернуться в эфир:
-  было 27/30 при интервале 80 мс, стало **30/30**, потерь на BLE ноль.
-- `bleNotifyFail` считал и попытки при отсутствии телефона — 30 % «неудач» на пустом месте.
-  Разделено на `notify_noconn` / `notify_retry` / `notify_fail`, добавлен один повтор через
-  20 мс. На прогоне BLE: 195 уведомлений, 0 неудач, 20/20 циклов переподключения.
-- `EVT INFO` печатал адрес побайтово, а консоль принимает его как 16-битное значение —
-  байты переставлялись, и тест, подставивший свой же `id`, слал пакет в никуда. Формат
-  приведён к единому `%04X`; тесты больше не хранят адреса константами.
+**Related defects found along the way:**
+- The radio mode change came *before* `readData()`, and inside it `startReceive()` resets
+  the chip's buffer — the packet the device woke up for was erased. Now we read first, then
+  switch.
+- Text and the first voice frame used the short preamble, so a sleeping receiver didn't hear them
+  (beacons and calls woke it correctly). Now text always, and voice after a pause — `loraSendWake`.
+- Redrawing the OLED on every received audio packet kept the receive task from returning to the air:
+  it was 27/30 at an 80 ms interval, now **30/30**, zero loss on BLE.
+- `bleNotifyFail` also counted attempts when there was no phone — 30% "failures" out of nothing.
+  Split into `notify_noconn` / `notify_retry` / `notify_fail`, one retry after
+  20 ms added. On a BLE run: 195 notifications, 0 failures, 20/20 reconnection cycles.
+- `EVT INFO` printed the address byte by byte, while the console takes it as a 16-bit value —
+  the bytes got swapped, and a test that substituted its own `id` sent the packet nowhere. The format
+  was unified as `%04X`; the tests no longer store addresses as constants.
 
-**Android:** снят лимит в 10 попыток переподключения — сервис замолкал навсегда и рация
-оставалась мёртвой, даже когда устройство снова оказывалось рядом. Теперь попытки
-бесконечны с нарастающей паузой до минуты, и они идут даже если соединение в этой сессии
-ещё ни разу не состоялось (при сохранённом авторизованном устройстве).
+**Android:** the 10-reconnect-attempt limit removed — the service went silent forever and the radio
+stayed dead even when the device was nearby again. Now the attempts are
+endless with a growing pause of up to a minute, and they run even if a connection in this session
+has never succeeded yet (with a saved authorized device).
 
-**Энергетика — впервые с цифрами.** Прошивка считает время в режимах радио
-(`RADIO TIME`), `power.py` переводит это в средний ток и ресурс батареи:
+**Power — with numbers for the first time.** The firmware counts the time spent in radio modes
+(`RADIO TIME`), and `power.py` converts this into average current and battery life:
 
-| Сценарий | Радио | Всего | Ресурс от 2000 мАч |
+| Scenario | Radio | Total | Runtime on 2000 mAh |
 |----------|-------|-------|--------------------|
-| покой, телефона нет | 0,8 мА | 45,8 мА | 43,7 ч |
-| постоянный приём | 5,3 мА | 50,3 мА | 39,8 ч |
-| передача голоса 12 пак/с | 12,4 мА | 74,4 мА | 26,9 ч |
-| приём голоса | 5,3 мА | 67,3 мА | 29,7 ч |
+| idle, no phone | 0.8 mA | 45.8 mA | 43.7 h |
+| continuous receive | 5.3 mA | 50.3 mA | 39.8 h |
+| voice transmit 12 pkt/s | 12.4 mA | 74.4 mA | 26.9 h |
+| voice receive | 5.3 mA | 67.3 mA | 29.7 h |
 
-Вывод: режимы LoRa на батарею почти не влияют, всё решает контроллер. Наблюдавшиеся
-10-12 часов от 2000 мАч — это около 170 мА, вчетверо больше расчётных: искать нужно
-постоянно включённый экран, питание платы и отсутствие light sleep, а не настройки радио.
+Conclusion: the LoRa modes barely affect the battery, the controller decides everything. The observed
+10-12 hours on 2000 mAh are about 170 mA, four times the calculated amount: you need to look for
+a constantly-on display, the board's power supply and the lack of light sleep, not the radio settings.
 
-**Новое в стенде:** `RADIO TIME`, `DUTY ON|OFF`, `EVT FILE_RX_START` / `FILE_END_RX` /
-`TEXT_ACK_RX`, скрипты `power.py` (энергия) и `soak.py` (многочасовой прогон с CSV),
-блок `idle` в `run_tests.py` — регрессия против главного дефекта этого дня.
+**New in the bench:** `RADIO TIME`, `DUTY ON|OFF`, `EVT FILE_RX_START` / `FILE_END_RX` /
+`TEXT_ACK_RX`, scripts `power.py` (power) and `soak.py` (multi-hour run with CSV),
+an `idle` block in `run_tests.py` — a regression test against the main defect of the day.
 
-**Результат: 54/55 проверок за 340 с** (единственный отказ — коллизия двух маяков в эфире,
-при отдельном прогоне блок проходит), блок `idle` — 3/3 сообщений после простоя.
-BLE: 14/14 проверок, 20/20 циклов подключения, среднее 2,6 с, 0 потерянных уведомлений.
-Фаззинг 300 пакетов — 0 падений. Прогон 30 минут смешанного трафика — 0 перезагрузок,
-куча не сдвинулась ни на байт.
+**Result: 54/55 checks in 340 s** (the only failure is a collision of two beacons on the air;
+when run on its own the block passes), the `idle` block — 3/3 messages after idling.
+BLE: 14/14 checks, 20/20 connection cycles, average 2.6 s, 0 lost notifications.
+Fuzzing 300 packets — 0 crashes. A 30-minute run of mixed traffic — 0 reboots,
+the heap didn't move by a single byte.
 
-**Дополнительно за этот день:** одиночный чужой `FILE_START` занимал приёмник на минуту —
-пустая сессия теперь закрывается за 15 с; проверены ответы на вызов (`accept`/`reject`/
-`cancel`); в Android найдено второе место, где связь не восстанавливалась — неудачный
-поиск сервисов GATT завершался молчаливым `return`, оставляя открытое соединение без
-характеристик и без события разрыва.
+**Also on this day:** a single foreign `FILE_START` occupied the receiver for a minute —
+an empty session now closes after 15 s; call answers were checked (`accept`/`reject`/
+`cancel`); a second place was found in Android where the link didn't recover — an unsuccessful
+GATT service discovery ended with a silent `return`, leaving an open connection without
+characteristics and without a disconnect event.
 
-**Подтверждено про энергию:** `esp_pm_configure` возвращает `0x106` — light sleep
-недоступен в текущих библиотеках, контроллер постоянно на 240 МГц. Это главный расход
-(45 мА против 2,5 мА), и это следующая задача; в истории проекта два отката подряд
-из-за падений BLE, поэтому включать вслепую нельзя. Для честного замера добавлен
-`battery.py` — устройство на аккумуляторе без USB, ноутбук пишет напряжение по BLE.
+**Confirmed about power:** `esp_pm_configure` returns `0x106` — light sleep
+isn't available in the current libraries, the controller runs at 240 MHz all the time. This is the main consumer
+(45 mA against 2.5 mA), and it's the next task; the project history has two rollbacks in a row
+because of BLE crashes, so it can't be enabled blindly. For an honest measurement,
+`battery.py` was added — the device runs on the battery without USB, the laptop logs the voltage over BLE.
 
-### 39. Смешанная пара V3 + V4 на стенде — ГОТОВО ✓
+### 39. A mixed V3 + V4 pair on the bench — DONE ✓
 
-**Дата**: 2026-08-19
+**Date**: 2026-08-19
 
-Стенд переведён на пару разных плат: V3 через мост (`ttyUSB`), V4 нативным USB
-(`ttyACM`). Порты определяются сами.
+The bench moved to a pair of different boards: the V3 through its bridge (`ttyUSB`), the V4 over native USB
+(`ttyACM`). The ports are detected automatically.
 
-Три дефекта, которые видны только на такой паре:
-- Команда `CH` меняла частоту радио, но не `currentChannel` — устройства слышали друг
-  друга и отбрасывали пакеты как «чужой канал». На двух одинаковых платах не всплывало.
-- Телеметрия V4 терялась в USB CDC: радио принимало 20 пакетов из 20, а до стенда
-  доходило 13-18 событий, и часть строк приходила обрезанной. Событие теперь пишется
-  одной операцией, буфер CDC 8 КБ, таймаут записи 20 мс — стало 20/20.
-- Уровень сигнала перестал быть константой: рядом лежащие платы перегружают входной
-  тракт V4, разнесённые дают −85 дБм. Перед прогоном стенд калибрует мощность замером.
+Three defects that are only visible on such a pair:
+- The `CH` command changed the radio frequency but not `currentChannel` — the devices heard each
+  other and dropped packets as "wrong channel". On two identical boards it never surfaced.
+- V4 telemetry got lost in USB CDC: the radio received 20 packets out of 20, but only 13-18
+  events reached the bench, and some lines arrived truncated. The event is now written
+  in a single operation, CDC buffer 8 KB, write timeout 20 ms — it became 20/20.
+- Signal level stopped being a constant: boards lying next to each other overload the V4's input
+  stage, placed apart they give −85 dBm. Before a run the bench calibrates the power by measurement.
 
-Усилитель V4 проверен новой командой `FEM`: комбинация 1/1/0 даёт −58 дБм против
-−68…−69 у остальных, то есть LNA включён верно, дефекта тракта нет.
+The V4 amplifier was checked with the new `FEM` command: the 1/1/0 combination gives −58 dBm versus
+−68…−69 for the others, i.e. the LNA is enabled correctly, there's no defect in the chain.
 
-**Результат: 55/56 проверок за 385 с**; файловый блок отдельно — 21/21, включая 20 КБ
-в обе стороны с симметричным временем (35,1 и 35,2 с).
+**Result: 55/56 checks in 385 s**; the file block on its own — 21/21, including 20 KB
+in both directions with symmetric times (35.1 and 35.2 s).
 
-### 40. v4.4.0 — деплой на meshtrx.com для полевого тестирования — ГОТОВО ✓
+### 40. v4.4.0 — deploy to meshtrx.com for field testing — DONE ✓
 
-**Дата**: 2026-08-19
+**Date**: 2026-08-19
 
-Прошивки V3/V4 и APK пересобраны и выложены на сайт, версия поднята до 4.4.0
-(`versionCode` 45). Релизная сборка (без тестовой консоли) проверена на железе перед
-выкладкой: V3 без подключённого телефона принимает адресные сообщения и отвечает ACK —
-3 из 3, BLE-подключение 3,0 с в среднем за пять циклов. APK подписан прежним ключом,
-ставится поверх установленного.
+The V3/V4 firmware and the APK were rebuilt and published on the site, the version bumped to 4.4.0
+(`versionCode` 45). The release build (without the test console) was checked on hardware before
+publishing: a V3 without a connected phone receives addressed messages and answers with an ACK —
+3 of 3, BLE connection 3.0 s on average over five cycles. The APK is signed with the same key,
+it installs over the installed one.
 
-**Сайт**: `web/out/` собран статикой и выгружен по rsync на VPS (195.133.1.248,
-`/var/www/meshtrx`), перед выгрузкой снят архив прежней версии в `/root/`. Проверено:
-оба домена отвечают 200, страница загрузки показывает 4.4.0, хеши выложенных прошивок
-совпадают с локально собранными.
+**Site**: `web/out/` built as static files and uploaded via rsync to the VPS (195.133.1.248,
+`/var/www/meshtrx`), an archive of the previous version was taken in `/root/` before uploading. Verified:
+both domains respond 200, the download page shows 4.4.0, the hashes of the published firmware
+match the locally built ones.
 
-**Changelog** переписан на язык последствий, а не внутренностей: пользователю важно
-«устройство без телефона снова слышит эфир», а не «loraSetPowerMode вместо standby».
+**The changelog** was rewritten in terms of consequences, not internals: what matters to the user is
+"a device without a phone hears the air again", not "loraSetPowerMode instead of standby".
 
-**Новое на странице загрузки** — блок с просьбой проверить ровно те три вещи, на которых
-связь и ломалась: держится ли BLE и восстанавливается ли сам, доходят ли сообщения и
-вызовы до устройства без телефона, и как ведут себя голос и дальность в реальных
-условиях. Ссылки на Telegram и GitHub Issues.
+**New on the download page** — a block asking to check exactly the three things on which
+the link was breaking: does BLE hold and recover on its own, do messages and
+calls reach a device without a phone, and how do voice and range behave in real
+conditions. Links to Telegram and GitHub Issues.
 
-### 41. Настольный клиент для Windows / Linux / macOS — ГОТОВО ✓
+### 41. Desktop client for Windows / Linux / macOS — DONE ✓
 
-**Дата**: 2026-08-19
+**Date**: 2026-08-19
 
-Python + PySide6 + bleak + sounddevice, Codec2 подключается через ctypes к системной
-библиотеке. Выбор платформы объяснялся тем, что переписывать протокол ради красивого
-нативного приложения нет смысла: он один и тот же на трёх языках, а bleak даёт BLE
-одинаково на всех трёх системах.
+Python + PySide6 + bleak + sounddevice, Codec2 is hooked up via ctypes to the system
+library. The platform was chosen because rewriting the protocol for a pretty
+native app makes no sense: it's the same in all three languages, and bleak provides BLE
+the same way on all three systems.
 
-Перенесено всё, что есть в телефоне: голос по удержанию кнопки или пробела, сообщения
-широковещательные и адресные, файлы, вызовы, радар, карта по маякам, настройки и
-ретранслятор. Сверх телефона — журнал диагностики: видно, что именно приходит по BLE.
+Everything the phone has was ported: voice by holding the button or the space bar, broadcast and
+addressed messages, files, calls, radar, a beacon-based map, settings and the
+repeater. Beyond the phone — a diagnostics log: you can see exactly what comes over BLE.
 
-**Проверка на живой паре** (клиент на одном устройстве, тестовое — на втором): 28
-проверок, два дефекта найдены и закрыты. Один из них — рваный приём голоса: клиент
-проигрывал кадры по мере поступления, а эфир приходит рывками; вылечено буфером.
+**Testing on a live pair** (the client on one device, the test one on the other): 28
+checks, two defects found and closed. One of them was choppy voice receive: the client
+played frames as they arrived, but the air delivers them in bursts; fixed with a buffer.
 
-### 42. v4.4.1–4.4.2 — рация не пропадает из списка и находит соседей за секунду — ГОТОВО ✓
+### 42. v4.4.1–4.4.2 — the radio doesn't vanish from the list and finds neighbors within a second — DONE ✓
 
-**Дата**: 2026-08-20 … 2026-08-21
+**Date**: 2026-08-20 … 2026-08-21
 
-Устройство переставало объявлять о себе после разрыва соединения и исчезало из списка
-Bluetooth до перезагрузки. Добавлено `bleEnsureAdvertising()` — периодическая проверка,
-что устройство слышно в эфире, и освобождение брошенного соединения через 45 секунд
-тишины: телефон, ушедший в карман с выключенным Bluetooth, больше не держит место.
+The device stopped advertising itself after a connection drop and disappeared from the
+Bluetooth list until a reboot. Added `bleEnsureAdvertising()` — a periodic check
+that the device can be heard on the air, and releasing an abandoned connection after 45 seconds
+of silence: a phone that went into a pocket with Bluetooth off no longer holds the slot.
 
-Соседние узлы раньше появлялись в списке через минуты — по расписанию маяков. Введён
-флаг `BEACON_FLAG_REQUEST` (0x10, потому что 0x08 занят признаком ретранслятора):
-новичок просит соседей отозваться, и список собирается за секунду.
+Neighboring nodes used to appear in the list after minutes — on the beacon schedule. Introduced
+the `BEACON_FLAG_REQUEST` flag (0x10, because 0x08 is taken by the repeater flag):
+a newcomer asks its neighbors to respond, and the list is assembled within a second.
 
-### 43. Прошивка для Heltec V4 rev 4.3 — ГОТОВО ✓
+### 43. Firmware for the Heltec V4 rev 4.3 — DONE ✓
 
-**Дата**: 2026-08-26
+**Date**: 2026-08-26
 
-У ревизии 4.3 другой усилитель: KCT8103L вместо GC1109, и управляется он другим
-выводом (CTX = GPIO5, низкий уровень включает малошумящий усилитель, вместо CPS =
-GPIO46). Прошивки разведены по окружениям `heltec_wifi_lora_32_V4` и
-`heltec_wifi_lora_32_V43`; версия платы попала в имя файла на сайте, чтобы человек
-не гадал, что скачал.
+Revision 4.3 has a different amplifier: the KCT8103L instead of the GC1109, and it's controlled by a different
+pin (CTX = GPIO5, a low level enables the low-noise amplifier, instead of CPS =
+GPIO46). The firmware is split into the `heltec_wifi_lora_32_V4` and
+`heltec_wifi_lora_32_V43` environments; the board version went into the file name on the site so a person
+doesn't have to guess what they downloaded.
 
-Заодно пересчитан делитель измерения батареи для V4: показывало 4,35 В вместо 4,20 В,
-коэффициент 5,36 против 5,55 у V3.
+At the same time the battery measurement divider for the V4 was recalculated: it showed 4.35 V instead of 4.20 V,
+a coefficient of 5.36 versus 5.55 for the V3.
 
-### 44. v4.4.3 — найдена настоящая причина «телефон не видит ноду» — ГОТОВО ✓
+### 44. v4.4.3 — the real cause of "the phone doesn't see the node" found — DONE ✓
 
-**Дата**: 2026-08-26
+**Date**: 2026-08-26
 
-Жалоба тестировщиков звучала как «не видит устройства», и несколько версий подряд
-чинилось не то. Настоящая причина: в основном пакете объявления всего 31 байт, три
-уходят на флаги, восемнадцать — на 128-битный идентификатор сервиса, и на имя из
-двенадцати символов места не остаётся. Устройство было в эфире всё это время, но
-безымянным, а приложение искало по имени.
+The testers' complaint was "it doesn't see devices", and for several versions in a row
+the wrong thing was being fixed. The real cause: the main advertising packet has only 31 bytes, three
+go to the flags, eighteen to the 128-bit service UUID, and there's no room left for a
+twelve-character name. The device was on the air all along, but
+nameless, and the app searched by name.
 
-Имя переехало в основной пакет, идентификатор сервиса — в scan response. Плюс
-устранена вторая причина той же жалобы: приложение с сайта бралось из кеша браузера,
-поэтому в имена файлов добавлена версия, а на nginx выставлен запрет кеширования.
+The name moved into the main packet, the service UUID into the scan response. Plus
+the second cause of the same complaint was eliminated: the app from the site was taken from the browser cache,
+so the version was added to the file names, and caching was disabled on nginx.
 
-### 45. Речь ограничена десятью секундами во всех режимах — ГОТОВО ✓
+### 45. Speech limited to ten seconds in all modes — DONE ✓
 
-**Дата**: 2026-08-28
+**Date**: 2026-08-28
 
-Канал полудуплексный: пока кто-то говорит, остальных не слышно вовсе. Предел в 10
-секунд действует в удержании кнопки, в голосовой активации, в голосовом сообщении и
-в адресном голосе, и продублирован в прошивке (`PTT_MAX_SECONDS`) — зависший телефон
-больше не занимает эфир, устройство само прекращает передачу и пишет на экране
-`LIMIT 10s`.
+The channel is half-duplex: while someone is talking, nobody else can be heard at all. The 10-second
+limit applies to holding the button, to voice activation, to voice messages and
+to addressed voice, and is duplicated in the firmware (`PTT_MAX_SECONDS`) — a hung phone
+no longer holds the air, the device itself stops the transmission and shows
+`LIMIT 10s` on the screen.
 
-На кнопке передачи идёт обратный отсчёт, на нуле передача прекращается даже при
-удерживаемой кнопке; чтобы продолжить, нужно отпустить и нажать заново. Тот же отсчёт
-показывается в режиме голосовой активации. Реализовано одинаково в телефоне и в
-настольном клиенте.
+The transmit button shows a countdown; at zero the transmission stops even if the button is
+held; to continue you need to release and press again. The same countdown
+is shown in voice activation mode. Implemented the same way on the phone and in the
+desktop client.
 
-**Режим SOS убран** из приложения и прошивки: отдельная тревожная кнопка рядом с
-кнопкой передачи нажималась случайно, а в сети, где все слышат друг друга, отдельный
-канал тревоги не нужен. Код типа вызова оставлен в таблице протокола ради устройств
-со старой прошивкой.
+**SOS mode removed** from the app and the firmware: a separate alarm button next to the
+transmit button got pressed by accident, and in a network where everyone hears each other, a separate
+alarm channel isn't needed. The call type code was kept in the protocol table for devices
+with old firmware.
 
-### 46. Ретранслятор проверен на стенде — ГОТОВО ✓
+### 46. The repeater tested on the bench — DONE ✓
 
-**Дата**: 2026-08-28
+**Date**: 2026-08-28
 
-Текст проходит через ретранслятор 5 из 5, маяки 2 из 2, голос — примерно наполовину
-(около 10 пакетов из 20): ретранслятор повторяет пакет сразу и попадает в хвост чужой
-передачи. Это известное ограничение, лечится сдвигом повтора — записано в
+Text goes through the repeater 5 of 5, beacons 2 of 2, voice — about half
+(around 10 packets of 20): the repeater repeats a packet immediately and lands on the tail of someone else's
+transmission. This is a known limitation, fixed by shifting the repeat — recorded in the
 [ROADMAP](docs/ROADMAP.md).
 
-Блок проверок ретранслятора перенесён в конец прогона: перезагрузка платы сбрасывала
-тестовый режим и роняла всё, что шло после (было 48 из 62). Сейчас — 62 из 62.
+The repeater check block was moved to the end of the run: rebooting the board reset
+the test mode and broke everything that came after (it was 48 of 62). Now — 62 of 62.
 
-### 47. Мост в Telegram и MCP-сервер — ГОТОВО ✓
+### 47. Telegram bridge and an MCP server — DONE ✓
 
-**Дата**: 2026-08-28
+**Date**: 2026-08-28
 
-Обратная связь от тестировщиков собирается в группе Telegram, и читать её вручную
-дорого. Заведён бот `@meshtrx_bot`: демон забирает сообщения группы в SQLite, MCP-сервер
-даёт агенту читать переписку и отвечать в неё, `/ask` ищет ответ по документации
-проекта.
+Feedback from testers is collected in a Telegram group, and reading it manually is
+costly. A bot `@meshtrx_bot` was set up: a daemon pulls the group's messages into SQLite, an MCP server
+lets an agent read the conversation and reply in it, `/ask` looks for an answer in the project's
+documentation.
 
-С Telegram разговаривает **только демон**: длинный опрос отдаёт обновление ровно одному
-клиенту, и два процесса начали бы отбирать сообщения друг у друга. Всё остальное
-общается через базу — побочная польза в том, что отправка переживает перезапуск.
+**Only the daemon** talks to Telegram: long polling hands an update to exactly one
+client, and two processes would start taking messages from each other. Everything else
+communicates through the database — a side benefit is that sending survives a restart.
 
-Токен лежит вне репозитория, в `~/.config/meshtrx/telegram.env` с правами 600.
-Тон сообщений вынесен в `tools/tgbot/persona.md`: пишем как участник команды, без
-подписей и канцелярита, но на прямой вопрос, кто отвечает, отвечаем честно.
+The token is kept outside the repository, in `~/.config/meshtrx/telegram.env` with 600 permissions.
+The message tone is moved to `tools/tgbot/persona.md`: we write as a team member, without
+signatures or bureaucratese, but to a direct question about who is answering, we answer honestly.
 
-### 48. v4.4.4 — предел речи и обратный отсчёт в продакшене — ГОТОВО ✓
+### 48. v4.4.4 — the speech limit and countdown in production — DONE ✓
 
-**Дата**: 2026-08-28
+**Date**: 2026-08-28
 
-Выпущено то, что накопилось после 4.4.3: предел речи в десять секунд (в приложении
-и продублированный в прошивке), обратный отсчёт на кнопке передачи и в режиме
-голосовой активации, снятый режим SOS, версия на экране настроек из сборки вместо
-зашитой строки 4.3.1.
+Released what had accumulated since 4.4.3: the ten-second speech limit (in the app
+and duplicated in the firmware), the countdown on the transmit button and in
+voice activation mode, the removed SOS mode, the version on the settings screen taken from the build instead of
+the hardcoded string 4.3.1.
 
-**Собрано**: три прошивки (V3, V4 rev 4.2, V4 rev 4.3) и APK `versionCode` 49.
-Подпись сверена с выложенными 4.4.2 и 4.4.3 — отпечаток тот же,
-`b7c5983e…`, обновление ставится поверх установленного.
+**Built**: three firmware images (V3, V4 rev 4.2, V4 rev 4.3) and the APK `versionCode` 49.
+The signature was compared with the published 4.4.2 and 4.4.3 — the same fingerprint,
+`b7c5983e…`, the update installs over the installed one.
 
-**Стенд прогнать не удалось**: обе платы отключились от USB, портов в системе не
-осталось. Проверка при этом не потеряна — код прошивки не менялся ни строкой с
-коммита `9b79ec7`, на котором стенд дал 62 из 62; всё, что легло между ним и
-релизом, касается моста в Telegram и документации. Бинарники собраны из
-проверенного кода, но живого прогона именно этой сборки нет — стоит повторить,
-когда платы вернутся на стол.
+**The bench couldn't be run**: both boards disconnected from USB, no ports were
+left in the system. The verification isn't lost though — the firmware code hasn't changed by a single line since
+commit `9b79ec7`, on which the bench gave 62 of 62; everything that landed between it and
+the release concerns the Telegram bridge and documentation. The binaries were built from
+verified code, but there's no live run of this exact build — it's worth repeating
+when the boards are back on the desk.
 
-**Сайт**: `web/out/` выгружен на VPS, перед выгрузкой снят архив прежней версии
-(`/root/meshtrx-backup-4.4.3-20260828-2046.tar.gz`, 31 МБ). Проверено: оба домена
-отвечают 200, страница загрузки показывает 4.4.4, хеши четырёх выложенных файлов
-совпадают с локально собранными. Прошлые версии на сервере оставлены — ссылки на
-них уже разошлись по переписке.
+**Site**: `web/out/` uploaded to the VPS, an archive of the previous version was taken before uploading
+(`/root/meshtrx-backup-4.4.3-20260828-2046.tar.gz`, 31 MB). Verified: both domains
+respond 200, the download page shows 4.4.4, the hashes of the four published files
+match the locally built ones. Previous versions were left on the server — links to
+them have already spread through conversations.
 
-**Changelog** описан последствиями: «одна передача длится не больше десяти секунд,
-потому что пока говорит один, остальных не слышно вовсе». Заодно из записи 4.4.1
-убрана калька «реклама Bluetooth» — по-русски устройство объявляет о себе в эфире.
+**The changelog** is described in terms of consequences: "one transmission lasts no longer than ten seconds,
+because while one person talks, nobody else can be heard at all". At the same time, the calque
+"Bluetooth advertising" was removed from the 4.4.1 entry — in Russian a device announces itself on the air.
 
-### 49. v4.4.5 — настройки звука перестали пропадать — ГОТОВО ✓
+### 49. v4.4.5 — audio settings stopped disappearing — DONE ✓
 
-**31.08.2026.** Релиз целиком вырос из одного вопроса в группе: «как настроить
-модуляцию голоса и звук окончания передачи?».
+**31.08.2026.** The whole release grew out of a single question in the group: "how do I set up
+voice modulation and the end-of-transmission sound?".
 
-**Модуляции нет и не будет**: голос идёт кодеком Codec2 на постоянных 3200 бит/с,
-тембр там регулировать нечем. Так и ответили, добавив абзац в руководство — вопрос
-повторится.
+**There is no modulation and there won't be**: voice goes through the Codec2 codec at a constant 3200 bit/s,
+there's nothing to adjust the timbre with. That's what we answered, adding a paragraph to the guide — the question
+will come up again.
 
-**Звук окончания передачи** был зашит намертво (`AudioEngine.playRogerBeep`). Кому-то
-он нужен, чтобы отличить «договорил» от «связь оборвалась», кому-то мешает в
-помещении — сделан переключатель в разделе «Аудио».
+**The end-of-transmission sound** was hardcoded (`AudioEngine.playRogerBeep`). Some people
+need it to tell "finished talking" from "the link dropped", for others it's a nuisance
+indoors — a toggle was added in the "Audio" section.
 
-**Попутно вскрылись две вещи в том же месте.** Ни одна настройка звука не
-переживала перезапуск: громкость приёма, PTT RMS, порог и задержка VOX жили только
-в памяти, и подобранные под свой голос значения молча возвращались к заводским —
-со стороны это выглядело как «VOX опять срабатывает не вовремя». А ползунки VOX
-вообще никогда не заполнялись текущими значениями и всегда показывали 800 из
-разметки, так что настройку правили вслепую. И третье: «Новое устройство (забыть
-текущее)» делало `prefs.edit().clear()` — вместе с адресом ноды пропадали переписка,
-история файлов, список абонентов и позывной, хотя человек в меню выбирал забыть
-рацию, а не сбросить приложение.
+**Two more things surfaced in the same place.** None of the audio settings
+survived a restart: receive volume, PTT RMS, the VOX threshold and delay lived only
+in memory, and values tuned to one's own voice silently returned to the defaults —
+from the outside this looked like "VOX triggers at the wrong time again". And the VOX sliders
+were never filled with the current values at all and always showed 800 from
+the layout, so the setting was adjusted blind. And the third: "New device (forget
+current)" did `prefs.edit().clear()` — together with the node address, the conversations,
+file history, peer list and call sign disappeared, although the person chose in the menu to forget
+the radio, not to reset the app.
 
-**Прошивка не менялась ни строкой** — на сайте у неё осталась версия 4.4.4 и своя
-дата (`VERSION.firmwareDate`), чтобы люди не перепрошивали рации впустую. В
-changelog это сказано прямым текстом.
+**The firmware didn't change by a single line** — on the site it kept version 4.4.4 and its own
+date (`VERSION.firmwareDate`), so people don't reflash their radios for nothing. The
+changelog says this in plain words.
 
-**Собрано и выложено**: APK `versionCode` 50, подпись `b7c5983e…` — та же, что у
-4.4.2–4.4.4, обновление встаёт поверх. Хеш выложенного файла сверен со скачанным с
-сайта, `meshtrx-latest.apk` указывает на него же, оба домена отвечают 200, старые
-версии на месте. Перед выгрузкой снят архив
-(`/root/meshtrx-backup-4.4.4-20260831-1800.tar.gz`, 42 МБ).
+**Built and published**: APK `versionCode` 50, signature `b7c5983e…` — the same as
+4.4.2–4.4.4, the update installs over the top. The hash of the published file was compared with the one downloaded from
+the site, `meshtrx-latest.apk` points to it as well, both domains respond 200, the old
+versions are in place. An archive was taken before uploading
+(`/root/meshtrx-backup-4.4.4-20260831-1800.tar.gz`, 42 MB).
 
-**Стенд прогнан в тот же день, после релиза**: 61 проверка из 62. Единственный
-провал — «B отвечает на PING» в первом же блоке: стенд запустили сразу после
-прошивки, и PING ушёл, пока плата ещё грузилась; повторный прогон на прогретых
-платах дал отклик. Голос через ретранслятор снова показал ровно половину:
-переслано 10 пакетов из 20 — это известное ограничение полудуплекса, не регрессия.
+**The bench was run the same day, after the release**: 61 checks of 62. The only
+failure — "B answers PING" in the very first block: the bench was started right after
+flashing, and the PING went out while the board was still booting; a repeated run on warmed-up
+boards got a reply. Voice through the repeater again showed exactly half:
+10 packets of 20 forwarded — this is a known half-duplex limitation, not a regression.
 
-**Почему прогон не шёл 28.08 — диагноз тогда был неверный.** Дело не в
-отвалившемся USB (порты действительно исчезали, но вернулись). Плата V4 rev 4.3
-оставалась в **режиме ретранслятора** с прежних опытов: флаг лежит в NVS и
-переживает перезагрузки, а в этом режиме прошивка не создаёт задачу LoRa
-приложения — `INFO` показывает `lora=0`, `RX STATS` пуст, по радио тишина при живой
-консоли. Со стороны стенда это выглядит как «плата есть, связи нет». Лечится
-командой `REPEATER OFF` (перезагружает в обычный режим). За всё время в этой роли
-плата переслала ноль пакетов — рядом никто не передавал.
+**Why the run didn't happen on 28.08 — the diagnosis then was wrong.** It wasn't about
+USB dropping off (the ports really did disappear, but they came back). The V4 rev 4.3 board
+was still in **repeater mode** from earlier experiments: the flag lives in NVS and
+survives reboots, and in this mode the firmware doesn't create the application's LoRa
+task — `INFO` shows `lora=0`, `RX STATS` is empty, silence on the radio while the console
+is alive. From the bench's side this looks like "the board is there, there's no link". It's fixed
+with the `REPEATER OFF` command (reboots into normal mode). In all its time in this role
+the board forwarded zero packets — nobody nearby was transmitting.
 
-### 50. v4.4.6 — устройство выключается кнопкой — ГОТОВО ✓
+### 50. v4.4.6 — the device turns off with the button — DONE ✓
 
-**31.08.2026.** Вопрос из группы: «как выключить ноду? она включена постоянно».
-Ответ был неутешительный — выключателя на плате нет, выключения в прошивке не
-было, оставалось отсоединять USB или аккумулятор.
+**31.08.2026.** A question from the group: "how do I turn off the node? it's on all the time".
+The answer was discouraging — there's no power switch on the board, there was no shutdown in the firmware,
+the only option was to disconnect USB or the battery.
 
-**Как сделано.** Три секунды удержания кнопки в обычном режиме (восемь в режиме
-ретранслятора — там удержания до трёх секунд заняты сбросом статистики и выходом
-из режима), крупная надпись `SLEEP` на экране, дальше глубокий сон: BLE
-остановлен, радио уведено настоящим `radio.sleep()`, усилитель обесточен, экран
-погашен вместе с Vext. Пока кнопка нажата, идёт обратный отсчёт — без него человек
-держит вслепую и отпускает раньше. Пробуждение той же кнопкой; выход из deep sleep
-на ESP32 — полный старт, то есть ровно то, чего ждут от «включить».
+**How it's done.** Three seconds of holding the button in normal mode (eight in
+repeater mode — there holds of up to three seconds are taken by resetting statistics and leaving
+the mode), a large `SLEEP` label on the screen, then deep sleep: BLE
+stopped, the radio put into a real `radio.sleep()`, the amplifier unpowered, the screen
+turned off together with Vext. While the button is held, a countdown runs — without it a person
+holds blind and releases too early. Wake-up with the same button; waking from deep sleep
+on the ESP32 is a full boot, which is exactly what you expect from "turn on".
 
-**Механизм пробуждения выбран по факту.** `esp_deep_sleep_enable_gpio_wakeup` для
-ESP32-S3 недоступна (`SOC_GPIO_SUPPORT_DEEPSLEEP_WAKEUP` не объявлен) — компилятор
-это и сказал. Работает `ext0`, который на S3 поддерживается и принимает любой
-RTC-вывод, каким GPIO0 является. Код возврата проверяется: уснуть без будильника —
-это кирпич до отключения питания, поэтому при ошибке устройство не засыпает, а
-показывает её на экране и перезапускается.
+**The wake-up mechanism was chosen based on facts.** `esp_deep_sleep_enable_gpio_wakeup` for
+the ESP32-S3 isn't available (`SOC_GPIO_SUPPORT_DEEPSLEEP_WAKEUP` isn't declared) — the compiler
+said exactly that. What works is `ext0`, which is supported on the S3 and accepts any
+RTC pin, which GPIO0 is. The return code is checked: going to sleep without an alarm clock
+means a brick until the power is disconnected, so on an error the device doesn't sleep but
+shows the error on the screen and restarts.
 
-**Диагностика.** В строку `EVT BOOT` добавлена причина пробуждения. Повод был
-личный: усыпив плату, я открыл порт заново, увидел загрузку и принял её за
-пробуждение — а это был сброс по линиям DTR/RTS, `reason=POWERON`. Отличить одно
-от другого без этой строки нельзя. Правильная проверка делается в одном непрерывном
-сеансе и даёт `reason=DEEPSLEEP wake=BUTTON`.
+**Diagnostics.** The wake-up reason was added to the `EVT BOOT` line. The reason was
+personal: after putting the board to sleep, I reopened the port, saw a boot and took it for
+a wake-up — but it was a reset over the DTR/RTS lines, `reason=POWERON`. You can't tell one
+from the other without this line. The correct check is done in one continuous
+session and gives `reason=DEEPSLEEP wake=BUTTON`.
 
-**Проверено.** Вход в сон и пробуждение — на живой плате V3. Стенд: **62 из 62**
-за 405 с, впервые полностью зелёный с 28.08. Голос через ретранслятор по-прежнему
-10 пакетов из 20 — ограничение полудуплекса, не регрессия.
+**Verified.** Entering sleep and waking up — on a live V3 board. Bench: **62 of 62**
+in 405 s, fully green for the first time since 28.08. Voice through the repeater is still
+10 packets of 20 — a half-duplex limitation, not a regression.
 
-**Выложено.** Три прошивки, sha256 сверены со скачанными с сайта. Приложение
-осталось 4.4.5 и на сайте показано отдельной версией со своей датой:
-переустанавливать его не нужно, и в changelog это сказано прямым текстом.
+**Published.** Three firmware images, sha256 compared with the ones downloaded from the site. The app
+stayed at 4.4.5 and is shown on the site as a separate version with its own date:
+there's no need to reinstall it, and the changelog says this in plain words.
 
-### 51. Плата V4 rev 4.3 передавала мимо усилителя — ИСПРАВЛЕНО ✓
+### 51. The V4 rev 4.3 board transmitted bypassing the amplifier — FIXED ✓
 
-**02.09.2026.** Из группы пришла жалоба: две Heltec V4 rev 4.3 «не видят друг
-друга, на десяти метрах связи нет». Разбор нашёл причину в нашей прошивке.
+**02.09.2026.** A complaint came from the group: two Heltec V4 rev 4.3 boards "don't see each
+other, there's no link at ten meters". The analysis found the cause in our firmware.
 
-**Что было.** У KCT8103L (ревизия 4.3) управляющая линия CTX на GPIO5 — это
-переключатель приём/передача, `HIGH` = передача. В коде она называлась
-`PA_FEM_RX_MODE`, комментарий описывал её как «режим приёма», и поднималась она
-никогда: блок переключения на время передачи стоял под `#ifdef PA_FEM_TX_MODE`,
-который определён только для ревизии 4.2 с её GPIO46. То есть на 4.3 передача
-уходила в антенну по приёмному тракту, мимо усилителя. Вдобавок прошивка
-занижала мощность самого чипа, рассчитывая на усиление: `TX power → 14 dBm
+**What it was.** On the KCT8103L (revision 4.3), the CTX control line on GPIO5 is the
+receive/transmit switch, `HIGH` = transmit. In the code it was called
+`PA_FEM_RX_MODE`, the comment described it as "receive mode", and it was
+never raised: the block that switches it for the duration of a transmission was under `#ifdef PA_FEM_TX_MODE`,
+which is defined only for revision 4.2 with its GPIO46. So on 4.3 the transmission
+went to the antenna through the receive path, bypassing the amplifier. On top of that, the firmware
+lowered the chip's own power, counting on the gain: `TX power → 14 dBm
 effective (radio 8, PA +6)`.
 
-**Замер.** Пара плат, одно расстояние, одна мощность, между прошивками платы не
-трогали: было **−78 дБм**, стало **−20 дБм**. Пятьдесят восемь децибел — то есть
-в эфир практически ничего не уходило. Повторный замер дал те же −20.
-
-**Почему не поймали раньше.** На стенде пара V3 ↔ V4.3 лежит в полуметре, и
-связь есть при любой мощности. Асимметрию в логах (V3 приходила на −56, V4.3 на
-−72) видели и принимали за норму. Спецификация `docs/HELTEC_V4_SPECS.md` при этом
-всё описывала верно: `LORA_PA_CTX`, `HIGH = TX`. Ошибка родилась при переносе
-спецификации в код — и жила в комментарии, который выглядел объяснением.
-
-**Что сделано.** Линия управления одна на обе ревизии (`PA_FEM_CTX`, GPIO46 у 4.2
-и GPIO5 у 4.3): `HIGH` на время передачи, `LOW` в остальное время — что совпадает
-и с приёмом через малошумящий усилитель, и с безопасным состоянием
-strapping-пина GPIO46.
-
-**Побочный эффект для стенда.** Сигнал стал настолько сильным, что калибровка не
-попадает в рабочее окно даже на минимальных −9 дБм (−23 дБм при полуметре).
-Стенд научен отличать это от отказа связи: слишком сильный сигнал засчитывается с
-пометкой «платы стоят близко».
-
-**Проверено.** Полный прогон 61 из 62; единственная непройденная проверка —
-счётчик маяков ретранслятора, при отдельном прогоне блока проходит (2 из 2).
-
-### 52. v4.4.7 — исправление передачи V4 rev 4.3 в продакшене — ГОТОВО ✓
-
-**02.09.2026.** Выпуск ради одного исправления из записи 51: на ревизии 4.3
-передача шла мимо усилителя, замер до и после — −78 дБм против −20 дБм.
-
-Прошивка 4.4.7, приложение остаётся 4.4.5. Всем, у кого V4 rev 4.3, обновляться
-обязательно: до этой версии рация отдавала в эфир доли процента мощности, и любые
-их наблюдения о дальности до обновления смысла не имеют. V3 и V4 rev 4.2 правка
-не касается — у них управление усилителем работало верно.
-
-Собраны и выложены три образа, sha256 сверены со скачанными с сайта.
-
-### 53. Приложение 4.4.6 — галочка доставки и телефон в стенде — ГОТОВО ✓
-
-**06.09.2026.** Жалоба из группы после уличных тестов: «Не пишет в личном чате
-доставку. Вернее, не определяет».
-
-**Причина.** Подтверждение приходит с номером, под которым сообщение ушло в
-эфир; само сообщение этот номер не хранило. Искали так: остаток от времени
-отправки по модулю 256 сравнивали с номером — величины не связаны ничем, и
-совпадение выпадало примерно раз на 256. Второе последствие оказалось хуже
-первого: не дождавшись «своего» подтверждения, приложение повторяло сообщение
-три раза, занимая общий полудуплексный канал вчетверо дольше нужного. Мешало это
-всем в сети, а не только отправителю.
-
-**Стенд научился видеть экран телефона.** Радио работало безупречно, стенд его и
-проверял — а ломалось всё уже в приложении, в слепой зоне. Блок `[14]`:
-телефон по adb подключается к плате B, шлёт адресное сообщение плате A и
-проверяет галочку, приход подтверждения и отсутствие повторов. Три грабли,
-найденные живьём: элементы искать по идентификаторам, а не координатам (диалог
-PIN уезжает вверх с клавиатурой); на подключение есть 45 секунд, потом рация рвёт
-связь с молчащим клиентом; PIN спрашивать у платы новой командой `PIN` и
-сопоставлять по предпоследнему октету MAC — последний у BLE-адреса на единицу
-больше, чем в имени.
-
-**Замеры до и после:** было `00:15 → BSV ✗`, три повтора в журнале, адресат принял
-три пакета; стало `00:20 → BSV ✓`, повторов нет, принято один пакет.
-
-**Прогон:** 67 из 68 (проверок стало 68). Непройденная — таймаут события о
-завершении файла при целом паттерне; при отдельном прогоне блока 21 из 21.
-
-Приложение 4.4.6, прошивка остаётся 4.4.7. Подпись прежняя, `b7c5983e…`.
-
-### 54. Приложение 4.4.7 — хвосты в тексте и галочка на голосовых — ГОТОВО ✓
-
-**06.09.2026.** Оба дефекта нашли пользователи, и оба — в приложении, а не в
-радио.
-
-**Лишние символы в конце принятых сообщений.** Скриншоты из группы: на одной
-рации хвост `mt`, на другой `с` и кракозябра; в тех же сообщениях отправитель
-`TX-??` и уровень сигнала `0dBm`. Три симптома, причина одна. Прошивка шлёт в
-телефон `[команда, RSSI, текст, 0, два байта адреса отправителя]`, а приложение
-искало конец текста как первый нулевой байт — **с начала пакета**. При нулевом
-RSSI найденным нулём оказывался он сам: граница уезжала в конец, к тексту
-приклеивался адрес, а сам адрес читался за пределами пакета. Хвосты — буквально
-адреса: `mt` = `6D 74` от MeshTRX-6D74, `с`+кракозябра = `63 D0` от MeshTRX-63D0.
-Теперь конец ищем с третьего байта.
+**Measurement.** A pair of boards, the same distance, the same power, the boards weren't
+touched between firmware versions: it was **−78 dBm**, it became **−20 dBm**. Fifty-eight decibels — that is,
+practically nothing was going out on the air. A repeat measurement gave the same −20.
+
+**Why it wasn't caught earlier.** On the bench the V3 ↔ V4.3 pair lies half a meter apart, and
+there's a link at any power. The asymmetry in the logs (the V3 arrived at −56, the V4.3 at
+−72) was seen and taken as normal. Meanwhile the specification `docs/HELTEC_V4_SPECS.md`
+described everything correctly: `LORA_PA_CTX`, `HIGH = TX`. The error was born when the
+specification was carried over into code — and lived in a comment that looked like an explanation.
+
+**What was done.** There's one control line for both revisions (`PA_FEM_CTX`, GPIO46 on 4.2
+and GPIO5 on 4.3): `HIGH` for the duration of a transmission, `LOW` the rest of the time — which matches
+both receiving through the low-noise amplifier and the safe state of the
+GPIO46 strapping pin.
+
+**A side effect for the bench.** The signal became so strong that the calibration doesn't
+land in the working window even at the minimum −9 dBm (−23 dBm at half a meter).
+The bench was taught to distinguish this from a link failure: a signal that's too strong counts with
+a note "the boards are close".
+
+**Verified.** Full run 61 of 62; the only failed check is the
+repeater's beacon counter, which passes when the block is run on its own (2 of 2).
+
+### 52. v4.4.7 — the V4 rev 4.3 transmit fix in production — DONE ✓
+
+**02.09.2026.** A release for the single fix from entry 51: on revision 4.3
+transmission bypassed the amplifier, measured before and after — −78 dBm versus −20 dBm.
+
+Firmware 4.4.7, the app stays at 4.4.5. Everyone with a V4 rev 4.3 must update:
+before this version the radio put out a fraction of a percent of its power, and any
+of their range observations before updating are meaningless. The fix doesn't
+concern the V3 and V4 rev 4.2 — the amplifier control worked correctly on them.
+
+Three images built and published, sha256 compared with the ones downloaded from the site.
+
+### 53. App 4.4.6 — the delivery check mark and the phone in the bench — DONE ✓
+
+**06.09.2026.** A complaint from the group after street tests: "It doesn't show delivery in the private chat.
+Or rather, it doesn't detect it".
+
+**Cause.** The confirmation comes with the number under which the message went
+on air; the message itself didn't store that number. The lookup worked like this: the remainder of the send
+time modulo 256 was compared with the number — the values aren't related at all, and
+a match occurred roughly once in 256. The second consequence turned out worse than
+the first: not getting "its" confirmation, the app repeated the message
+three times, occupying the shared half-duplex channel four times longer than needed. That bothered
+everyone on the network, not just the sender.
+
+**The bench learned to see the phone screen.** The radio worked flawlessly, and that's what the bench
+checked — but everything broke in the app, in the blind spot. Block `[14]`:
+the phone connects to board B over adb, sends an addressed message to board A and
+checks the check mark, the arrival of the confirmation and the absence of retries. Three pitfalls
+found live: look up elements by IDs, not coordinates (the PIN dialog
+moves up with the keyboard); there are 45 seconds to connect, after which the radio drops
+the link with a silent client; ask the board for the PIN with a new `PIN` command and
+match by the second-to-last octet of the MAC — the last one in the BLE address is one
+greater than in the name.
+
+**Measurements before and after:** it was `00:15 → BSV ✗`, three retries in the log, the recipient received
+three packets; it became `00:20 → BSV ✓`, no retries, one packet received.
 
-**Галочка на голосовых.** Текст ждёт подтверждения от рации и получает отметку, а
-голосовое уходит файлом — и исход этой передачи до чата не доходил: сообщение
-навсегда оставалось «отправляется». Теперь итог передачи переносится на
-сообщение. Подтверждено на стенде: `11:45 → TX-C4C8 ✓`.
-
-**Попутно снята ложная тревога.** Отправка файлов с телефона казалась сломанной —
-приёмник вытягивал по одному чанку через NACK-раунды. После перезагрузки
-платы-отправителя 13 передач подряд прошли за 2,66 с каждая, утечки памяти нет
-(−100 байт за восемь передач). Виновато было состояние платы, сутки прожившей под
-стендом, а не код: гипотезы про Bluetooth, мощность и перегрузку опровергнуты
-замерами.
-
-Приложение 4.4.7, `versionCode` 52, подпись прежняя. Прошивка остаётся 4.4.7.
-
-### 55. Прошивка 4.4.8 — ретранслятор больше не возвращает сообщение автору — ГОТОВО ✓
-
-**06.09.2026.** Из группы, сразу после появления третьей ноды в роли
-ретранслятора: «сообщение в общий чат дублируется, видимо, репитером». Голос при
-этом не двоился.
+**Run:** 67 of 68 (there are now 68 checks). The failed one is a timeout of the file
+completion event with an intact pattern; when the block is run on its own, 21 of 21.
+
+App 4.4.6, firmware stays at 4.4.7. The same signature, `b7c5983e…`.
+
+### 54. App 4.4.7 — tails in the text and the check mark on voice messages — DONE ✓
+
+**06.09.2026.** Both defects were found by users, and both are in the app, not in the
+radio.
+
+**Extra characters at the end of received messages.** Screenshots from the group: on one
+radio the tail was `mt`, on another `с` and garbage; in the same messages the sender was
+`TX-??` and the signal level `0dBm`. Three symptoms, one cause. The firmware sends the
+phone `[command, RSSI, text, 0, two bytes of the sender address]`, but the app
+looked for the end of the text as the first zero byte — **from the start of the packet**. With a zero
+RSSI, the zero found was the RSSI itself: the boundary moved to the end, the address got glued
+to the text, and the address itself was read beyond the end of the packet. The tails are literally
+addresses: `mt` = `6D 74` from MeshTRX-6D74, `с`+garbage = `63 D0` from MeshTRX-63D0.
+Now we look for the end starting from the third byte.
 
-**Причина.** Ретранслятор переизлучает пакет как есть, меняя только TTL, и до
-отправителя возвращается его собственное сообщение — приложение показывает его
-входящим рядом с исходящим. Дедупликация по `(sender, seq)` бессильна: в её кеш
-попадает принятое, а собственное мы отправляли, а не принимали.
+**The check mark on voice messages.** Text waits for a confirmation from the radio and gets a mark, but
+a voice message goes as a file — and the outcome of that transfer never reached the chat: the message
+stayed "sending" forever. Now the result of the transfer is carried over to the
+message. Confirmed on the bench: `11:45 → TX-C4C8 ✓`.
+
+**Along the way, a false alarm was cleared.** Sending files from the phone seemed broken —
+the receiver pulled in one chunk at a time through NACK rounds. After rebooting
+the sending board, 13 transfers in a row went through in 2.66 s each, there's no memory leak
+(−100 bytes over eight transfers). The culprit was the state of a board that had lived for a day under
+the bench, not the code: the hypotheses about Bluetooth, power and overload were refuted by
+measurements.
+
+App 4.4.7, `versionCode` 52, the same signature. The firmware stays at 4.4.7.
+
+### 55. Firmware 4.4.8 — the repeater no longer returns a message to its author — DONE ✓
+
+**06.09.2026.** From the group, right after a third node appeared in the role of
+a repeater: "a message to the common chat is duplicated, apparently by the repeater". Voice
+wasn't doubled, though.
 
-**Исправление.** На приёме отбрасываем пакет с нашим адресом отправителя — и для
-текста, и для голоса. Голос не двоился лишь потому, что во время своей передачи
-рация не слушает эфир, но эхо через ретранслятор было возможно.
+**Cause.** The repeater re-emits the packet as is, changing only the TTL, and the sender's own
+message comes back to it — the app shows it as
+incoming next to the outgoing one. Dedup by `(sender, seq)` is powerless: what gets into its cache
+is what was received, and our own message we sent rather than received.
 
-**Проверено** на стенде: broadcast 20/20, голос 100/100, ретранслятор пересылает
-текст 5 из 5, «пакет не размножается — по одному повтору», маяки 2 из 2.
+**Fix.** On receive we drop a packet with our own sender address — for both
+text and voice. Voice wasn't doubled only because during its own transmission
+the radio doesn't listen to the air, but an echo through the repeater was possible.
 
-Прошивка 4.4.8, приложение остаётся 4.4.7.
+**Verified** on the bench: broadcast 20/20, voice 100/100, the repeater forwards
+text 5 of 5, "the packet doesn't multiply — one repeat each", beacons 2 of 2.
 
-### 56. Прошивка 4.4.9 — ретранслятор показывает, кого слышит — ГОТОВО ✓
+Firmware 4.4.8, the app stays at 4.4.7.
 
-**06.09.2026.** Предложение из группы: ноды и так шлют координаты, значит
-ретранслятор может показать карту. Маяки он разбирал и раньше — брал адрес для
-защиты от повторов, координаты выбрасывал.
+### 56. Firmware 4.4.9 — the repeater shows whom it hears — DONE ✓
 
-**Что добавлено.** Таблица станций на 32 записи (позывной, координаты, RSSI,
-заряд, время последнего маяка), выдача `/api/nodes`, страница `/map` с радаром и
-картой на выбор. Радар рисуется в браузере и работает всегда; карта тянет тайлы
-из интернета, поэтому грузится по нажатию и объясняет, если сети нет.
+**06.09.2026.** A suggestion from the group: the nodes already send coordinates, so the
+repeater could show a map. It already parsed beacons before — it took the address for
+repeat protection and threw the coordinates away.
 
-**Подключение к домашней сети со страницы**: поиск сетей, проверка пароля без
-сохранения, и только потом «Подключить». Ретранслятор теперь работает
-одновременно точкой доступа и клиентом (`WIFI_AP_STA`) — раньше при сохранённой
-сети он уходил в чистого клиента, и если сеть не поднялась, попасть на страницу
-было нечем.
+**What was added.** A station table of 32 entries (call sign, coordinates, RSSI,
+charge, time of the last beacon), a `/api/nodes` endpoint, a `/map` page with a radar and
+a map to choose from. The radar is drawn in the browser and always works; the map pulls tiles
+from the internet, so it loads on a button press and explains if there's no network.
 
-**Три находки, которые дало живое устройство.** Страница висела белой полминуты:
-библиотека карты грузилась из интернета, которого в режиме точки доступа нет.
-Сканирование сетей блокировало веб-сервер целиком. А скрипт вовсе не выполнялся —
-в двух местах кавычки внутри кавычек, и одна ошибка убивала весь код страницы.
-Последнее теперь ловит `firmware/test/check_web_page.py`: собирает страницу из
-литералов прошивки и проверяет через `node --check` за секунду, вместо часа с
-телефоном и перепрошивками.
+**Connecting to a home network from the page**: network scan, password check without
+saving, and only then "Connect". The repeater now works
+as an access point and a client at the same time (`WIFI_AP_STA`) — previously, with a saved
+network, it switched to pure client mode, and if the network didn't come up, there was no way to reach the page.
 
-Прошивка 4.4.9, приложение остаётся 4.4.7.
+**Three findings that the live device gave.** The page hung white for half a minute:
+the map library was loaded from the internet, which isn't there in access point mode.
+Scanning for networks blocked the web server entirely. And the script didn't run at all —
+in two places there were quotes inside quotes, and one error killed all of the page's code.
+The latter is now caught by `firmware/test/check_web_page.py`: it assembles the page from the
+firmware's literals and checks it with `node --check` in a second, instead of an hour with
+a phone and reflashing.
 
-### 57. Прошивка 4.4.10 — карта не сбрасывает масштаб — ГОТОВО ✓
+Firmware 4.4.9, the app stays at 4.4.7.
 
-**06.09.2026.** Через двадцать минут после выпуска 4.4.9 из группы: «карта
-работает! только один момент, карта автоматически центруется и масштабируется по
-некому таймауту — подвинул, увеличил, а она сбрасывается».
+### 57. Firmware 4.4.10 — the map doesn't reset its zoom — DONE ✓
 
-Причина прямая: страница обновляет данные каждые пять секунд, и `drawMap()` при
-каждом обновлении звал `fitBounds()` по всем станциям. Теперь подгонка один раз,
-при первом показе; дальше обновляются только метки. Общий охват возвращает
-кнопка «Показать всех».
+**06.09.2026.** Twenty minutes after the 4.4.9 release, from the group: "the map
+works! just one thing, the map automatically re-centers and re-zooms after
+some timeout — I move it, zoom in, and it resets".
 
-Прошивка 4.4.10, приложение остаётся 4.4.7.
+The cause is direct: the page refreshes data every five seconds, and `drawMap()` on
+every refresh called `fitBounds()` over all stations. Now the fit happens once,
+on the first display; after that only the markers update. The overall view is restored by
+the "Show all" button.
 
-### 58. Прошивка 4.4.11 — недопринятый голос не доигрывается шумом — ГОТОВО ✓
+Firmware 4.4.10, the app stays at 4.4.7.
 
-**07.09.2026.** Из группы: «через репитер голосовое проходит целиком, но фраза не
-вся проходит, после нескольких слов — до конца записанного идёт просто шум. Без
-репитера такого нет».
+### 58. Firmware 4.4.11 — partially received voice isn't played out with noise — DONE ✓
 
-**Причина.** Потерянный кусок — это нули в буфере приёма, а Codec2 декодирует их
-не в тишину, а в шипение. Прошивка отдавала телефону весь буфер: в коде прямо
-стояло «воспроизвести в любом случае (даже битый)». Через ретранслятор потери
-выше — он повторяет пакеты в том же полудуплексном канале.
+**07.09.2026.** From the group: "through the repeater the voice message goes through in full, but the phrase
+doesn't all get through, after a few words — it's just noise until the end of the recording. Without
+the repeater this doesn't happen".
 
-**Исправление.** Голос, принятый не полностью, отдаётся по первую дыру: границу
-берём из битовой карты кусков, которая и так велась для перезапросов. Если не
-дошло ничего — не отдаём вовсе.
+**Cause.** A lost piece is zeros in the receive buffer, and Codec2 decodes them
+not into silence but into hiss. The firmware handed the whole buffer to the phone: the code literally
+said "play it in any case (even if corrupted)". Through the repeater the losses are
+higher — it repeats packets in the same half-duplex channel.
 
-**Чего не удалось.** Воспроизвести обрезку на стенде: перезапросы дособирают файл
-даже при 55 % потерь всех пакетов, а при 85 % передача не финализируется. Случай
-«дошло, но с дырами» на платах в полуметре не получается — он и живёт именно на
-ретрансляторе. Регрессий нет: файлы, голос, восстановление — 26 проверок из 26.
-
-Прошивка 4.4.11, приложение остаётся 4.4.7.
+**Fix.** A voice message received incompletely is handed over up to the first gap: the boundary
+is taken from the bitmap of pieces that was already kept for re-requests. If nothing
+arrived — it isn't handed over at all.
 
-### 59. Приложение 4.4.8 — крестик перестал врать про доставку — ГОТОВО ✓
-
-**07.09.2026.** Из группы, при замерах дальности в одиночку: «не всегда корректно
-определяется доставка. Пишет, что не дошло, а оно дошло. Поэтому не далеко
-сегодня ушёл».
-
-**Причина.** Приложение ждало подтверждения две секунды на попытку, делало три
-попытки и рисовало крестик «не доставлено». Но оно знает лишь то, что не получило
-ответа: сообщение могло дойти, а потеряться могло подтверждение — оно
-возвращается тем же полудуплексным каналом, а через ретранслятор круг вдвое
-длиннее. Повторы при этом уходили поверх ещё не пришедшего ответа, занимая тот
-самый канал.
-
-**Исправление.** Паузы растут: 3, 5, 8 секунд. По их исчерпании — отдельное
-состояние «ушло, ответа нет» (↑); крестик остался за настоящим отказом отправки.
-Позднее подтверждение ставит галочку задним числом — раньше оно игнорировалось,
-потому что искало сообщения только в состоянии «ждём».
-
-**Проверено на стенде с телефоном:** адресат уведён на другой канал — «↑» через
-15 с вместо крестика; адресат на своём канале — галочка через 4 с.
-
-Приложение 4.4.8, `versionCode` 53, подпись прежняя. Прошивка остаётся 4.4.11.
-
-### 60. Поиск свободного канала — прошивка 4.4.12, приложение 4.4.9 — ГОТОВО ✓
-
-**09.09.2026.** Замеры дальности показали, что голос сдаётся раньше текста, и
-одной из вероятных причин был занятый канал: 868 МГц в городе делят домофоны,
-метеостанции, счётчики, сигнализации. Проверить это было нечем — канал выбирался
-наугад.
-
-**Что сделано.** `loraScanChannels()` проходит по всем 23 каналам и меряет
-уровень эфира (`getRSSI(false)` — шум, а не пакет). Уровень берётся как самый
-громкий отсчёт серии, а не средний: помеха редко держится ровно, и по среднему
-тихий на вид канал может оказаться непригодным. Команда `SCAN` в консоли стенда,
-команда `0x34` по Bluetooth с ответом `0x35`, кнопка «Найти свободный канал» в
-настройках приложения — три самых тихих канала с уровнями, самый шумный для
-сравнения и напоминание сменить канал на всех устройствах, включая ретранслятор.
-
-**Замер на столе:** тише всего CH 20 и CH 22 (−108 дБм), шумнее всего CH 3
-(−93). Пятнадцать децибел разницы — помехи видны и измеримы.
-
-Приём на время сканирования прерывается (радио одно), поэтому это действие по
-команде человека, а не фоновая задача. Регрессий нет: текст, голос, смена
-каналов — 17 проверок из 17.
-
-Прошивка 4.4.12 и приложение 4.4.9 работают только в паре: сканирует рация.
-
-### 61. Смена канала по эфиру — вся группа разом — ГОТОВО ✓
-
-**10.09.2026.** Поиск свободного канала показывает, куда переходить, но
-перейти нужно всем сразу: рация, оставшаяся на прежнем канале, для группы
-исчезает. Обойти каждое устройство руками получается не всегда — часть раций в
-этот момент в карманах у других людей, а ретранслятор может стоять на крыше.
-
-**Что сделано.** Пакет `PKT_TYPE_CHANNEL_SET` (0xE7): новый канал и задержка
-перехода. Команда идёт тремя копиями подряд — одиночный пакет в полудуплексе
-теряется легко, а цена потери здесь высокая. Все, кто её услышал, включая
-ретранслятор, переходят одновременно через 10 секунд; отправитель уходит
-последним, пока команду ещё можно повторить.
-
-**Возврат для отставших.** Нода, перешедшая на новый канал и не услышавшая там
-никого за две минуты, сама возвращается на прежний. Чтобы «никого не слышно» не
-означало «все просто молчат», после перехода каждая рация трижды отмечается
-маяком с разбросом по времени. Собственная передача жизнью не считается —
-для этого приём отделён от общей активности радио.
-
-**Управление.** Кнопка «Сменить канал у всех» в настройках приложения (команда
-`0x36` по Bluetooth) и кнопка `Set all` на странице ретранслятора. Команда
-`CHALL <канал> [задержка]` в консоли стенда.
-
-**Проверено на стенде:** две платы переходят с 10 на 12 и остаются вместе через
-2,5 минуты; связь на новом канале работает; ушедшая в одиночку плата вернулась
-сама. Ретранслятор переходит вместе с группой и остаётся на новом канале.
-
-**Две ошибки по дороге.** Смена частоты не возобновляет приём — после
-`setFrequency` нужен явный `startReceive()`, иначе рация уходит на новый канал
-глухой. И номер канала в `main.cpp` живёт отдельно от радиомодуля: ретранслятор
-переключался, а INFO и телефон показывали старый канал, пока эту переменную не
-стали обновлять.
-
-**Заодно исправлен стенд.** Блок проверки телефона считал, что телефон
-подключится ко второй плате, а тот выбирает рацию сам. Когда он брал первую,
-сообщение уходило самому себе, в эфире не появлялось ничего, и проверка
-объявляла поломку связи. Теперь адресатом берётся та плата, к которой телефон
-не подключён.
-
-### 62. Смена канала: ретранслятор и рации перестали разбегаться — 4.4.14 ✓
-
-**10.09.2026, вечер того же дня.** Из группы после выпуска 4.4.13: «на нодах
-поменялся канал, на самом репитере — нет», следом — «нестабильно работает
-смена каналов у всех».
-
-**Причина одна на оба случая — возврат для отставших.** Он задуман для рации,
-ушедшей на новый канал в одиночку, и меряет тишину двумя минутами. Но группа
-может просто молчать: штатный маяк идёт раз в пять минут. Ретранслятор молчит
-всегда — он только пересылает чужое, — поэтому уходил за группой и через две
-минуты возвращался, оставляя ноды на новом канале. Воспроизведено на стенде:
-команда с ретранслятора, нода уведена в сторону — откат через 2,3 минуты.
-
-**Исправление.** Ретранслятор, разославший команду со своей страницы, не
-возвращается вовсе: человек нажал кнопку осознанно. Ушедший по команде из
-эфира ждёт десять минут. Столько же теперь ждёт и рация. После перехода
-маяком отмечается и ретранслятор — без этого рация, ушедшая туда же,
-считала, что осталась одна.
-
-**Отвергнутая гипотеза.** Думал, команду просыпают рации без телефона: приём
-урывками рассчитан на длинную преамбулу, а команда шла с обычной. Серия из
-шести смен на спящей рации прошла и на прежней сборке — дело не в этом.
-Длинную преамбулу оставил как страховку на дальности, но выигрыша на столе
-не измерено.
-
-**Заодно.** Страница ретранслятора показывает запланированный переход и
-секунды до него: раньше она молча показывала прежний канал ещё десять секунд,
-и это выглядело как несработавшая кнопка.
-
-**Проверено:** рация, оставшаяся одна, держится через 2,5 минуты (прежняя
-сборка уходила); пара «нода + ретранслятор» вместе через 2,7 минуты; три
-смены подряд с обеих сторон; основные блоки 38/38.
-
-### 63. Точка доступа ретранслятора гаснет при подключении к сети — 4.4.15 ✓
-
-**10.09.2026, вечер.** Из группы: «на репитере нет потребности быть точкой
-доступа, достаточно обычный вифи-клиент, а так, дополнительно вещает. А вифи,
-всё-таки, шумит для ноды. Даже на уровне развязки платы».
-
-Держать точку вместе с клиентом решили в записи 57 — ради доступа к странице,
-если сеть не поднялась. Страховка нужная, но постоянно работающий передатчик
-рядом с приёмником — цена, которую платить незачем.
-
-**Что сделано.** Подключились к сети — точка гаснет, остаётся чистый клиент.
-Сеть пропала дольше чем на полминуты — точка возвращается: полминуты выдержки
-нужны, чтобы перезагрузка роутера не поднимала её каждый раз. Три минуты после
-сохранения новой сети точка держится в любом случае: человек настраивает сеть,
-сидя на самой точке, и вылетел бы ровно в тот момент, когда страница показывает
-новый адрес.
-
-**Мелочь, заметная в логе.** Наличие сохранённой сети теперь помним в памяти:
-сторож спрашивал NVS каждые пять секунд и получал «ключа нет».
-
-**Проверено:** без сохранённой сети точка поднимается, страница отвечает,
-эфирные блоки стенда 25 из 25. Сценарий «подключился к сети — точка погасла»
-на стенде не воспроизведён: нужна настоящая сеть с паролем.
-
-**Ошибка прогона, стоившая десяти минут:** первый прогон стенда после правок
-показал полное отсутствие связи. Причина была не в коде — плата осталась в
-режиме ретранслятора с предыдущей ручной проверки и, разумеется, не отвечала
-как обычная рация.
-
-### 64. Клиент WiFi без сети глушил приём ретранслятора — 4.4.16 ✓
-
-**11.09.2026.** Разделение режимов (запись 63) принесло regression: ретранслятор
-без сохранённой сети стал подниматься как `WIFI_AP_STA` — точка плюс клиент,
-которому некуда подключаться. Раньше в этом случае была чистая точка.
-
-**Измерено на стенде.** С клиентом: голос через ретранслятор — 0 пересланных
-пакетов из 20, один потерянный broadcast из двадцати, 20 проверок из 22. Без
-клиента: 10 из 20, 20 из 20, 22 из 22. То есть включённая вхолостую клиентская
-часть глушила приём — ровно то, о чём писали в группе: «вифи шумит для ноды,
-даже на уровне развязки платы».
-
-**Заодно.** В списке каналов на странице текущий канал помечен словом
-«сейчас»: список показывает выбор человека, а не состояние рации, и по
-присланному скриншоту это читалось как «ретранслятор путается в своём канале»
-(в списке CH 16, в таблице CH 19). Проверил в браузере: выбор ничем не
-затирается — ни при перезагрузке, ни при автообновлении страницы; ошибки в
-прошивке не было.
-
-**Урок.** Регрессия уехала в продакшен, потому что после правки режимов WiFi
-я прогнал эфирные блоки на сборке, где сеть у ретранслятора не была сохранена,
-и увидел 25 из 25 — а разница проявляется именно в блоке ретранслятора с
-голосом, который в тот прогон не попал.
-
-### 65. Вторая фраза подряд пропадала через ретранслятор — 4.4.17 ✓
-
-**14.09.2026.** Разговор в группе о связке трёх ретрансляторов на высотках
-начался с предложения «хранить идентификаторы уже переданных пакетов и не
-повторять их». Механизм такой в ретрансляторе есть с самого начала — кольцевой
-кеш на 64 записи, ключ «отправитель + номер + тип», окно 30 секунд. Проверка
-показала, что ключ ненадёжен.
-
-**Дефект.** Номер голосового пакета сбрасывался в ноль на каждом нажатии PTT.
-Вторая фраза в пределах окна памяти ретранслятора совпадала с первой по всем
-полям ключа и отбрасывалась целиком. Воспроизведено на стенде с редкими
-пакетами, чтобы исключить потери полудуплекса: первая фраза 10 из 10, вторая
-через пять секунд 0 из 10, отброшено все 10.
-
-**Исправление.** Номер сквозной, начало фразы определяется по флагу
-PTT_START. Память о голосе — три секунды вместо тридцати: восьмибитный номер
-при двенадцати пакетах в секунду обходит круг за двадцать секунд, и в длинном
-разговоре свежий пакет совпал бы со старой записью. Кеш 128 записей вместо 64.
-
-**Почему это не решает задачу трёх ретрансляторов.** Посчитано время в эфире
-для SF7 / 250 кГц / 4-7: голосовой пакет 39 байт занимает 53 мс при интервале
-80 мс. Одна говорящая станция — 67% канала, с одним ретранслятором 133%, с
-тремя 267%. Дедупликация убирает дубли, но не создаёт ёмкость: три
-ретранслятора, слышащие друг друга, голос в одном канале не пронесут. Нужны
-зоны и магистраль вне общего канала — по IP между ретрансляторами или вторым
-радиомодулем. Это стоит в планах.
-
-### 66. Главный экран: кнопка вниз, сводка наверх — 4.4.18 / приложение 4.4.11 ✓
-
-**15.09.2026.** Из группы, со скриншотом главного экрана: «в основном, рации
-заточены под левую руку, и кнопка сбоку, на телефоне такого нет. Кнопка вызова
-слишком высоко, неудобно жать, можно ниже спустить, а вверху место под имя
-ноды, текущий канал, состоит ли в группе, и есть ли репитер в группе. Время
-последних движений с указанием RSSI и dB до получателя последнего, или, в
-случае с репитером — уровень репитера».
-
-**Что сделано.** Кнопка «Говорить» переехала вниз, под большой палец. Порядок
-экрана: сводка, режимы приёма, список последних, кому говорим, статус, кнопка.
-В сводке — число слышимых станций, ретранслятор с уровнем и последнее движение
-в эфире с RSSI и SNR. Строка «минуту назад» стареет сама, поэтому
-пересчитывается по таймеру, который снимается вместе с экраном.
-
-**Чего не хватало в прошивке.** Ретранслятор ничем не отличался от обычной
-рации: флаг BEACON_FLAG_REPEATER в протоколе был, флаги даже доезжали до
-телефона в байте 27 сообщения о соседе, но прошивка их не выставляла, а
-приложение не читало. Теперь выставляет и читает.
-
-**Ошибка, которую поймал только скриншот.** Первая версия сводки дублировала
-позывной и канал — они уже в шапке приложения строкой выше. Пока смотришь в
-код, этого не видно: разметка фрагмента ничего не знает о шапке активности.
-Установил сборку на телефон, снял экран — и дубль стал очевиден.
-
-**Проверено:** на стенде обычная станция шлёт flags=00, ретранслятор flags=08,
-эфирные блоки 23 из 23; на телефоне — «ретранслятора не слышно» сменилось на
-«ретранслятор TX-C4C8 (-23 dBm)» при включении его на второй плате.
-
-**Не сделано из просьбы:** «состоит ли в группе». Групп в приложении пока нет,
-в коде заглушка с пустым списком. Вместо этого показывается число слышимых
-станций.
-
-### 67. Шифрование эфира — 4.4.19 / приложение 4.4.12 ✓
-
-**16.09.2026.** Из группы: «жаль, что до сих пор нет приватности в переговорах
-в виде шифрования». Первый этап плана из статьи «Шифрование в 39 байтах».
-
-**Что сделано.** Шифруется нагрузка, заголовок открыт: по нему работают
-ретранслятор и отбор «моё или не моё», и ключ ретранслятору не нужен — он
-пересылает пакеты, не заглядывая внутрь. Шифр поточный (AES-256 CTR), длина
-нагрузки не меняется; дописываются два байта эпохи и шесть байт подписи.
-Голосовой пакет 39 → 47 байт, 53,4 → 60,5 мс в эфире: по округлению символов
-LoRa шесть байт подписи стоят столько же, сколько четыре.
-
-**Эпоха.** Счётчик пакетов восьмибитный и обходит круг за двадцать секунд
-речи. Без эпохи поток шифровался бы одной гаммой по кругу — это раскрывает
-содержимое без всякого ключа. Эпоха сдвигается на каждом обороте счётчика, а в
-NVS пишется с запасом на 64 оборота: запись раз в двадцать секунд память бы не
-пережила.
-
-**Ключ из кодового слова.** Владелец спросил, нельзя ли обойтись более простым
-шифром с коротким ключом. Ответ: длина ключа не влияет ни на размер пакета, ни
-на эфирное время — ключ не передаётся, в эфир едут подпись и эпоха. Неудобен
-был ввод 64 шестнадцатеричных символов, его и заменили кодовым словом: ключ
-рация выводит сама, фраза в телефоне не хранится. Отпечаток из четырёх знаков
-позволяет сверить ключ вслух.
-
-**Два замера по дороге.** 120 000 проходов вывода ключа это 7,4 секунды —
-столько человек не ждёт; взяли 50 000 (3,4 с) и честно написали в интерфейсе,
-что от перебора защищает длина фразы, а не эти секунды. И длину фразы считаем в
-символах: пять русских букв в байтах выглядели как восемь.
-
-**Чего пока нет.** Файлы не шифруются: в пакете с куском файла нет адреса
-отправителя, и счётчик шифра у двух говорящих может совпасть — это менять
-формат пакета. Маяки тоже открыты, значит позывной и координаты видны. В
-документации сказано прямо.
-
-**Проверено:** текст и голос под общим ключом (20 из 20), без ключа и с чужим
-ключом приёмник чужое не разбирает, ретранслятор без ключа пересылает как
-обычно, ключ с телефона и фраза в консоли дают один отпечаток. Без ключа — 36
-проверок из 36.
-
-### 68. Флаг на карте ретранслятора — 4.4.20 ✓
-
-**17.09.2026.** Из группы, второй раз: «уберите, плиз, флаг — ходить по городу
-с антенной, которая связана с такой картой, задолбаюсь объяснять». Человек
-написал повторно, потому что первая правка не работала.
-
-**Почему не работала.** У Leaflet на флаг стоит `display:inline !important` с
-тем же селектором, что добавили мы, а его стили грузятся динамически — позже
-наших. При равной силе и равной специфичности выигрывает поздний.
-
-**Исправление двумя средствами.** Селектор длиннее — специфичность выше, и
-порядок загрузки больше не решает. И префикс подписи отключён вовсе: свой блок
-вместо готового, в нём только источник карты.
-
-**Проверено в браузере**, а не «по факту добавления строки»: было
-«Leaflet | OpenStreetMap» с флагом, стало «OpenStreetMap».
-
-**Про Яндекс.Карты.** Владелец спросил, нельзя ли перейти на них. Нельзя по
-трём причинам: тайлы запрещено брать вне их API, ключ JS API привязывается к
-домену, а у страницы ретранслятора домена нет — только адрес в локальной сети,
-и наконец карта нужна там, где интернета нет вовсе. Выбор источника карты
-решили не делать.
-
-**Урок.** Правку, которая перебивает чужой стиль, проверять в браузере.
-
-### 69. Нулевой уровень сигнала оказался верхом шкалы — 4.4.21 / 4.4.13 ✓
-
-**17.09.2026.** «Почему RSSI иногда приходит нулевым» висело в открытых
-вопросах с начала месяца. Повод разобраться дал скриншот из группы: у станции
-рядом с ретранслятором стояло «0 dBm».
-
-**Замер.** Мощность передатчика против уровня на соседней плате: −9 → −17,
-−3 → −10, +3 → −4, а +8, +14, +20 и +22 дают ровно ноль. В библиотеке радио
-уровень пакета считается как минус половина беззнакового числа, поэтому ноль —
-верхняя граница измеримого. SNR при этом приходит нормальным, отсюда и
-впечатление, что теряется именно RSSI.
-
-**Значит бага не было.** Чинить нужно было показания: человек видит ноль и
-читает «сигнала нет», хотя станция вплотную. Везде, где уровень выводится
-человеку, теперь «≥0 dBm» — на странице ретранслятора, в сводке, в списке
-абонентов, на радаре, в чате, в выборе адресата и на карте. В приложении это
-одна функция вместо шести мест со скопированным форматированием.
-
-**Практическое следствие для замеров.** Уровни выше −10 дБм неразличимы: при
-измерениях в поле станции нельзя ставить вплотную, иначе разница мощностей в
-эфире не видна вовсе.
-
-### 70. Приложение узнаёт о выпусках, рация называет свою версию — 4.4.22 / 4.4.14 ✓
-
-**18.09.2026.** Из группы: «добавьте, пожалуйста, функцию обновления в
-приложении, чтобы не бегать каждый раз на сайт». Выпуски выходят по нескольку
-раз в неделю, и человек узнавал о них, только если заходил на сайт сам.
-
-**На сайте** появился latest.json: текущие версии и ссылки, собирается на этапе
-сборки из тех же констант, что и страница загрузки, номер сборки берётся прямо
-из build.gradle.
-
-**В приложении** — строка о версиях и кнопка проверки; раз в сутки проверка
-идёт сама. Без сети молчит: рация нужна там, где сети нет, и ругаться на это в
-каждом запуске незачем. Установку APK Android подтверждает у человека, обойти
-это нельзя, поэтому кнопка просто открывает файл.
-
-**В прошивке** появилась версия. Её не было вовсе: понять, что стоит на рации,
-можно было только вспомнив, чем её шили. Теперь она в version.h, рация называет
-её по Bluetooth при подключении и по запросу, приложение показывает в строке
-«Устройство» и сравнивает с сайтом.
-
-**Защита от расхождения.** Версия записана в двух местах — в прошивке и в
-константах сайта. Сборка сайта сверяет их и падает при несовпадении: проверено
-сразу, подъём версии только в прошивке остановил сборку с указанием, какое
-число где стоит.
-
-**Сравнение версий** идёт по номеру сборки, а не по строке: «4.4.9» как строка
-больше «4.4.13». Для прошивки, где номер только строкой, сравнение по числам
-между точками; восемь случаев проверены, включая пустую строку и мусор.
-
-**Проверено на телефоне в обе стороны:** на текущей версии «Установлена
-последняя версия», на нарочно устаревшей сборке — «Вышло приложение 4.4.13, у
-вас 4.4.12» и кнопка, открывающая браузер на файле. Заодно проверился случай
-без сайта: файла ещё не было, и приложение честно сказало, что сайт недоступен.
-
-### 71. Рация с ключом слушала открытый эфир — 4.4.23 ✓
-
-**18.09.2026.** Из группы: «Heltec v3 при смене ключей шифрования (разные ключи
-на разных нодах) устройства продолжают общаться будто всё по-прежнему».
-
-**Причина моя.** Разные ключи отсекались правильно, а открытые пакеты рация с
-ключом принимала — я сам это разрешил ради совместимости со старыми прошивками.
-Получилось хуже, чем без шифрования: достаточно одной рации без ключа, и
-разговор идёт мимо шифра, пока люди считают его закрытым. Ровно тот случай, про
-который написано в нашей же статье: защита, работающая через раз, опаснее
-отсутствующей, потому что на неё рассчитывают.
-
-**Исправление.** При заданном ключе голос и текст без шифра отбрасываются.
-Маяки и вызовы остаются открытыми и принимаются: иначе исчезает список
-абонентов, а координаты и позывной и так не шифруются.
-
-**Побочный эффект, о котором сказано в журнале изменений:** после обновления
-рация перестанет слышать тех своих, у кого ключ не задан или прошивка старше
-4.4.19. Это правильное поведение, но человек должен знать, почему связь
-«пропала».
-
-**Проверено семь сочетаний ключей**, включая маяк под ключом и работу без
-ключей вовсе; полный прогон без шифрования 36 из 36.
-
-### 72. Ключ шифрования не поднимался при старте — 4.4.24 ✓
-
-**18.09.2026, вечер.** Из группы: «прописываю ключи, отпечатки одинаковые,
-сохраняю настройки, рации не могут передать друг другу сообщения» и «после
-завершения приложения ключи не сохраняются».
-
-**Причина.** Вызов cryptoInit() при добавлении шифрования попал внутрь ветки
-режима ретранслятора. Записывался ключ исправно, а поднимался при старте только
-у ретранслятора — в обычном режиме рация после включения считала, что
-шифрования нет.
-
-Обе жалобы объясняются одним: пока рация не перезагружалась, всё работало и
-отпечатки совпадали; после выключения одна оказывалась без ключа, и связь
-пропадала — вторая, с ключом, открытый эфир уже не слушает (запись 71).
-
-**Исправлено:** вызов перенесён до выбора режима; рация при подключении сама
-сообщает телефону состояние ключа; запись ключа проверяется по числу байт.
-
-**Урок.** Проверку «работает ли шифрование» я делал в одном сеансе, не
-перезагружая платы. Всё, что хранится между включениями, надо проверять
-перезагрузкой — иначе проверяется только оперативная память.
-
-**Стенд:** связь под ключом, перезагрузка обеих, ключ на месте, текст и голос
-ходят (20 из 20), снятие ключа у одной рвёт связь. Полный прогон 25 из 25.
-
-### 73. Версия прошивки на самом устройстве — 4.4.25 ✓
-
-**19.09.2026.** Из группы: «где можно посмотреть номер текущей версии прошивки
-ноды?». Ответ был неудобный: нигде, кроме приложения, и только с 4.4.22.
-
-Теперь версия показывается на экране рации при включении, строкой в таблице на
-странице ретранслятора и в ответе INFO для стенда. Вопрос «что у меня стоит»
-закрывается, не открывая телефон.
-
-**Стенд:** INFO сообщает версию, 21 проверка из 21.
-
-### 74. Версии приложения и прошивки — двумя строками — приложение 4.4.15 ✓
-
-**19.09.2026.** Из группы: «отдельной строкой нужно бы вывести текущую версию
-прошивки ноды, а не версию приложения, чтобы знать, актуальна ли её прошивка».
-
-Замечание точное: версия прошивки была приписана к строке приложения и читалась
-как одно целое. Теперь две строки, каждая со своим состоянием — «последняя
-версия» или «вышла такая-то». Кнопка «Скачать» показывается только для
-приложения: прошивку кнопкой не обновишь, она шьётся кабелем, и предлагать
-обратное нечестно.
-
-Отдельно предусмотрены честные ответы вместо пустого места: «рация не
-подключена» и «не сообщает версию (старее 4.4.22)».
-
-**Не проверено глазами.** Установка на стендовый телефон требует подтверждения
-на самом устройстве, а хозяина рядом не было; проверено, что сборка проходит и
-идентификаторы разметки совпадают. Экран посмотреть при первой возможности.
-
-### 75. Видно, когда ключи разошлись — 4.4.26 / 4.4.16 ✓
-
-**19.09.2026.** Из группы: «при применении ключей ноды перестают получать
-сообщения друг друга, без ключей всё работает». У человека два разных телефона,
-Android 15 и LineageOS, и две рации.
-
-Самая частая причина такого — разошедшиеся фразы: клавиатура добавляет пробел
-в конце или подменяет букву, ключ получается другой, и рации честно перестают
-слышать друг друга. Снаружи это неотличимо от тишины.
-
-**Что сделано.** Рация сообщает телефону, что слышит пакеты, но разобрать их
-своим ключом не может; приложение показывает это строкой под отпечатком. То же
-сообщение идёт, когда рядом говорят без шифрования, а у нас ключ задан.
-Уведомление не чаще раза в три секунды, чтобы не залить канал при потоке
-голоса.
-
-**Вывод для интерфейса.** Там, где защита что-то отбрасывает, человек должен
-видеть причину. Молчание после включения шифрования выглядит как поломка, и
-первое, что делает человек, — выключает шифрование.
-
-**Стенд:** при разных ключах «пакет не расшифрован: чужой ключ», при
-одинаковых связь работает; прогон 17 из 17.
-
-### 76. Текст с телефона уходил мимо шифрования — 4.4.27 / 4.4.17 ✓
-
-**19.09.2026.** Из группы: «отпечатки совпадают, рации с ключом не принимают
-сообщения». Отпечатки и правда совпадали — причина была не в ключах.
-
-**У текста два пути отправки.** Через общую очередь (так шлёт стенд) и прямой
-(так уходят сообщения из приложения). Зашифровал я только первый. Рация с
-ключом законно отбрасывала открытые пакеты, и выглядело это как «шифрование
-ломает связь». Тем же прямым путём уходил будящий пакет голоса — первый кадр
-фразы.
-
-**Почему не поймал сам.** Все мои проверки шли консолью стенда, то есть по
-зашифрованному пути. Проверка «текст под ключом доходит» была зелёной, а
-человек с телефоном видел обратное. Урок: проверять надо тем же путём, которым
-пользуется человек, а не тем, который удобен стенду. Теперь в стенде есть
-проверка отправки с телефона под ключом.
-
-**Заодно:** приложение не видело ключ после перезапуска — рация сообщала
-состояние раньше, чем телефон подписывался на уведомления. Теперь через
-полторы секунды, плюс приложение спрашивает само.
-
-**И ещё:** стенд через раз считал, что режим ретранслятора не включился.
-Команда печатала ответ и сразу перезагружала плату, обрывая передачу. Теперь
-ответ дожидается отправки — гонка, которая портила прогоны неделями.
-
-**Стенд:** 25 из 25, отправка с телефона под ключом доходит.
-
-### 77. Слышать открытый эфир — по выбору человека — 4.4.28 / 4.4.18 ✓
-
-**19.09.2026.** Из группы: «связь с ключами работает. Есть неприятный момент:
-если на одной ноде включено шифрование, она перестаёт видеть общий
-незашифрованный чат».
-
-Поведение было задумано намеренно (запись 71): рация с ключом не слушает
-открытое, иначе одна рация без ключа сводит шифрование на нет. Но выбор должен
-принадлежать человеку: кому-то нужен и общий чат, и свои под ключом.
-
-**Сделано:** переключатель в настройках, по умолчанию выключен. Когда включён,
-открытые сообщения видны и помечаются замком — защищённое и незащищённое не
-должны выглядеть одинаково. Рация сообщает телефону отдельным байтом, было ли
-сообщение зашифровано; старые прошивки его не шлют, и тогда пометки нет.
-
-Настройка хранится в рации, а не в телефоне: она о том, что рация принимает из
-эфира.
-
-**Стенд:** по умолчанию открытое отбрасывается, после включения принимается,
-шифрованное принимается всегда; прогон 17 из 17.
-
-### 78. Очистка истории чата — приложение 4.4.19 ✓
-
-**20.09.2026.** Из группы: «не хватает кнопки очистить историю чата».
-
-Кнопка поставлена в самом чате, в строке фильтра, а не в настройках: её ищут
-там, где читают переписку. Подтверждение обязательно и называет число
-сообщений — удалённое не вернуть.
-
-В тексте подтверждения прямо сказано, что переписка хранится только на этом
-телефоне и у собеседников копии останутся: человек должен понимать, что
-чистит у себя, а не у всех.
-
-**Не проверено глазами.** На стендовом телефоне висит системное предупреждение
-об установке, которое должен нажать человек; версия там осталась 4.4.13. Сборка
-проходит, разметка и обработчик на месте.
-
-### 79. Версия прошивки не доходила до телефона — 4.4.29 / 4.4.20 ✓
-
-**21.09.2026.** Экран стендового телефона снова стал доступен, и первое же
-включение показало то, чего не видно в коде: приложение писало «прошивка не
-сообщает версию (старее 4.4.22)», хотя на рации стояла 4.4.28.
-
-**Причина.** Рация отправляла версию и состояние ключа двумя уведомлениями
-подряд. Стек BLE второе принимал, первое терялось — до телефона доходило
-только состояние ключа. Разнёс отправку по времени: версия через полторы
-секунды после подключения, ключ через две с небольшим. В журнале приложения
-появилось «Прошивка рации: 4.4.28».
-
-**Заодно** убран дубль: строка «Устройство» повторяла версии приложения и
-прошивки, которые накануне вынесены отдельными строками.
-
-**Проверено глазами** — то, ради чего и стоило дождаться телефона: кнопка
-очистки чата на месте, подтверждение называет точное число («Удалено будет
-125»), после очистки история пуста и остаётся пустой после перезапуска.
-Раздел шифрования и переключатель «слышать открытый эфир» на месте.
-
-**Отдельная находка.** Установки APK срывались не из-за человека: на телефоне
-стояла отладочная сборка, а ставилась подписанная — Android отказывает при
-разных подписях. Выглядело это как «подтверждение не нажали».
-
-### 80. «Сменить канал у всех» и пометка «без шифра» — 4.4.30 / 4.4.21 ✓
-
-**21.09.2026.** Две жалобы из группы, обе про то, что кнопка «делает вид».
-
-**Кнопка «сменить канал у всех» молчала.** В приложении выбор канала сразу
-переводит свою рацию, и человек жмёт «сменить у всех», уже стоя на нужном
-канале. А прошивка в этот момент выходила из `broadcastChannelSet` по условию
-`newChannel == currentChannel` — команда в эфир не уходила вовсе. Теперь совпадение
-канала не отменяет рассылку: уходит команда, не планируется только собственный
-переход (`alreadyHere`). То же исправлено в ретрансляторе. В приложении кнопка
-открывает отдельный список каналов с пометкой «(сейчас)», а не переиспользует
-текущий выбор.
-
-**Замок у открытых сообщений читался наоборот.** 🔓 рядом с сообщением половина
-понимала как «защищено». Заменено словами: «без шифра». Проверено на живом
-телефоне — открытое сообщение приходит со строкой «11:16 −29dBm без шифра»,
-зашифрованное с той же парой раций — просто «11:18 −29dBm».
-
-**Ложная тревога.** Перед этим казалось, что открытое сообщение рация принимает,
-а приложение его не показывает. Оказалось, проверочный текст слался на адрес
-`FFFF`, а широковещательный адрес в протоколе — `0000`: пакет честно
-отбрасывался как чужой. Ошибка была в проверке, а не в прошивке.
-
-**Стенд:** 17/17 (ping, текст, голос 100/100, каналы, стабильность).
-
-### 81. Бот убран: группу читаем от своего имени — 22.09.2026 ✓
-
-**Как было.** С 15.09.2026 переписку группы читал собственный бот: на сервере
-сайта круглосуточно работал `meshtrx-tgbot` — длинный опрос Telegram, SQLite с
-перепиской и MCP-сервер, который Claude Code поднимал по ssh. Всё держалось на
-одном ограничении Bot API: `getUpdates` хранит непрочитанное около суток,
-поэтому демон обязан был работать всегда, а значит жить на сервере.
-
-**Почему ушли.** В соседнем проекте та же задача решена без сервера:
-пользовательский клиент MTProto (Telethon) от личного аккаунта. История группы
-доступна за любой срок, поэтому непрерывно работающий процесс не нужен вовсе —
-лента поднимается на время сессии и гаснет вместе с ней. Заодно отпадают три
-вещи, каждая из которых уже отнимала время: токен бота на чужой машине,
-подбор живого адреса `api.telegram.org` из России и молчаливая потеря
-сообщений, когда два процесса делят один длинный опрос.
-
-**Что стало.** Инструмент `~/.meshtrx-tg/tg-watch.py` — вне репозитория:
-файл сессии это полный доступ к аккаунту, а репозиторий публичный. Чтение —
-`pull`, лента в сессии — `watch-feed.sh` раз в 90 секунд, отправка — `send`
-с текстом из файла, каждое отправленное пишется в `sent.jsonl`.
-
-**Что потеряли осознанно.** Команда `/ask` и поиск ботом по документации. Люди
-задают вопросы обычным сообщением, документация читается прямо из репозитория —
-а отвечал на `/ask` всё равно не бот, а агент.
-
-**Сообщения теперь уходят от имени владельца,** а не от бота. Это и было целью:
-в маленькой группе разговор с живым человеком честнее, чем с ботом, за которым
-стоит тот же человек. Цена — ошибка в тексте выглядит как его ошибка, поэтому
-текст берётся из файла, а не из строки оболочки, и всё отправленное журналится.
-
-**Сервер вычищен целиком:** сервис, юнит, `/opt/meshtrx` (717 МБ), пользователь
-`meshtrx` и запись маршрута в `/etc/hosts`. Сайт на той же машине не затронут.
-
-### 82. Уведомления о сообщениях — 4.4.31 / 4.4.22 ✓
-
-**22.09.2026.** Просьба из группы: «что насчёт системных уведомлений о новых
-сообщениях из личных чатов или даже всех». Случай очевидный — рация ловит
-сообщение, когда телефон в кармане, и узнать об этом было нельзя.
-
-**Чего не хватало в прошивке.** Телефон не мог отличить личное сообщение от
-общего: в BLE-пакете `RECV_MESSAGE` никогда не передавался адрес получателя —
-только текст, отправитель и RSSI. Рация проверяла адрес сама и молча решала,
-показывать ли пакет, а телефону результат проверки не сообщала. Добавлен
-признак «адресовано нам» последним байтом; заодно исправлен буфер, которому
-при тексте в 85 символов не хватало одного байта.
-
-**Как сделано в приложении.** Два канала уведомлений: личные — с высокой
-важностью и звуком, общий чат — обычной и тихо. Разделение именно каналами, а
-не полями уведомления: в Android важность задаётся каналу, и человек может
-потом настроить каждый по-своему средствами системы.
-
-Уведомление не показывается, пока приложение открыто: сообщать о том, что и так
-на экране, — шум. Для этого в состояние добавлен признак видимости, который
-выставляет главный экран.
-
-Номер уведомления свой у каждого отправителя и отдельно у личного и общего:
-иначе тихое сообщение в общий чат затирало личное от того же человека, что и
-обнаружилось на первой проверке — второе уведомление просто заменило первое.
-
-**Настройка** — «обо всех» (по умолчанию), «только о личных», «не уведомлять».
-Телефонная, на рацию не уходит, поэтому сохраняется сразу, без «Применить».
-
-**Проверено на живом телефоне,** все три режима: при открытом приложении
-уведомлений нет; в свёрнутом приходят два разных — «TX-C4C8 — лично вам» со
-звуком и «TX-C4C8 — в общий чат» тихо; в режиме «только о личных» общее
-молчит; в «не уведомлять» молчат оба. Стенд 17/17.
-
-### 83. Сообщения без телефона и честная галочка; Bluetooth в шторке — 4.4.32 / 4.4.23 ✓
-
-**13.10.2026.** Две жалобы из группы (zloynub, 10.10).
-
-**«Галочка есть, а сообщения нет».** Рация адресата подтверждала по эфиру любое
-принятое адресное сообщение, не глядя, подключён ли к ней телефон. Без телефона
-текст уходил в `bleSendNotify`, тот возвращал false, и сообщение пропадало, а
-отправитель видел «доставлено». Буфера входящих не было вовсе.
-
-Сделано:
-- `inbox.cpp` — кольцевой буфер записей переменной длины (короткое сообщение
-  занимает столько, сколько в нём текста). На V3 8 КБ в общей куче (~200
-  сообщений), на V4 128 КБ в PSRAM. Кончилось место — вытесняются самые старые.
-- Пока телефона нет или он ещё ничего не сказал в этом соединении, входящие идут
-  в буфер; пока буфер не пуст — новые тоже туда, чтобы не перепутать порядок.
-  Отдаются через 3 с после подключения, после версии и ключа, по одному с паузой
-  150 мс. К пакету `RECV_MESSAGE` дописан возраст в секундах (4 байта) — в чате
-  стоит время приёма, а не время подключения. Старое приложение хвост не читает.
-- **Готовность телефона — не по PIN.** Знакомую рацию приложение при
-  переподключении PIN не спрашивает, и `bleLinkAuthorized` остаётся false
-  навсегда. Признак — `blePhoneSpoke`: телефон прислал хоть одну команду.
-- LoRa `TEXT_ACK` получил восьмой байт `status`: 0 — отдано на телефон, 1 —
-  принято нодой, ждёт в буфере. 7-байтовый ACK старой прошивки читается как
-  «доставлено». BLE `MESSAGE_ACK` — третий байт с тем же смыслом.
-- Убран лишний `MESSAGE_ACK`, который рация-получатель слала своему телефону с
-  номером *принятого* сообщения: телефон находил по нему *своё* исходящее с тем же
-  номером и ставил ему галочку.
-
-В приложении новый статус `ACCEPTED` — «✓ принято нодой» янтарным: словами, а не
-второй галочкой, она обещала бы больше, чем случилось. Повторы на нём
-прекращаются — рация адресата сообщение уже держит.
-
-**Bluetooth в шторке.** Приложение не следило за адаптером и узнавало о разрыве
-только от GATT, а при выключении из шторки Android этот колбэк часто не шлёт.
-Плюс несколько мест, где статус застревал на «соединение»: таймаут требовал
-живой `bluetoothGatt` (при выключенном адаптере `connectGatt` даёт null),
-`autoConnect` выходил по `return` после CONNECTING, при неверном PIN
-`disconnect()` не сообщал о разрыве. Теперь: приёмник `ACTION_STATE_CHANGED`
-(выключили — `dropLink`, включили — переподключение через 1,5 с), единая
-`dropLink()` с одним `onDisconnected` на соединение, колбэки от прежнего GATT
-игнорируются, отправка текста проверяет результат записи.
-
-**Заодно — давняя ошибка сохранения.** `saveMessages()` звался сразу после
-`postValue` и сохранял ещё старый список: после перезапуска галочки
-откатывались к ⏳, а только что пришедшее могло не сохраниться. Список теперь
-передаётся явно.
-
-**Правки с Mac 24.09** (красное «без шифра», время, AGC) вышли в APK под старым
-номером 4.4.22 — файл на сайте был просто заменён, и у кого 4.4.22 уже стоял,
-приложение об обновлении не говорило. Они вошли в журнал выпуска 4.4.23.
-
-**Проверено.** Новый `test_inbox.py` (эмулятор телефона по BLE): без телефона —
-«принято нодой» и 3 записи в буфере; после подключения все три пришли по
-порядку с возрастом 21–23 с, буфер пуст; с телефоном — «доставлено» без
-возраста. 10/10. Живой телефон: блок `phone` 16/16, в чате «✓ принято нодой»,
-после перезапуска приложения отметка сохранилась. Bluetooth плиткой в шторке:
-выключили — «Отключено» сразу, поле ввода неактивно; включили — переподключение
-через 2 с без нажатий. Полный стенд 66/68: «канал в рабочем окне» (платы рядом)
-и «84 символа» — плата приняла все 84, обрезалась строка отчёта в USB CDC V4.
-
-**Стенд:** `ttyUSB0` — V3 (`heltec_v3_dev`), `ttyACM0` — V4.3 (`heltec_v43_dev`).
-Сборка V3 на V4.3 заливается без ошибок, но плата потом молчит в консоли.
-
-**iOS** третий байт подтверждения и возраст пока не читает: показывает
-«доставлено», как раньше, и время подключения.
-
-### 84. iOS: сообщения с iPhone не доходили; «принято нодой» — iOS 1.0.1 ✓
-
-**13.10.2026.** Взялись за поддержку «принято нодой» на iPhone — и выяснилось,
-что адресные сообщения с iPhone не работали вообще. Пакет уходил без адреса
-(рация брала за адрес первые два байта текста), окна выбора получателя не было,
-подтверждения доставки не обрабатывались, признаки шифрования и «лично нам»
-читались с чужих байтов, keepalive не доходил до прошивки — соединение без PIN
-рвалось через минуту. Всё исправлено, подробности в `ios/DEV_LOG.md`.
-
-Впервые iOS собирается удалённо: с Linux по SSH на Mac
-(`~/bin/meshtrx-ios.sh`), там же установка на iPhone и сборка IPA. Проверено
-на живом iPhone 11 и рациях стенда.
-
-### 85. Голос на iPhone и сигнал конца передачи — 4.4.33 / 4.4.24 / iOS 1.0.2 ✓
-
-**13.10.2026.** Сверка экранов iOS и Android (см. `ios/DEV_LOG.md`) и затем
-живая проверка голоса iPhone ↔ Android на стенде, iPhone собирается по SSH на Mac.
-
-**Почему на iPhone не было голоса совсем** — нашлось по слоям, каждый закрывал
-следующий:
-1. Пакет 8 кадров / 64 байта вместо 4 / 32, приём ждал 68 байт вместо 36.
-2. Воспроизведение жило в движке микрофона — без PTT звучать было негде.
-3. Срез `Data` в декодере ронял приложение на приёме записи.
-4. `codec2_create(3200)` — передавался битрейт вместо номера режима (0).
-5. **Главное:** в `project.pbxproj` стояло `CODEC2_MODE_EN_DEFAULT=0` без
-   включения 3200 — `codec2_create` возвращал NULL при любом режиме. Нашлось
-   так: та же библиотека на Linux/macOS создавала кодек, а на iPhone нет;
-   разница — только в флагах сборки. Журнал iPhone через
-   `devicectl … --console` + `print` (NSLog туда не идёт).
-
-**Обрыв конца фразы с iPhone** — вход звука iOS запаздывает на 100–200 мс, а
-микрофон выключался сразу; плюс закодированные кадры отбрасывались проверкой
-«кнопка ещё нажата». Микрофон дописывает 0,25 с после отпускания.
-
-**Тон конца передачи не доходил** — ошибка прошивки, не iPhone: `pttStop` слал
-PTT_END напрямую и **открытым**, рация с ключом и без «слышать открытый эфир»
-его выбрасывала. Касалось и Android ↔ Android с ключом. Теперь через очередь
-речи: зашифрован и после последних кадров (4.4.33).
-
-**Громкость и хрип** (обе платформы): громкость приёма — мягкое насыщение
-(tanh) вместо умножения с обрезанием; AGC микрофона 4000 вместо 8000 (пики
-речи обрезались до кодека); личная PTT-запись Android выравнивается по
-громкости (была в 5–7 раз тише) и получила тон в конце; iOS — режим звука
-`.default` и громкий динамик явно.
-
-Проверено на слух владельцем: общий канал и личные записи в обе стороны,
-фраза целиком, тон в конце.
-
-### 86. Русский текст обрезался молча; падение при повторном открытии — Android 4.4.25 ✓
-
-**13.10.2026.** Поле сообщения ограничивало 84 **символа**, а прошивка берёт
-84 **байта** UTF-8: русская буква — два байта, и всё после ~42-й буквы рация
-молча отбрасывала. Теперь фильтр ввода считает байты (вставка обрезается по
-целым символам), рядом счётчик остатка, как на iPhone.
-
-Попутно: приложение падало при повторном открытии поверх открытого —
-`lastRxDeviceId.observe(viewLifecycleOwner) { _ -> }`: пустая лямбда — один
-общий объект, и при двух экранах голоса LiveData бросала «Cannot add the same
-observer with different lifecycles». Подписчик ничего не делал — убран.
-
-Проверено на телефоне: 90 латинских букв → в поле 84, счётчик 0; двойной
-запуск — приложение живо.
-
-### 87. Падение при первом запуске на Android 14+ — Android 4.4.26 ✓
-
-**19.10.2026.** RuStore отклонил 4.4.25: «не запускается» (Samsung A15 на
-Android 16, Vivo V27e на Android 15). Причина: MainActivity сразу вызывала
-`startForegroundService`, а служба — `startForeground(CONNECTED_DEVICE)`, пока
-окно разрешений ещё открыто. При targetSdk 34 Android 14+ требует для этого
-типа службы уже выданного BLUETOOTH_CONNECT/SCAN и бросает SecurityException.
-У нас не проявлялось: на телефонах стенда разрешения давно выданы.
-
-Теперь служба сразу только привязывается к экрану, а в фоновый режим уходит,
-когда Bluetooth разрешён (`goForeground()` в onCreate/onStartCommand, вызов из
-onRequestPermissionsResult). Без разрешения поиск рации не падает, а пишет
-«разрешите Bluetooth в настройках».
-
-Проверено на чистом эмуляторе Android 15: падение 4.4.25 повторено; 4.4.26 —
-отказ во всех разрешениях и 1500 случайных нажатий без падений; «Разрешить» в
-окне → служба в фоне (connectedDevice).
-
-### 88. Платы V3 на 433 МГц — прошивка 4.4.34 / Android 4.4.27
-
-**24.10.2026.** В группе есть желающий проверить MeshTRX на четырёх Heltec V3
-в исполнении 433 МГц. Отдельная сборка `heltec_wifi_lora_32_V3_433`
-(`-DBAND_433`): диапазон LPD 433,075–434,79 МГц, 5 каналов 433,225 + n×0,300
-МГц по 250 кГц, мощность не выше 10 дБм. Сетка задаётся в `lora_radio.h`
-(`BAND_BASE_KHZ`, `BAND_STEP_KHZ`, `NUM_CHANNELS`, `MAX_TX_POWER_DBM`); жёстко
-прописанные 23 канала и 863,15 убраны и из веб-страницы ретранслятора.
-
-Рация сообщает сетку новой командой `0x3E BAND_INFO` (база кГц, шаг, число
-каналов, мощность) сразу после ответа на запрос версии. Android, iPhone и
-программа для компьютера строят по ней список каналов и предел мощности;
-без ответа (прошивки до 4.4.34) считают 868. Попутно: Android слал запрос
-версии вплотную за запросом настроек, и запись терялась (запись без ответа
-идёт одна за раз) — теперь с паузой 700 мс и с доспросом по keepalive.
-
-Проверено на стенде: обе платы (868-е, на столе) прошиты сборкой 433 — старт
-на 433,225 МГц, 10 дБм; прогон стенда 65/68, три провала разобраны: проверка
-изоляции брала каналы 5 и 6, которых в сетке 433 нет (переведена на 1 и 2),
-два других повторно прошли (19/19). Телефон показывает CH 0 · 433,225 MHz и
-список из пяти каналов. На реальных платах 433 проверяет участник группы.
-iPhone собрать не удалось — Mac был недоступен; код приложения обновлён.
-
-### 89. Голосовые сообщения в общем канале — прошивка 4.4.35 / Android 4.4.28
-
-**25.10.2026.** Алексей из группы попросил голосовые сообщения в чате, которые
-можно переслушать. Они были, но только в личном чате: кнопка 🎤 показывалась
-лишь при выбранном адресате, потому что прошивка принимала файл только на свой
-адрес. В общий канал (где пишут чаще всего) голосовое отправить было нельзя.
-
-Прошивка: файл с адресом 0000 — рассылка всем. Подтверждений нет (ответили бы
-все разом), поэтому файл до 40 чанков (голосовое 10 с — 34) уходит двумя
-проходами, FILE_END дважды; итог телефону — новый статус 6 «разослано». Приёмник
-отдаёт принятое по FILE_END или по таймауту (голос — по первую дыру).
-
-Попутно найдена старая ошибка: отдача принятого файла телефону идёт по 100 байт
-с паузой (20 КБ — ~20 с), и начавшийся за это время новый приём освобождал
-буфер, из которого ещё читали, а в конце освобождался уже новый — файл пропадал,
-возможен и сбой. Теперь отдача забирает буфер себе.
-
-Android/iPhone: кнопка 🎤 и при «Кому: Всем» (если прошивка ≥ 4.4.35), статус
-6 → ↑. Мастер прошивки на сайте: «Стереть плату полностью» — у Рустама (V4.3
-после Meshtastic) телефон подключался и сразу отключался; в группе подтвердили,
-что помогает полное стирание.
-
-Стенд: новая проверка «голосовое всем» в обе стороны 34/34, полный прогон 68/70
-(два провала вызова, при повторе 17/17). С телефона: голосовое в общий канал
-принято второй платой 13/13, входящее голосовое всем видно в чате с ▶.
-Замечено: рация без телефона в режиме экономии принимает части файла с ошибками
-(в тестовом режиме — без) — на деле не влияет, такая рация файлы не хранит.
-
-### 90. Падение на Xiaomi через минуту после сворачивания — Android 4.4.29
-
-**26.10.2026.** Рустам (Redmi Note 12 Pro, Android 13): приложение закрывается
-примерно через минуту после сворачивания. По тексту ошибки из окна сбоя Xiaomi —
-`IllegalStateException: Fragment VoiceFragment not attached` в таймере сводки
-(«слышно N станций», раз в 15 с). Повторено на эмуляторе сменой темы: при
-пересоздании окна MainActivity добавляла все вкладки заново поверх
-восстановленных, таймер старого экрана «Голос» оставался в очереди
-(`view.postDelayed` с отсоединённого view не снимается) и срабатывал на
-уничтоженном фрагменте. HyperOS пересоздаёт окно свёрнутого приложения сама.
-
-Исправлено: вкладки при пересоздании берутся восстановленные (по тегу), таймер
-— на своём Handler с проверкой `isAdded`. Попутно: запись сбоев (CrashLog) с
-предложением отправить отчёт при следующем запуске; карта osmdroid не
-повторяется по вертикали и не отдаляется дальше всего мира.
-
-Проверено на эмуляторе API 35: старая 4.4.28 падает тем же текстом через ~15 с
-после смены темы; 4.4.29 — три пересоздания окна и 800 случайных нажатий без
-падений, вкладка после пересоздания та же.
-
-### 91. Мощность «сбрасывается на 14» — Android 4.4.30
-
-**26.10.2026.** Рустам: мощность выше 14 дБм не держится. Экран настроек не
-читал значения из рации: ползунок мощности открывался с 14 из разметки, Duty
-Cycle — выключенным, маяк — «5 мин», а «Применить и сохранить» отправляло всё
-это в рацию. Теперь ответ на запрос настроек разбирается в ServiceState
-(deviceTxPower, deviceDutyCycle, deviceBeaconSec), экран выставляет их только
-при смене значения (опрос раз в 15 с не перебивает ползунок под пальцем), после
-прихода сетки мощность выставляется заново. Предел по умолчанию до BAND_INFO —
-28 дБм, иначе V4 со старыми прошивками теряли мощность выше 22. То же в iOS
-(не собрано: Mac недоступен).
-
-Проверено на телефоне стенда: мощность 20 дБм, выставленная консолью в рации,
-видна в приложении после переподключения.
-
-### 92. Новое оформление — Android 4.4.31
-
-**27.10.2026.** Новый знак (телефон, плата «RX», «T»-антенна) и цвета: основная
-тема сине-жёлтая, дополнительная — «Хаки» (Настройки → «Оформление»). Цвета
-заданы ролями `?attr/mtx_*` в двух темах, `Colors` переключает их при запуске
-окна. Скругления 14dp, кнопка «Говорить» жёлтая (в «Хаки» — охра) в виде
-стеклянной кнопки: ободок, светлый диск с окантовкой, блик. Новая иконка
-(адаптивная, `mipmap-anydpi-v26`) и заставка: знак, «MeshTRX», подпись, без
-камуфляжа.
-
-Проверено на телефоне стенда и эмуляторе в обеих темах.
-
-### 93. Счётчики непрочитанного — Android 4.4.32
-
-**27.10.2026.** Просьба из группы: видеть, сколько сообщений и вызовов
-пропущено. На вкладке «Чат» — число входящих (текст и голосовые), пришедших,
-пока чат не был на экране; на «PTT» — пропущенные вызовы: вызов кончился
-(рация прислала TIMEOUT/CANCELLED или экран вызова отсчитал 30 с), а его не
-приняли и не отклонили. Один вызов не считается дважды (ключ отправитель +
-номер + время). Счётчик сбрасывается при открытии вкладки, пересоздание окна
-его не трогает.
-
-Проверено на стенде: два сообщения с C4C8 → «2» на «Чате», открыли чат — 0;
-общий вызов без ответа → «1» на «PTT», открыли — 0.
-
-### 94. Адресный PTT: «не доставлено», хотя дошло, и прошлое вместо нового — Android 4.4.33, прошивка 4.4.36
-
-**28.10.2026.** Артём: адресная передача кнопкой «Говорить» иногда пишет «не
-доставлено», хотя собеседник слышал; иногда не доходит; однажды собеседнику
-пришло прошлое сообщение вместо нового. Две причины.
-
-Приложение ждало итога ровно 15 с (VoiceFragment), а служба и рация — до
-таймаута файла; с переспросами доставка дольше, и на экране был красный
-статус. Теперь ждём DONE/FAILED до 2 мин, кнопку возвращаем через 15 с.
-
-Прошивка: в FILE_START номер сессии, размер, имя и отправитель переписывались
-до проверки «занято». Если приёмник ещё ждал хвост прошлой передачи, а
-отправитель уже сдался и начал новую, новые чанки ложились в старый буфер со
-старой битовой картой — телефону уходила смесь, в основном прошлая запись.
-Теперь при «занято» ничего не трогаем; новая сессия того же отправителя
-закрывает зависшую прежнюю; приём не затирает файл, ещё не отданный телефону.
-
-Стенд (оба на 4.4.36): файлы всех типов и размеров в обе стороны, рассылка
-всем, досылка при 10/25/40% потерь — 24/24 и 27/27, четыре прогона.
-
-### 95. Ключ шифрования применён, а приложение пишет «эфир открыт» — прошивка 4.4.37, Android 4.4.34, iOS 1.0.5
-
-**01.11.2026.** Участник группы задал одинаковое кодовое слово на двух рациях,
-нажал «Применить ключ» — фраза ушла из поля, но строка осталась оранжевой
-«Эфир открыт», отпечатка не было. Он решил, что ключ не работает.
-
-На стенде повторилось: рация вывела ключ (E500 за 2,9 с) и сразу перестала
-отдавать открытый эфир — рация без ключа писала «пакет не расшифрован», — но
-ответ KEY_STATE, посланный прямо из обработчика записи BLE после трёх секунд
-вывода ключа, до телефона не дошёл. Отпечаток появлялся только после
-переподключения. Теряется не каждый раз: повторная попытка на 4.4.36 прошла.
-
-Прошивка: обработчик записи только запоминает фразу, вывод ключа и ответ —
-в `loop()`. Android и iOS: через 5 с после «Применить ключ» переспрашивают
-состояние ключа (GET_KEY_STATE) — помогает и со старой прошивкой. Десктоп
-переспрашивал и раньше.
-
-Стенд: 4.4.37 + старое приложение — отпечаток сразу; 4.4.36 + новое
-приложение — отпечаток сразу и повторно через 5 с; сборка iOS проходит.
-
-### 96. Рация по кабелю: USB на компьютере и OTG на Android — прошивка 4.4.38, Android 4.4.36, компьютер 1.2.0
-
-**03–05.11.2026.** Просили в группе: Bluetooth плохо держится на части
-телефонов, а с кабелем телефон можно держать в авиарежиме. Протокол тот же,
-что по BLE, но в рамках `0xC1 SLIP(данные+CRC16) 0xC0` по USB-порту рядом с
-журналом прошивки; пустая рамка раз в 5 с, связь живёт 15 с. PIN на кабеле не
-нужен. Пока связь по кабелю жива, плата не объявляет о себе по Bluetooth.
-
-Android — свои драйверы CP2102 (V3) и CDC-ACM (V4) без сторонних библиотек.
-Найдено на стенде: служба смотрела на кабель только при запуске — теперь и при
-каждом открытии окна; выключение Bluetooth гасило статус при живом кабеле.
-
-Компьютер: открытие порта не трогает DTR/RTS — иначе плата перезагружается.
-При выдёргивании V4 во время записи USB-контроллер ноутбука стенда (AMD xHCI
-0000:03:00.3) умер целиком вместе с хабом и Bluetooth; поднимается
-unbind/bind драйвера xhci_hcd.
-
-Стенд: V3 и V4 по OTG на Huawei — текст в обе стороны, голос с телефона;
-рабочие сборки 4.4.38 по USB отвечают версией и настройками.
-
-### 97. Кнопка PTT на ноде и запуск программы для компьютера на старых macOS — прошивка 4.4.39, Android 4.4.37, компьютер 1.2.1
-
-**06–07.11.2026.** В группе просили (Белый Махаон, Twentin Quarantino, Eli
-Nomad) кнопку «Говорить» на самой ноде, чтобы телефон на кабеле лежал в
-кармане. Кнопка замыкает GPIO47 на GND: вывод есть на гребёнке V3 и V4 и на
-плате не занят (у V4 GNSS — 38/39). Нода шлёт телефону 0x3F [1/0], голос пишет
-телефон — в общий канал, как экранная «Говорить» без адресата. Встроенная PRG
-не годится: удержание 3 с выключает ноду. Android: службе добавлен тип
-«микрофон» (с Android 11 без него запись с погасшим экраном запрещена) —
-только когда микрофон уже разрешён, иначе Android 14 закроет приложение.
-Стенд: команда PTTBTN на V3 → телефон по Bluetooth пишет 4 с → V4 принял 47
-пакетов, с погасшим экраном (Android 10) — 49.
-
-Issue #134 (Architeg): программа для компьютера 1.2.0 не запускалась на
-Monterey и Ventura — QtGui из PySide6 6.10+ требует macOS 14.4, Codec2 из
-Homebrew и numpy 2 на Apple M — версию сборочной машины. Для macOS: PySide6
-<6.8, numpy <2, Codec2 из исходников с MACOSX_DEPLOYMENT_TARGET=11.0, шаг
-сборки проверяет каждую библиотеку (в сборке 189 файлов Mach-O, все ≤ 11.0).
-macos-14 GitHub больше не выдаёт — сборка для Apple M на macos-15.
-
-### 98. Настройки сбрасывались при подключении — прошивка 4.4.40, Android 4.4.38
-
-**08–09.11.2026.** Жалоба из группы (ash.FPV): «Beacon», «Список станций» и
-«История файлов» при каждом подключении возвращаются к 5 мин / 60 мин / 30
-дней. Три причины: прошивка в SET_SETTINGS не разбирала beacon_interval
-(приложение слало с самого начала, нода молча пропускала — функция
-beaconSetInterval была, но её никто не вызывал); срок в списке станций и
-срок истории файлов нигде не хранились, а экран при открытии сам записывал
-значения из разметки — и даже после сохранения в prefs экран успевал
-создаться раньше, чем служба их загрузит, и перезаписывал; маяк уходил на
-ноду только по «Применить и сохранить». Теперь маяк уходит сразу при выборе,
-экран читает сохранённое прямо из prefs.
-
-Стенд: 2 ч и 90 дней переживают перезапуск; «15 мин» → нода отвечает
-beacon_interval 900; рабочая 4.4.40 на V4.3 по кабелю — 900 и обратно 300.
-USB-контроллер ноутбука стенда завис второй раз (08.11, во время adb install
-по кабелю) — поднят unbind/bind.
-
-### 99. Кнопка Bluetooth-гарнитуры как PTT — Android 4.4.39
-
-**10–11.11.2026.** Просил Вячеслав Федоров (кнопка гарнитуры, селфи-кнопка,
-тангента Q2L). Сделана кнопка гарнитуры: MediaSession ловит HEADSETHOOK и
-PLAY_PAUSE; гарнитура шлёт короткое нажатие, поэтому переключатель (нажал —
-передача, ещё раз — конец), предел 10 с прежний, сигнал на старте. На время
-передачи — голосовой канал гарнитуры (SCO; Android 12+ setCommunicationDevice,
-раньше startBluetoothSco), AudioEngine пишет с preferredInput. Настройка
-выключена по умолчанию: пока включена, пауза в музыке с гарнитуры не работает.
-Стенд (Android 10, без гарнитуры, нажатие через `media dispatch play-pause`):
-V4 принял 68 пакетов, с погасшим экраном — 74. Микрофон гарнитуры не проверен.
-Тангенты вроде Q2L — свой протокол у каждой модели, не делали.
-
-### 100. Кнопка гарнитуры не останавливала передачу — Android 4.4.40
-
-**11.11.2026.** Вячеслав Федоров, Redmi AirDots 2: с включённым в гарнитуре
-«Аудиоустройством телефона» передача по кнопке начинается, но второе нажатие
-её не гасит — выскакивает Gemini, останавливает только предел 10 с. Без
-этого пункта и с колонкой с кнопками — всё работает. Причина: для микрофона
-гарнитуры включаем SCO, гарнитура уходит в звонковый режим, и кнопка идёт
-телефону как вызов помощника (BVRA), а не AVRCP плей/пауза. Теперь по
-умолчанию микрофон телефона; «Говорить в микрофон гарнитуры» — отдельная
-настройка, выключена.
-
-### 101. Память V3: стеки задач lora и usb — прошивка 4.4.41
-
-**18.11.2026.** Стенд стал ронять проверку «A: память не утекла»: min_heap V3
-46 936 байт при пороге 50 000. Утечки нет — минимум одинаков от прогона к
-прогону и приходится на передачу файла 20 КБ при подключённом телефоне.
-Сравнение на V3 с телефоном (тот же стенд): 4.4.37 — после загрузки 84 132,
-минимум 56 816; 4.4.39 и 4.4.40 — 74 252 и 46 936. Разница 9 880 байт ровно
-от задачи `usb` (4.4.38, связь по кабелю): её стек 8 КБ живёт всегда, даже
-без кабеля. Отсюда и потолок файла на V3: прошивка берёт файл, только если
-после буфера останется 30 КБ, — было ~54 КБ, стало ~44 КБ (в документации 100 КБ).
-
-Стек `lora` 16 → 8 КБ (по стенду занято ~3 КБ, codec2 на ноде не вызывается),
-`usb` 8 → 6 КБ (по кабелю идёт тот же обработчик команд, что по Bluetooth, где
-ему хватает 5 КБ стека NimBLE). В `INFO_TASKS` добавлено поле `usb=` — запас.
-
-**Стенд** (V3 + V4.3, телефон на V3): V3 после загрузки 85 260, минимум за
-прогон 57 944 — проверка памяти проходит; V4.3 116 092. Запас стека: lora
-5 208 из 8 192, usb 5 244 из 6 144 (кабельную связь стенд не гоняет), паник и
-перезагрузок нет. 68/71: «голосовое B→всем», «без дублей» и «файл под встречным
-трафиком» падают в первом прогоне сразу после прошивки B и проходят при повторе
-(28/28) — так же и на неизменённой 4.4.40, к стекам не относится, не разобрано.
-
-**Выпуск 4.4.41.** Приложение остаётся 4.4.40. Прошивки собраны на ноутбуке
-стенда (pioarduino 55.03.311, Arduino 3.3.7 / IDF 5.5.0 — та же платформа, что
-у прошлых выпусков; размеры файлов совпадают с 4.4.40 до сотен байт). На
-dev-VPS `platform = …/stable` разрешилась в 55.03.312 (Arduino 3.3.12 / IDF
-5.5.5), и прошивка там выходит на 37 КБ меньше — для выпуска её не брали,
-платформу в platformio.ini стоит закрепить отдельно. Выпускные V3 и V4.3 на
-стенде: V3 загрузилась, телефон подключился и видит «Прошивка рации: 4.4.41».
-В руководстве и README потолок файла теперь по платам: V3 ~55 КБ, V4 ~85 КБ.
-
-### 102. Разработка с VPS: стенд по сети, закреплённая платформа
-
-**18.11.2026.** Проект ведётся на dev-VPS, ноутбук только держит железо: две
-платы и телефон. Порты плат приходят на VPS через ssh-туннель по RFC2217
-(`esp_rfc2217_server` на ноутбуке, только 127.0.0.1), adb-сервер телефона —
-тем же туннелем. Стенд принимает адреса `rfc2217://` (`MESHTRX_BENCH_PORTS`,
-`serial_for_url`); для сетевого порта DTR/RTS опускаются до открытия — с
-поднятыми RTS V3 висит в сбросе. Прошивать по RFC2217 при ~100 мс до ноутбука
-не вышло: esptool не меняет скорость, V4.3 без VID/PID не уходит в загрузчик —
-готовый .bin прошивается esptool'ом на самом ноутбуке. APK собирается на VPS
-(SDK, NDK 26.1, JDK 21) и ставится на телефон стенда.
-
-Платформа закреплена: `stable` на VPS разрешилась в 55.03.312 (Arduino 3.3.12 /
-IDF 5.5.5), прошивка выходила на 37 КБ меньше выпусков. Выпуски собраны на
-55.03.37 с Arduino 3.3.7 / IDF 5.5.0; PlatformIO при смене платформы не меняет
-уже скачанный фреймворк, поэтому он указан явно в `platform_packages`. Сборка
-на VPS теперь того же размера, что 4.4.41, до байта (разница в 70 байтах — время
-сборки и хэш ELF).
-
-**Стенд с VPS:** 69/71, память V3 57 944, перезагрузок нет. «Файл под встречным
-трафиком» — прежний провал первого прогона после прошивки. «Broadcast доставлен»
-19/20 дважды подряд — и при чтении обеих плат прямо на ноутбуке тоже 19/20:
-V4.3 теряет строки в выводе USB (целые строки пропадают, бывают склейки
-`len=7EVT TEXT_STORED`), когда событий много подряд. Пакеты при этом приняты —
-это вывод, а не эфир. Не разобрано; стоит проверить, не задевает ли это связь
-по кабелю с телефоном на V4.3 — она идёт тем же USB.
-
-### 103. V4: потери в USB — драйвер HWCDC Arduino 3.3.7, V4 переведены на 3.3.12
-
-**18.11.2026.** Разобраны потери строк V4.3 из записи 102. Виноват не стенд и
-не эфир, а драйвер встроенного USB ESP32-S3 (HWCDC) в Arduino 3.3.7: когда в
-порт пишут с ядра 0, а прерывание USB обслуживается на ядре 1, часть байтов
-теряется посреди строки. `Serial.write` при этом возвращает полный размер —
-снаружи ошибку не видно. Ядро 0 — это задача радио, она и печатает принятые
-пакеты, и отдаёт кадры в кабельную связь (`usbLinkSend`).
-
-Проверка временной командой консоли (пачка из 200 строк, чтение прямо на
-ноутбуке, 3.3.7): с ядра 1 — 200/200, две задачи на ядре 1 — 200/200, с ядра 0 —
-134–145, ядро 0 + ядро 1 — 158–178; паузы 2–10 мс между строками почти убирают
-потери. На 3.3.12 все варианты — 200/200. Кабельная связь (A шлёт `TX AUDIO 100
-80`, кадры B разбираются на хосте): на 3.3.7 — 96, 99 и 100 голосовых кадров из
-100, на 3.3.12 — 300/300. Битых CRC нет: кадры пропадают целиком, то есть
-телефон или компьютер на кабеле с V4 молча теряли часть голоса и сообщений.
-
-В апстриме исправлено в 3.3.9 — arduino-esp32 #12606 «fix(hwcdc): fix glitches
-in writing»; по описанию там же устранено вечное зависание передачи в USB.
-
-Касается только плат с `ARDUINO_USB_CDC_ON_BOOT=1` — V4 (4.2 и 4.3). V3 говорит
-через CP2102, у него обычный UART. Переводить всех на 3.3.12 дорого: фреймворк
-забирает ~7,4 КБ RAM, у V3 свободно стало 77 832 вместо 85 260, минимум 50 540
-вместо 57 944 (порог стенда 50 000) — предел файла вернулся бы к ~48 КБ, а
-4.4.41 только что поднял его до ~55 КБ. Поэтому в `platformio.ini` у V4 своя
-платформа: `platform_v4` = 55.03.312 + Arduino 3.3.12 / IDF 5.5.5, все V3 — по-
-прежнему 55.03.37 + 3.3.7. У V4 есть PSRAM, минимум кучи 108 616 — запас большой.
-
-**Проверка после перевода** (V3 — dev на 3.3.7, V4.3 — dev на 3.3.12, стенд с
-VPS): 71/71, «broadcast доставлен» прошёл; V3 heap 85 616, min_heap 57 944 — как
-у 4.4.41; V4.3 min_heap 108 632. Кабельная связь — 100/100 голосовых кадров в
-каждом прогоне, битых CRC нет. Выпускная сборка V3 совпадает с 4.4.41 по размеру
-(1 400 384). PlatformIO держит один экземпляр фреймворка, поэтому при чередовании
-сборок V3 и V4 он каждый раз переустанавливается — медленно, но верно.
-
-### 104. Предел тока усилителя SX1262: 60 → 140 мА — прошивка 4.4.42
-
-**19.11.2026.** Пользователь V3 (suso) написал в группе: при одинаковых 20 дБм,
-частоте, BW 250, SF7, CR 4/5 Meshtastic мощнее «более чем в 5 раз». Причина у
-нас: RadioLib 6.6 в `begin()` ставит предел тока усилителя (OCP) 60 мА, а мы его
-не меняли. На 20–22 дБм SX1262 берёт больше 100 мА, при 60 мА срабатывает
-защита, и мощность выходит примерно на 7 дБ ниже заданной — это и есть «в 5 раз».
-Meshtastic ставит 140 мА. Теперь и мы: `setCurrentLimit(LORA_CURRENT_LIMIT_MA)`
-сразу после `begin()`; `setOutputPower()` значение сохраняет (читает регистр OCP
-и пишет обратно). Касается всех плат; у V4 SX1262 раскачивает внешний усилитель,
-там потеря, видимо, меньше.
-
-Стенд: `RADIO` теперь отдаёт `ocp=`, добавлена проверка «предел тока усилителя
-140 мА» для обеих плат — 140/140. Прогон 72/73: «broadcast доставлен» 19/20, но
-это эфир, а не USB: MSG-002 ушёл с A ровно когда B передавал свой маяк (полудуплекс).
-Мощность на стенде не измерить — платы рядом и работают на −9 дБм, где предел тока
-ни на что не влияет; подтверждение — у пользователя с прибором.
-
-**Выпуск 4.4.42** (19.11.2026, приложение остаётся 4.4.40): записи 103 и 104.
-V3 и V3 433 собраны на 3.3.7 (1 400 480 / 1 400 496), V4 и V4.3 — на 3.3.12
-(обе по 1 360 000 — совпадение выравнивания, образы разные). Обе выпускные
-прошивки поставлены на стенд и загрузились. Прошивается только приложение с
-0x10000: загрузчик от IDF 5.5.0 на месте, и плата B на новом приложении работает
-— на стенде было так же. Потолок файла на V4 теперь ~78 КБ вместо ~85 (свободно
-108 936 после загрузки против ~116 000): руководство поправлено, V3 — прежние ~55 КБ.
-
-## Спецификация
-
-- `MESHTRX_SPEC.md` v2.0 — полная техническая спецификация
-- `MESHTRX_DESIGN_SPEC.md` — дизайн UI/UX (тёмная тактическая тема)
-- `MESHTRX_DESIGN_SPEC.md` — дизайн UI/UX (тёмная тактическая тема)
+**What didn't work.** Reproducing the truncation on the bench: re-requests complete the file
+even with 55% loss of all packets, and at 85% the transfer doesn't finalize. The case
+"arrived, but with gaps" doesn't happen with boards half a meter apart — it lives specifically on
+the repeater. No regressions: files, voice, recovery — 26 checks of 26.
+
+Firmware 4.4.11, the app stays at 4.4.7.
+
+### 59. App 4.4.8 — the cross stopped lying about delivery — DONE ✓
+
+**07.09.2026.** From the group, while measuring range alone: "delivery isn't always
+detected correctly. It says it didn't arrive, but it did. That's why I didn't go
+far today".
+
+**Cause.** The app waited two seconds per attempt for a confirmation, made three
+attempts and drew the "not delivered" cross. But it only knows that it didn't get
+a reply: the message could have arrived, and the confirmation could have been lost — it
+comes back through the same half-duplex channel, and through a repeater the round trip is twice
+as long. Meanwhile the retries went out on top of the reply that hadn't arrived yet, occupying that
+very channel.
+
+**Fix.** The pauses grow: 3, 5, 8 seconds. When they're exhausted — a separate
+state "sent, no reply" (↑); the cross is kept for a real send failure.
+A late confirmation sets the check mark retroactively — previously it was ignored,
+because it looked for messages only in the "waiting" state.
+
+**Verified on the bench with a phone:** the recipient moved to another channel — "↑" after
+15 s instead of a cross; the recipient on its own channel — a check mark after 4 s.
+
+App 4.4.8, `versionCode` 53, the same signature. The firmware stays at 4.4.11.
+
+### 60. Finding a free channel — firmware 4.4.12, app 4.4.9 — DONE ✓
+
+**09.09.2026.** Range measurements showed that voice gives up before text, and
+one of the likely causes was a busy channel: 868 MHz in a city is shared by intercoms,
+weather stations, meters, alarms. There was no way to check this — the channel was chosen
+at random.
+
+**What was done.** `loraScanChannels()` goes through all 23 channels and measures the
+air level (`getRSSI(false)` — noise, not a packet). The level is taken as the
+loudest sample of a series, not the average: interference rarely holds steady, and by the average
+a channel that looks quiet may turn out unusable. A `SCAN` command in the bench console,
+command `0x34` over Bluetooth with a `0x35` reply, a "Find a free channel" button in
+the app settings — the three quietest channels with levels, the noisiest for
+comparison and a reminder to change the channel on all devices, including the repeater.
+
+**Measured on the desk:** the quietest were CH 20 and CH 22 (−108 dBm), the noisiest CH 3
+(−93). A fifteen decibel difference — interference is visible and measurable.
+
+Receive is interrupted during the scan (there's one radio), so it's an action on
+a person's command, not a background task. No regressions: text, voice, channel
+changes — 17 checks of 17.
+
+Firmware 4.4.12 and app 4.4.9 work only as a pair: the radio does the scanning.
+
+### 61. Changing the channel over the air — the whole group at once — DONE ✓
+
+**10.09.2026.** Finding a free channel shows where to move, but
+everyone has to move at once: a radio left on the old channel
+disappears for the group. Going around every device by hand isn't always possible — some radios are
+in other people's pockets at that moment, and the repeater may be on a roof.
+
+**What was done.** A `PKT_TYPE_CHANNEL_SET` (0xE7) packet: the new channel and the switch
+delay. The command goes as three copies in a row — a single packet in half-duplex
+is easily lost, and the cost of losing it here is high. Everyone who heard it, including
+the repeater, switches simultaneously after 10 seconds; the sender leaves
+last, while the command can still be repeated.
+
+**Return for stragglers.** A node that moved to the new channel and heard
+no one there for two minutes returns to the old one on its own. So that "no one can be heard" doesn't
+mean "everyone is just silent", after the switch each radio checks in three times
+with a beacon, spread out in time. Its own transmission doesn't count as a sign of life —
+for that, reception is separated from the radio's overall activity.
+
+**Control.** A "Change channel for all" button in the app settings (command
+`0x36` over Bluetooth) and a `Set all` button on the repeater page. The command
+`CHALL <channel> [delay]` in the bench console.
+
+**Verified on the bench:** two boards move from 10 to 12 and stay together after
+2.5 minutes; the link on the new channel works; a board that left alone came back
+on its own. The repeater moves with the group and stays on the new channel.
+
+**Two bugs along the way.** Changing the frequency doesn't resume receive — after
+`setFrequency` an explicit `startReceive()` is needed, otherwise the radio goes to the new channel
+deaf. And the channel number in `main.cpp` lives separately from the radio module: the repeater
+switched, but INFO and the phone showed the old channel until this variable started
+being updated.
+
+**The bench was fixed too.** The phone check block assumed that the phone would
+connect to the second board, but the phone chooses the radio itself. When it picked the first one,
+the message went to itself, nothing appeared on the air, and the check
+declared the link broken. Now the recipient is the board the phone
+isn't connected to.
+
+### 62. Channel change: the repeater and the radios stopped drifting apart — 4.4.14 ✓
+
+**10.09.2026, evening of the same day.** From the group after the 4.4.13 release: "the channel changed on the
+nodes, but not on the repeater itself", followed by "changing channels for everyone works
+unreliably".
+
+**One cause for both cases — the return for stragglers.** It's meant for a radio
+that moved to the new channel alone, and measures silence over two minutes. But the group
+may simply be silent: the regular beacon goes out every five minutes. The repeater is silent
+always — it only forwards others' traffic — so it followed the group and two
+minutes later came back, leaving the nodes on the new channel. Reproduced on the bench:
+a command from the repeater, a node moved aside — rollback after 2.3 minutes.
+
+**Fix.** A repeater that broadcast the command from its own page doesn't
+return at all: the person pressed the button deliberately. One that moved on a command from the
+air waits ten minutes. The radio now waits the same. After the switch
+the repeater also checks in with a beacon — without that, a radio that moved to the same place
+thought it was left alone.
+
+**A rejected hypothesis.** I thought radios without a phone were sleeping through the command: intermittent
+receive is designed for a long preamble, and the command went with the normal one. A series of
+six changes on a sleeping radio went through on the old build too — that's not it.
+I kept the long preamble as insurance at range, but no gain was
+measured on the desk.
+
+**Also.** The repeater page shows the planned switch and the
+seconds until it: previously it silently showed the old channel for another ten seconds,
+and that looked like a button that didn't work.
+
+**Verified:** a radio left alone holds for 2.5 minutes (the old
+build left); a "node + repeater" pair together after 2.7 minutes; three
+changes in a row from both sides; main blocks 38/38.
+
+### 63. The repeater's access point turns off when connected to a network — 4.4.15 ✓
+
+**10.09.2026, evening.** From the group: "the repeater doesn't need to be an access
+point, a regular WiFi client is enough, and this way it's broadcasting extra. And WiFi
+does make noise for the node after all. Even at the level of the board's isolation".
+
+Keeping the access point together with the client was decided in entry 57 — for access to the page
+if the network didn't come up. A useful safeguard, but a constantly running transmitter
+next to a receiver is a price that there's no reason to pay.
+
+**What was done.** Connected to a network — the access point turns off, a pure client remains.
+The network has been gone for more than half a minute — the access point comes back: the half-minute delay
+is needed so that a router reboot doesn't bring it up every time. For three minutes after
+saving a new network the access point stays up regardless: the person sets up the network while
+connected to the access point itself and would be kicked off exactly when the page shows
+the new address.
+
+**A small thing noticeable in the log.** Whether a network is saved is now remembered in memory:
+the watchdog asked NVS every five seconds and got "no key".
+
+**Verified:** without a saved network the access point comes up, the page responds,
+the bench's on-air blocks 25 of 25. The "connected to a network — the access point turned off" scenario
+wasn't reproduced on the bench: it needs a real network with a password.
+
+**A run mistake that cost ten minutes:** the first bench run after the changes
+showed no link at all. The cause wasn't the code — the board was left in
+repeater mode from the previous manual check and, naturally, didn't respond
+like a normal radio.
+
+### 64. The WiFi client without a network jammed the repeater's receive — 4.4.16 ✓
+
+**11.09.2026.** The mode split (entry 63) brought a regression: the repeater
+without a saved network started coming up as `WIFI_AP_STA` — an access point plus a client
+that had nowhere to connect. Previously in this case it was a pure access point.
+
+**Measured on the bench.** With the client: voice through the repeater — 0 forwarded
+packets of 20, one lost broadcast out of twenty, 20 checks of 22. Without
+the client: 10 of 20, 20 of 20, 22 of 22. So the idle client
+part was jamming reception — exactly what was written in the group: "WiFi makes noise for the node,
+even at the level of the board's isolation".
+
+**Also.** In the channel list on the page the current channel is marked with the word
+"now": the list shows the person's choice, not the radio's state, and from the
+screenshot that was sent it read as "the repeater is confused about its channel"
+(CH 16 in the list, CH 19 in the table). I checked in a browser: the selection isn't
+overwritten by anything — neither on reload nor on the page's auto-refresh; there was no bug in the
+firmware.
+
+**Lesson.** The regression shipped to production because after the WiFi mode change
+I ran the on-air blocks on a build where the repeater had no saved network,
+and saw 25 of 25 — while the difference shows up specifically in the repeater block with
+voice, which wasn't part of that run.
+
+### 65. The second phrase in a row was lost through the repeater — 4.4.17 ✓
+
+**14.09.2026.** A conversation in the group about a chain of three repeaters on high-rises
+started with a suggestion to "store the IDs of packets already transmitted and not
+repeat them". The repeater has had such a mechanism from the very start — a ring
+cache of 64 entries, key "sender + number + type", a 30-second window. Checking
+showed that the key is unreliable.
+
+**Defect.** The voice packet number reset to zero on every PTT press.
+The second phrase within the repeater's memory window matched the first on all
+key fields and was dropped entirely. Reproduced on the bench with sparse
+packets to exclude half-duplex losses: the first phrase 10 of 10, the second
+five seconds later 0 of 10, all 10 dropped.
+
+**Fix.** The number is continuous, the start of a phrase is determined by the
+PTT_START flag. The voice memory is three seconds instead of thirty: an eight-bit number
+at twelve packets per second wraps around in twenty seconds, and in a long
+conversation a fresh packet would match an old entry. The cache is 128 entries instead of 64.
+
+**Why this doesn't solve the three-repeater problem.** Airtime was calculated
+for SF7 / 250 kHz / 4-7: a 39-byte voice packet takes 53 ms at an 80 ms
+interval. One talking station is 67% of the channel, with one repeater 133%, with
+three 267%. Dedup removes duplicates but doesn't create capacity: three
+repeaters that hear each other won't carry voice on one channel. What's needed is
+zones and a backbone outside the shared channel — over IP between repeaters or with a second
+radio module. This is in the plans.
+
+### 66. Main screen: button down, summary up — 4.4.18 / app 4.4.11 ✓
+
+**15.09.2026.** From the group, with a screenshot of the main screen: "mostly, radios
+are made for the left hand, and the button is on the side, a phone doesn't have that. The call button
+is too high, it's awkward to press, it could be moved lower, and the top could hold the node's
+name, the current channel, whether it's in a group, and whether there's a repeater in the group. The time of
+the last activity with RSSI and dB to the last recipient, or, in
+the case of a repeater — the repeater's level".
+
+**What was done.** The "Talk" button moved down, under the thumb. Screen
+order: summary, receive modes, recent list, who we're talking to, status, button.
+The summary has the number of stations heard, the repeater with its level, and the last activity
+on air with RSSI and SNR. The "a minute ago" line ages on its own, so it's
+recalculated on a timer, which is removed together with the screen.
+
+**What the firmware was missing.** The repeater was no different from a regular
+radio: the BEACON_FLAG_REPEATER flag existed in the protocol, the flags even reached the
+phone in byte 27 of the neighbor message, but the firmware didn't set them, and the
+app didn't read them. Now it sets and reads them.
+
+**A bug that only the screenshot caught.** The first version of the summary duplicated the
+call sign and channel — they're already in the app header one line above. While you look at
+the code, you don't see it: the fragment's layout knows nothing about the activity header.
+I installed the build on the phone, took a screenshot — and the duplicate became obvious.
+
+**Verified:** on the bench a regular station sends flags=00, a repeater flags=08,
+on-air blocks 23 of 23; on the phone — "no repeater heard" changed to
+"repeater TX-C4C8 (-23 dBm)" when it was enabled on the second board.
+
+**Not done from the request:** "whether it's in a group". The app doesn't have groups yet,
+there's a stub with an empty list in the code. The number of stations heard is shown
+instead.
+
+### 67. Air encryption — 4.4.19 / app 4.4.12 ✓
+
+**16.09.2026.** From the group: "a pity there's still no privacy in conversations
+in the form of encryption". The first stage of the plan from the article "Encryption in 39 bytes".
+
+**What was done.** The payload is encrypted, the header stays open: the repeater and the
+"mine or not mine" filtering work from it, and the repeater doesn't need the key — it
+forwards packets without looking inside. The cipher is a stream cipher (AES-256 CTR), the payload length
+doesn't change; two bytes of epoch and six bytes of signature are appended.
+A voice packet goes 39 → 47 bytes, 53.4 → 60.5 ms on air: given how LoRa rounds symbols,
+six bytes of signature cost as much as four.
+
+**Epoch.** The packet counter is eight-bit and wraps around in twenty seconds
+of speech. Without an epoch the stream would be encrypted with the same keystream over and over — that reveals
+the content without any key at all. The epoch is advanced on every wrap of the counter, and in
+NVS it's written with a margin of 64 wraps: the flash memory wouldn't survive a write every twenty seconds.
+
+**A key from a passphrase.** The owner asked whether a simpler cipher with a short key
+would do. The answer: the key length affects neither the packet size nor
+the airtime — the key isn't transmitted, the signature and the epoch go on air. What was inconvenient
+was entering 64 hexadecimal characters, so that was replaced with a passphrase: the radio
+derives the key itself, the phrase isn't stored in the phone. A four-character fingerprint
+lets you compare the key out loud.
+
+**Two measurements along the way.** 120,000 key derivation rounds take 7.4 seconds —
+longer than a person will wait; we took 50,000 (3.4 s) and honestly wrote in the interface
+that it's the phrase length that protects against brute force, not these seconds. And the phrase length is counted in
+characters: five Russian letters looked like eight in bytes.
+
+**What isn't there yet.** Files aren't encrypted: a file chunk packet has no
+sender address, and the cipher counter of two speakers could coincide — fixing that changes
+the packet format. Beacons are also open, so the call sign and coordinates are visible. The
+documentation says this plainly.
+
+**Verified:** text and voice under a shared key (20 of 20), without a key and with a different
+key the receiver doesn't parse foreign traffic, a repeater without a key forwards as
+usual, the key from the phone and the phrase in the console give the same fingerprint. Without a key — 36
+checks of 36.
+
+### 68. The flag on the repeater's map — 4.4.20 ✓
+
+**17.09.2026.** From the group, for the second time: "please remove the flag — walking around the city
+with an antenna linked to such a map, I'll get tired of explaining". The person
+wrote again because the first fix didn't work.
+
+**Why it didn't work.** Leaflet has `display:inline !important` on the flag with
+the same selector we added, and its styles are loaded dynamically — later than
+ours. With equal weight and equal specificity, the later one wins.
+
+**Fixed in two ways.** A longer selector — higher specificity, and the
+load order no longer matters. And the attribution prefix is disabled altogether: our own block
+instead of the stock one, containing only the map source.
+
+**Verified in a browser**, not "because the line was added": it was
+"Leaflet | OpenStreetMap" with the flag, it became "OpenStreetMap".
+
+**About Yandex Maps.** The owner asked whether we could switch to them. We can't, for
+three reasons: taking tiles outside their API is prohibited, the JS API key is bound to a
+domain, and the repeater page has no domain — only an address on the local network,
+and finally the map is needed where there's no internet at all. We decided not to add a
+choice of map source.
+
+**Lesson.** A fix that overrides someone else's style must be checked in a browser.
+
+### 69. A zero signal level turned out to be the top of the scale — 4.4.21 / 4.4.13 ✓
+
+**17.09.2026.** "Why RSSI sometimes comes in as zero" had been hanging among the open
+questions since the start of the month. A screenshot from the group gave the reason to look into it: a station
+next to the repeater showed "0 dBm".
+
+**Measurement.** Transmitter power versus the level on a neighboring board: −9 → −17,
+−3 → −10, +3 → −4, while +8, +14, +20 and +22 give exactly zero. In the radio library
+the packet level is computed as minus half of an unsigned number, so zero is
+the upper limit of what can be measured. SNR meanwhile comes in normally, hence the
+impression that it's specifically RSSI that's lost.
+
+**So there was no bug.** What needed fixing was the display: a person sees zero and
+reads "no signal", although the station is right next to them. Everywhere the level is shown
+to a person, it's now "≥0 dBm" — on the repeater page, in the summary, in the peer
+list, on the radar, in the chat, in the recipient picker and on the map. In the app it's
+one function instead of six places with copied formatting.
+
+**A practical consequence for measurements.** Levels above −10 dBm are indistinguishable: when
+measuring in the field, stations must not be placed right next to each other, otherwise the power difference on
+air isn't visible at all.
+
+### 70. The app learns about releases, the radio reports its version — 4.4.22 / 4.4.14 ✓
+
+**18.09.2026.** From the group: "please add an update function to the
+app so I don't have to go to the site every time". Releases come out several
+times a week, and a person learned about them only if they visited the site themselves.
+
+**On the site** there's now a latest.json: current versions and links, generated at the
+build stage from the same constants as the download page, the build number is taken directly
+from build.gradle.
+
+**In the app** — a line about versions and a check button; once a day the check
+runs on its own. Without a network it stays silent: the radio is needed where there's no network, and complaining about it on
+every launch is pointless. Android asks the person to confirm an APK install, that can't
+be bypassed, so the button simply opens the file.
+
+**In the firmware** there's now a version. There wasn't one at all: to understand what was on the radio,
+you had to remember what it was flashed with. Now it's in version.h, the radio reports
+it over Bluetooth on connection and on request, and the app shows it in the
+"Device" line and compares it with the site.
+
+**Protection against divergence.** The version is written in two places — in the firmware and in the
+site constants. The site build compares them and fails on a mismatch: verified
+right away, bumping the version only in the firmware stopped the build, showing which
+number was where.
+
+**Version comparison** goes by the build number, not the string: "4.4.9" as a string
+is greater than "4.4.13". For the firmware, where the number is only a string, the comparison is by the numbers
+between the dots; eight cases checked, including an empty string and garbage.
+
+**Verified on the phone in both directions:** on the current version "The latest version
+is installed", on a deliberately outdated build — "App 4.4.13 is out, you
+have 4.4.12" and a button that opens the browser on the file. Along the way the case
+without the site got checked: the file didn't exist yet, and the app honestly said the site was unavailable.
+
+### 71. A radio with a key listened to unencrypted traffic — 4.4.23 ✓
+
+**18.09.2026.** From the group: "Heltec v3 when changing the encryption keys (different keys
+on different nodes) the devices keep talking as if nothing changed".
+
+**The cause was mine.** Different keys were rejected correctly, but unencrypted packets were
+accepted by a radio with a key — I had allowed that myself for compatibility with old firmware.
+The result was worse than no encryption: a single radio without a key is enough, and the
+conversation bypasses the cipher while people believe it's protected. Exactly the case
+described in our own article: protection that works only sometimes is more dangerous than
+none at all, because people rely on it.
+
+**Fix.** With a key set, unencrypted voice and text are dropped.
+Beacons and calls remain open and are accepted: otherwise the peer list
+disappears, and the coordinates and call sign aren't encrypted anyway.
+
+**A side effect, mentioned in the changelog:** after the update
+a radio will stop hearing those of its group whose key isn't set or whose firmware is older than
+4.4.19. This is the correct behavior, but a person needs to know why the link
+"disappeared".
+
+**Seven key combinations checked**, including a beacon under a key and working with no
+keys at all; a full run without encryption 36 of 36.
+
+### 72. The encryption key wasn't loaded at startup — 4.4.24 ✓
+
+**18.09.2026, evening.** From the group: "I enter the keys, the fingerprints are the same,
+I save the settings, the radios can't send each other messages" and "after
+closing the app the keys aren't saved".
+
+**Cause.** The cryptoInit() call ended up, when encryption was added, inside the
+repeater mode branch. The key was written properly, but it was loaded at startup only
+by the repeater — in normal mode the radio, after being turned on, believed
+there was no encryption.
+
+Both complaints are explained by one thing: while the radio didn't reboot, everything worked and the
+fingerprints matched; after being turned off, one ended up without a key, and the link
+disappeared — the second one, with a key, no longer listens to unencrypted traffic (entry 71).
+
+**Fixed:** the call was moved before the mode selection; on connection the radio itself
+reports the key state to the phone; the key write is checked by the number of bytes.
+
+**Lesson.** I did the "does encryption work" check in a single session, without
+rebooting the boards. Everything that's stored between power-ons must be checked with a
+reboot — otherwise only the RAM is being checked.
+
+**Bench:** link under a key, reboot both, the key is in place, text and voice
+go through (20 of 20), removing the key on one breaks the link. Full run 25 of 25.
+
+### 73. The firmware version on the device itself — 4.4.25 ✓
+
+**19.09.2026.** From the group: "where can I see the node's current firmware
+version number?". The answer was awkward: nowhere except the app, and only since 4.4.22.
+
+Now the version is shown on the radio's screen at power-on, as a line in the table on
+the repeater page and in the INFO reply for the bench. The question "what do I have installed"
+is answered without opening the phone.
+
+**Bench:** INFO reports the version, 21 checks of 21.
+
+### 74. App and firmware versions — on two lines — app 4.4.15 ✓
+
+**19.09.2026.** From the group: "the node's current firmware version should be shown on a separate
+line, not the app version, so you know whether its firmware is up to date".
+
+A fair point: the firmware version was appended to the app line and read
+as one whole. Now there are two lines, each with its own state — "latest
+version" or "such-and-such is out". The "Download" button is shown only for the
+app: firmware can't be updated with a button, it's flashed with a cable, and offering
+otherwise would be dishonest.
+
+Separately, honest answers are provided instead of an empty space: "radio not
+connected" and "doesn't report its version (older than 4.4.22)".
+
+**Not checked by eye.** Installing on the bench phone requires confirmation
+on the device itself, and the owner wasn't around; verified that the build passes and the
+layout IDs match. Look at the screen at the first opportunity.
+
+### 75. You can see when the keys diverge — 4.4.26 / 4.4.16 ✓
+
+**19.09.2026.** From the group: "when keys are applied, the nodes stop receiving
+each other's messages, without keys everything works". The person has two different phones,
+Android 15 and LineageOS, and two radios.
+
+The most common cause of this is diverging phrases: the keyboard adds a space
+at the end or substitutes a letter, the key comes out different, and the radios honestly stop
+hearing each other. From the outside this is indistinguishable from silence.
+
+**What was done.** The radio tells the phone that it hears packets but can't decrypt them
+with its key; the app shows this as a line under the fingerprint. The same
+message is sent when someone nearby is talking without encryption while we have a key set.
+The notification is sent no more than once every three seconds, so as not to flood the channel during a voice
+stream.
+
+**A takeaway for the interface.** Where protection discards something, the person must
+see the reason. Silence after enabling encryption looks like a breakdown, and
+the first thing a person does is turn encryption off.
+
+**Bench:** with different keys "packet not decrypted: foreign key", with
+the same keys the link works; run 17 of 17.
+
+### 76. Text from the phone bypassed encryption — 4.4.27 / 4.4.17 ✓
+
+**19.09.2026.** From the group: "the fingerprints match, radios with a key don't receive
+messages". The fingerprints really did match — the cause wasn't the keys.
+
+**Text has two send paths.** Through the shared queue (that's how the bench sends) and the direct one
+(that's how messages from the app go out). I only encrypted the first. A radio with a
+key legitimately dropped unencrypted packets, and it looked like "encryption
+breaks the link". The voice wake packet — the first frame of a
+phrase — also went out through the same direct path.
+
+**Why I didn't catch it myself.** All my checks went through the bench console, i.e. along
+the encrypted path. The "text under a key arrives" check was green, while the
+person with a phone saw the opposite. Lesson: you need to test along the same path that
+the person uses, not the one convenient for the bench. The bench now has a
+check of sending from the phone under a key.
+
+**Also:** the app didn't see the key after a restart — the radio reported the
+state before the phone subscribed to notifications. Now it's after
+a second and a half, plus the app asks on its own.
+
+**And one more:** every other time the bench thought repeater mode hadn't turned on.
+The command printed its reply and immediately rebooted the board, cutting off the transmission. Now the
+reply waits until it's sent — a race that had been spoiling runs for weeks.
+
+**Bench:** 25 of 25, sending from the phone under a key arrives.
+
+### 77. Hearing unencrypted traffic — the person's choice — 4.4.28 / 4.4.18 ✓
+
+**19.09.2026.** From the group: "the link with keys works. There's one unpleasant thing:
+if encryption is on on one node, it stops seeing the shared
+unencrypted chat".
+
+The behavior was intended deliberately (entry 71): a radio with a key doesn't listen to
+unencrypted traffic, otherwise one radio without a key nullifies the encryption. But the choice should
+belong to the person: some need both the shared chat and their own group under a key.
+
+**Done:** a toggle in settings, off by default. When it's on,
+unencrypted messages are visible and marked with a lock — protected and unprotected shouldn't
+look the same. The radio tells the phone in a separate byte whether the
+message was encrypted; old firmware doesn't send it, and then there's no mark.
+
+The setting is stored in the radio, not the phone: it's about what the radio accepts from
+the air.
+
+**Bench:** by default unencrypted is dropped, after enabling it's accepted,
+encrypted is always accepted; run 17 of 17.
+
+### 78. Clearing the chat history — app 4.4.19 ✓
+
+**20.09.2026.** From the group: "a button to clear the chat history is missing".
+
+The button is placed in the chat itself, in the filter line, not in settings: people look for it
+where they read the conversation. Confirmation is mandatory and states the number of
+messages — what's deleted can't be restored.
+
+The confirmation text says plainly that the conversation is stored only on this
+phone and the other parties keep their copies: the person has to understand that they're
+clearing their own copy, not everyone's.
+
+**Not checked by eye.** The bench phone has a system install warning hanging
+that a person needs to tap; the version there remained 4.4.13. The build
+passes, the layout and the handler are in place.
+
+### 79. The firmware version didn't reach the phone — 4.4.29 / 4.4.20 ✓
+
+**21.09.2026.** The bench phone's screen became available again, and the very first
+power-on showed what you can't see in the code: the app said "the firmware doesn't
+report its version (older than 4.4.22)", although the radio had 4.4.28.
+
+**Cause.** The radio sent the version and the key state as two notifications
+in a row. The BLE stack accepted the second, the first was lost — only the key state
+reached the phone. I spread the sending out in time: the version a second and a half
+after connecting, the key a little over two seconds. The app log
+showed "Radio firmware: 4.4.28".
+
+**Also** a duplicate was removed: the "Device" line repeated the app and
+firmware versions, which had been moved to separate lines the day before.
+
+**Checked by eye** — which was worth waiting for the phone for: the chat
+clear button is in place, the confirmation states the exact number ("125 will be
+deleted"), after clearing the history is empty and stays empty after a restart.
+The encryption section and the "hear unencrypted traffic" toggle are in place.
+
+**A separate finding.** APK installs failed not because of the person: the phone
+had a debug build, and a signed one was being installed — Android refuses with
+different signatures. It looked like "the confirmation wasn't tapped".
+
+### 80. "Change channel for all" and the "unencrypted" mark — 4.4.30 / 4.4.21 ✓
+
+**21.09.2026.** Two complaints from the group, both about a button that "pretends".
+
+**The "change channel for all" button did nothing.** In the app, choosing a channel immediately
+moves your own radio, and the person presses "change for all" while already on the desired
+channel. Meanwhile the firmware exited `broadcastChannelSet` on the condition
+`newChannel == currentChannel` — the command never went out on air at all. Now a matching
+channel doesn't cancel the broadcast: the command goes out, only the radio's own
+switch isn't scheduled (`alreadyHere`). The same was fixed in the repeater. In the app the button
+opens a separate channel list with a "(now)" mark instead of reusing the
+current selection.
+
+**The lock on unencrypted messages was read the other way round.** Half the people understood 🔓 next to a message
+as "protected". It was replaced with words: "unencrypted". Verified on a live
+phone — an unencrypted message arrives with the line "11:16 −29dBm unencrypted",
+an encrypted one with the same pair of radios — simply "11:18 −29dBm".
+
+**A false alarm.** Before this, it seemed that the radio received an unencrypted message,
+but the app didn't show it. It turned out the test text was sent to the address
+`FFFF`, while the broadcast address in the protocol is `0000`: the packet was honestly
+dropped as not ours. The mistake was in the check, not in the firmware.
+
+**Bench:** 17/17 (ping, text, voice 100/100, channels, stability).
+
+### 81. The bot removed: we read the group under our own name — 22.09.2026 ✓
+
+**How it was.** Since 15.09.2026 the group's conversation was read by our own bot: on the website
+server `meshtrx-tgbot` ran around the clock — Telegram long polling, SQLite with
+the conversation, and an MCP server that Claude Code brought up over ssh. Everything rested on
+one Bot API limitation: `getUpdates` keeps unread updates for about a day,
+so the daemon had to run all the time, and therefore live on the server.
+
+**Why we moved away.** In a neighboring project the same task is solved without a server:
+a user MTProto client (Telethon) from a personal account. The group history is
+available for any period, so a continuously running process isn't needed at all —
+the feed is brought up for the duration of a session and goes away with it. Three
+things that each already took up time go away too: the bot token on someone else's machine,
+finding a working `api.telegram.org` address from Russia, and silent loss of
+messages when two processes share one long poll.
+
+**What it became.** The tool `~/.meshtrx-tg/tg-watch.py` — outside the repository:
+the session file is full access to the account, and the repository is public. Reading —
+`pull`, the feed during a session — `watch-feed.sh` every 90 seconds, sending — `send`
+with text from a file, every sent message is written to `sent.jsonl`.
+
+**What we lost deliberately.** The `/ask` command and the bot's documentation search. People
+ask questions in an ordinary message, the documentation is read directly from the repository —
+and the one answering `/ask` was an agent anyway, not the bot.
+
+**Messages now go out under the owner's name,** not the bot's. That was the goal:
+in a small group, talking with a live person is more honest than with a bot that has
+the same person behind it. The cost — a mistake in the text looks like the owner's mistake, so
+the text is taken from a file, not from a shell string, and everything sent is logged.
+
+**The server was cleaned out entirely:** the service, the unit, `/opt/meshtrx` (717 MB), the
+`meshtrx` user and the route entry in `/etc/hosts`. The website on the same machine wasn't affected.
+
+### 82. Message notifications — 4.4.31 / 4.4.22 ✓
+
+**22.09.2026.** A request from the group: "what about system notifications about new
+messages from private chats or even all of them". The case is obvious — the radio catches a
+message while the phone is in a pocket, and there was no way to find out about it.
+
+**What the firmware was missing.** The phone couldn't tell a private message from a
+common one: the BLE `RECV_MESSAGE` packet never carried the recipient address —
+only the text, the sender and the RSSI. The radio checked the address itself and silently decided
+whether to show the packet, but didn't tell the phone the result of the check. Added an
+"addressed to us" flag as the last byte; at the same time fixed a buffer that was
+one byte short for an 85-character text.
+
+**How it's done in the app.** Two notification channels: private — with high
+importance and sound, the common chat — normal and silent. The split is done precisely with channels, not
+with notification fields: in Android the importance is set per channel, and a person can
+later configure each one their own way using the system's tools.
+
+A notification isn't shown while the app is open: reporting what's already
+on the screen is noise. For this a visibility flag was added to the state, which
+the main screen sets.
+
+The notification ID is distinct for each sender and separate for private and common:
+otherwise a silent message to the common chat overwrote a private one from the same person, which
+turned up on the first check — the second notification simply replaced the first.
+
+**Setting** — "about all" (default), "private only", "don't notify".
+It's a phone setting, it doesn't go to the radio, so it's saved immediately, without "Apply".
+
+**Verified on a live phone,** all three modes: with the app open
+there are no notifications; minimized, two different ones arrive — "TX-C4C8 — to you personally" with
+sound and "TX-C4C8 — to the common chat" silently; in "private only" mode the common one
+stays silent; in "don't notify" both stay silent. Bench 17/17.
+
+### 83. Messages without a phone and an honest check mark; Bluetooth in the shade — 4.4.32 / 4.4.23 ✓
+
+**13.10.2026.** Two complaints from the group (zloynub, 10.10).
+
+**"The check mark is there, but the message isn't".** The recipient's radio confirmed over the air any
+addressed message it received, regardless of whether a phone was connected to it. Without a phone
+the text went to `bleSendNotify`, which returned false, and the message was lost, while
+the sender saw "delivered". There was no inbox buffer at all.
+
+Done:
+- `inbox.cpp` — a ring buffer of variable-length entries (a short message
+  takes as much space as its text). On the V3 8 KB in the shared heap (~200
+  messages), on the V4 128 KB in PSRAM. When space runs out — the oldest are evicted.
+- While there's no phone, or it hasn't said anything yet in this connection, incoming messages go
+  to the buffer; while the buffer isn't empty — new ones also go there, so as not to mix up the order.
+  They're delivered 3 s after connecting, after the version and key, one at a time with a
+  150 ms pause. The age in seconds (4 bytes) is appended to the `RECV_MESSAGE` packet — the chat
+  shows the time of receipt, not the time of connection. The old app doesn't read the tail.
+- **Phone readiness — not by PIN.** The app doesn't ask for the PIN of a familiar radio when
+  reconnecting, and `bleLinkAuthorized` stays false
+  forever. The indicator is `blePhoneSpoke`: the phone sent at least one command.
+- The LoRa `TEXT_ACK` got an eighth `status` byte: 0 — handed to the phone, 1 —
+  accepted by the node, waiting in the buffer. The old firmware's 7-byte ACK is read as
+  "delivered". BLE `MESSAGE_ACK` — a third byte with the same meaning.
+- Removed an extra `MESSAGE_ACK` that the receiving radio sent to its own phone with
+  the number of the *received* message: the phone found *its own* outgoing message with the same
+  number by it and gave that a check mark.
+
+The app has a new `ACCEPTED` status — "✓ accepted by node" in amber: in words, not a
+second check mark, which would promise more than what happened. Retries stop
+on it — the recipient's radio already holds the message.
+
+**Bluetooth in the notification shade.** The app didn't watch the adapter and learned about a disconnect
+only from GATT, and when it's turned off from the shade Android often doesn't send that callback.
+Plus several places where the status got stuck on "connecting": the timeout required
+a live `bluetoothGatt` (with the adapter off, `connectGatt` returns null),
+`autoConnect` exited via `return` after CONNECTING, with a wrong PIN
+`disconnect()` didn't report the disconnect. Now: an `ACTION_STATE_CHANGED` receiver
+(turned off — `dropLink`, turned on — reconnect after 1.5 s), a single
+`dropLink()` with one `onDisconnected` per connection, callbacks from the previous GATT
+are ignored, sending text checks the write result.
+
+**Also — a long-standing save bug.** `saveMessages()` was called right after
+`postValue` and saved the old list: after a restart the check marks
+rolled back to ⏳, and a message that had just arrived might not be saved. The list is now
+passed explicitly.
+
+**The changes from the Mac on 24.09** (red "unencrypted", time, AGC) went out in an APK under the old
+number 4.4.22 — the file on the site was simply replaced, and for those who already had 4.4.22,
+the app didn't report an update. They were included in the 4.4.23 release notes.
+
+**Verified.** A new `test_inbox.py` (a BLE phone emulator): without a phone —
+"accepted by node" and 3 entries in the buffer; after connecting all three arrived in
+order with an age of 21–23 s, buffer empty; with a phone — "delivered" without
+an age. 10/10. A live phone: `phone` block 16/16, "✓ accepted by node" in the chat,
+the mark persisted after restarting the app. Bluetooth via the tile in the shade:
+turned off — "Disconnected" immediately, the input field inactive; turned on — reconnect
+after 2 s without any taps. Full bench 66/68: "channel in the working window" (the boards are close)
+and "84 characters" — the board received all 84, the report line was truncated in the V4's USB CDC.
+
+**Bench:** `ttyUSB0` — V3 (`heltec_v3_dev`), `ttyACM0` — V4.3 (`heltec_v43_dev`).
+The V3 build flashes onto the V4.3 without errors, but the board is then silent in the console.
+
+**iOS** doesn't read the third byte of the confirmation and the age yet: it shows
+"delivered", as before, and the connection time.
+
+### 84. iOS: messages from the iPhone didn't arrive; "accepted by node" — iOS 1.0.1 ✓
+
+**13.10.2026.** We took on supporting "accepted by node" on the iPhone — and it turned out
+that addressed messages from the iPhone didn't work at all. The packet went out without an address
+(the radio took the first two bytes of the text as the address), there was no recipient picker,
+delivery confirmations weren't handled, the encryption and "to us personally" flags
+were read from the wrong bytes, the keepalive didn't reach the firmware — a connection without a PIN
+dropped after a minute. Everything was fixed, details in `ios/DEV_LOG.md`.
+
+For the first time iOS is built remotely: from Linux over SSH to the Mac
+(`~/bin/meshtrx-ios.sh`), with installing to the iPhone and building the IPA there too. Verified
+on a live iPhone 11 and the bench radios.
+
+### 85. Voice on the iPhone and the end-of-transmission signal — 4.4.33 / 4.4.24 / iOS 1.0.2 ✓
+
+**13.10.2026.** A comparison of the iOS and Android screens (see `ios/DEV_LOG.md`) and then
+a live check of iPhone ↔ Android voice on the bench; the iPhone is built over SSH on the Mac.
+
+**Why there was no voice at all on the iPhone** — found layer by layer, each one hiding
+the next:
+1. A packet of 8 frames / 64 bytes instead of 4 / 32, receive expected 68 bytes instead of 36.
+2. Playback lived in the microphone engine — without PTT there was nowhere for it to play.
+3. A `Data` slice in the decoder crashed the app when receiving a recording.
+4. `codec2_create(3200)` — the bitrate was passed instead of the mode number (0).
+5. **The main one:** `project.pbxproj` had `CODEC2_MODE_EN_DEFAULT=0` without
+   enabling 3200 — `codec2_create` returned NULL for any mode. It was found
+   like this: the same library on Linux/macOS created the codec, but on the iPhone it didn't;
+   the only difference was the build flags. The iPhone log via
+   `devicectl … --console` + `print` (NSLog doesn't go there).
+
+**The end of a phrase from the iPhone was cut off** — iOS audio input lags by 100–200 ms, and
+the microphone was turned off immediately; plus encoded frames were discarded by a
+"button still pressed" check. The microphone now records 0.25 s more after release.
+
+**The end-of-transmission tone didn't arrive** — a firmware bug, not the iPhone: `pttStop` sent
+PTT_END directly and **unencrypted**, and a radio with a key and without "hear unencrypted traffic"
+threw it away. It also affected Android ↔ Android with a key. Now it goes through the speech queue:
+encrypted and after the last frames (4.4.33).
+
+**Volume and wheezing** (both platforms): receive volume — soft saturation
+(tanh) instead of multiplication with clipping; microphone AGC 4000 instead of 8000 (speech
+peaks were clipped before the codec); Android's private PTT recording is level-matched by
+volume (it was 5–7 times quieter) and got a tone at the end; iOS — the `.default` audio
+mode and the loudspeaker explicitly.
+
+Verified by ear by the owner: the common channel and private recordings in both directions,
+the whole phrase, the tone at the end.
+
+### 86. Russian text was cut off silently; a crash on reopening — Android 4.4.25 ✓
+
+**13.10.2026.** The message field limited input to 84 **characters**, while the firmware takes
+84 **bytes** of UTF-8: a Russian letter is two bytes, and everything after ~the 42nd letter the radio
+silently dropped. Now the input filter counts bytes (a paste is trimmed at
+whole characters), with a remaining counter next to it, like on the iPhone.
+
+Along the way: the app crashed when reopened over an already open one —
+`lastRxDeviceId.observe(viewLifecycleOwner) { _ -> }`: an empty lambda is one
+shared object, and with two voice screens LiveData threw "Cannot add the same
+observer with different lifecycles". The subscriber did nothing — removed.
+
+Verified on the phone: 90 Latin letters → 84 in the field, counter 0; double
+launch — the app survives.
+
+### 87. A crash on first launch on Android 14+ — Android 4.4.26 ✓
+
+**19.10.2026.** RuStore rejected 4.4.25: "doesn't launch" (Samsung A15 on
+Android 16, Vivo V27e on Android 15). Cause: MainActivity immediately called
+`startForegroundService`, and the service — `startForeground(CONNECTED_DEVICE)`, while
+the permissions dialog was still open. With targetSdk 34, Android 14+ requires an already
+granted BLUETOOTH_CONNECT/SCAN for this service type and throws a SecurityException.
+It didn't show up for us: on the bench phones the permissions were granted long ago.
+
+Now the service only binds to the screen at first, and goes into the foreground
+once Bluetooth is allowed (`goForeground()` in onCreate/onStartCommand, called from
+onRequestPermissionsResult). Without permission, scanning for the radio doesn't crash but says
+"allow Bluetooth in settings".
+
+Verified on a clean Android 15 emulator: the 4.4.25 crash reproduced; 4.4.26 —
+denying all permissions and 1500 random taps without crashes; "Allow" in
+the dialog → the service in the foreground (connectedDevice).
+
+### 88. V3 boards at 433 MHz — firmware 4.4.34 / Android 4.4.27
+
+**24.10.2026.** Someone in the group wants to test MeshTRX on four Heltec V3s
+in the 433 MHz variant. A separate build `heltec_wifi_lora_32_V3_433`
+(`-DBAND_433`): the LPD band 433.075–434.79 MHz, 5 channels 433.225 + n×0.300
+MHz at 250 kHz, power no higher than 10 dBm. The grid is set in `lora_radio.h`
+(`BAND_BASE_KHZ`, `BAND_STEP_KHZ`, `NUM_CHANNELS`, `MAX_TX_POWER_DBM`); the hardcoded
+23 channels and 863.15 were also removed from the repeater web page.
+
+The radio reports the grid with a new command `0x3E BAND_INFO` (base kHz, step, number of
+channels, power) right after the reply to the version request. Android, the iPhone and the
+desktop program build the channel list and power limit from it;
+without a reply (firmware before 4.4.34) they assume 868. Along the way: Android sent the version
+request right after the settings request, and the write was lost (writes without response
+go one at a time) — now with a 700 ms pause and a re-request on keepalive.
+
+Verified on the bench: both boards (868 ones, on the desk) flashed with the 433 build — start
+at 433.225 MHz, 10 dBm; bench run 65/68, three failures analyzed: the
+isolation check used channels 5 and 6, which don't exist in the 433 grid (moved to 1 and 2),
+the other two passed on a repeat (19/19). The phone shows CH 0 · 433.225 MHz and
+a list of five channels. A group member is testing on real 433 boards.
+The iPhone couldn't be built — the Mac was unavailable; the app code was updated.
+
+### 89. Voice messages in the common channel — firmware 4.4.35 / Android 4.4.28
+
+**25.10.2026.** Alexey from the group asked for voice messages in the chat that
+can be replayed. They existed, but only in the private chat: the 🎤 button was shown
+only with a recipient selected, because the firmware accepted a file only to its own
+address. In the common channel (where people write most often) a voice message couldn't be sent.
+
+Firmware: a file with address 0000 — broadcast to all. There are no confirmations (everyone would
+answer at once), so a file of up to 40 chunks (a 10 s voice message is 34) goes out in two
+passes, FILE_END twice; the result for the phone is a new status 6 "sent to all". The receiver
+hands over what it received on FILE_END or on a timeout (voice — up to the first gap).
+
+Along the way an old bug was found: handing a received file to the phone goes in 100-byte pieces
+with a pause (20 KB — ~20 s), and a new reception starting during that time freed
+the buffer that was still being read from, and at the end the new one was freed — the file was lost,
+and a crash was possible. Now the hand-over takes ownership of the buffer.
+
+Android/iPhone: the 🎤 button also with "To: All" (if the firmware is ≥ 4.4.35), status
+6 → ↑. The firmware wizard on the site: "Erase the board completely" — for Rustam (a V4.3
+after Meshtastic) the phone connected and immediately disconnected; the group confirmed
+that a full erase helps.
+
+Bench: a new check "voice message to all" in both directions 34/34, full run 68/70
+(two call failures, 17/17 on a repeat). From the phone: a voice message to the common channel
+received by the second board 13/13, an incoming voice message to all is visible in the chat with ▶.
+Noticed: a radio without a phone in power-saving mode receives file parts with errors
+(in test mode — without) — in practice it doesn't matter, such a radio doesn't store files.
+
+### 90. A crash on Xiaomi a minute after minimizing — Android 4.4.29
+
+**26.10.2026.** Rustam (Redmi Note 12 Pro, Android 13): the app closes
+about a minute after being minimized. From the error text in Xiaomi's crash dialog —
+`IllegalStateException: Fragment VoiceFragment not attached` in the summary timer
+("N stations heard", every 15 s). Reproduced on the emulator by changing the theme: when
+the window was recreated, MainActivity added all tabs again on top of the
+restored ones, the old "Voice" screen's timer stayed in the queue
+(`view.postDelayed` from a detached view isn't removed) and fired on
+a destroyed fragment. HyperOS recreates the window of a minimized app by itself.
+
+Fixed: on recreation the restored tabs are used (by tag), the timer
+is on its own Handler with an `isAdded` check. Along the way: crash recording (CrashLog) with
+an offer to send a report on the next launch; the osmdroid map doesn't
+repeat vertically and doesn't zoom out beyond the whole world.
+
+Verified on an API 35 emulator: the old 4.4.28 crashes with the same text ~15 s
+after a theme change; 4.4.29 — three window recreations and 800 random taps without
+crashes, the tab after recreation is the same.
+
+### 91. Power "resets to 14" — Android 4.4.30
+
+**26.10.2026.** Rustam: power above 14 dBm doesn't stick. The settings screen didn't
+read the values from the radio: the power slider opened at 14 from the layout, Duty
+Cycle — off, beacon — "5 min", and "Apply and save" sent all
+of that to the radio. Now the reply to the settings request is parsed into ServiceState
+(deviceTxPower, deviceDutyCycle, deviceBeaconSec), the screen sets them only
+when a value changes (the poll every 15 s doesn't override the slider under a finger), after
+the grid arrives the power is set again. The default limit before BAND_INFO is
+28 dBm, otherwise V4s with old firmware lost power above 22. The same in iOS
+(not built: the Mac is unavailable).
+
+Verified on the bench phone: a power of 20 dBm, set in the radio from the console,
+is visible in the app after reconnecting.
+
+### 92. A new look — Android 4.4.31
+
+**27.10.2026.** A new mark (a phone, an "RX" board, a "T" antenna) and colors: the main
+theme is blue-yellow, the additional one is "Khaki" (Settings → "Appearance"). Colors are
+defined by `?attr/mtx_*` roles in two themes, `Colors` switches them when the
+window starts. 14dp corner radii, the "Talk" button is yellow (ochre in "Khaki") as a
+glass button: a rim, a light disc with a border, a highlight. A new icon
+(adaptive, `mipmap-anydpi-v26`) and splash screen: the mark, "MeshTRX", a caption, no
+camouflage.
+
+Verified on the bench phone and the emulator in both themes.
+
+### 93. Unread counters — Android 4.4.32
+
+**27.10.2026.** A request from the group: to see how many messages and calls were
+missed. On the "Chat" tab — the number of incoming messages (text and voice) that arrived
+while the chat wasn't on screen; on "PTT" — missed calls: the call ended
+(the radio sent TIMEOUT/CANCELLED or the call screen counted down 30 s), and it was
+neither accepted nor declined. One call isn't counted twice (key: sender +
+number + time). The counter is reset when the tab is opened, recreating the window
+doesn't touch it.
+
+Verified on the bench: two messages from C4C8 → "2" on "Chat", opened the chat — 0;
+an all-call with no answer → "1" on "PTT", opened — 0.
+
+### 94. Addressed PTT: "not delivered" although it arrived, and an old message instead of the new one — Android 4.4.33, firmware 4.4.36
+
+**28.10.2026.** Artyom: an addressed transmission with the "Talk" button sometimes shows "not
+delivered", although the other person heard it; sometimes it doesn't arrive; once the other person
+received the previous message instead of the new one. Two causes.
+
+The app waited for the result for exactly 15 s (VoiceFragment), while the service and the radio wait until the
+file timeout; with re-requests delivery takes longer, and the screen showed a red
+status. Now we wait for DONE/FAILED for up to 2 min, the button is returned after 15 s.
+
+Firmware: in FILE_START the session number, size, name and sender were overwritten
+before the "busy" check. If the receiver was still waiting for the tail of the previous transfer, while
+the sender had already given up and started a new one, the new chunks landed in the old buffer with the
+old bitmap — the phone got a mix, mostly the previous recording.
+Now on "busy" nothing is touched; a new session from the same sender
+closes the hung previous one; receiving doesn't overwrite a file not yet handed to the phone.
+
+Bench (both on 4.4.36): files of all types and sizes in both directions, broadcast
+to all, resends at 10/25/40% loss — 24/24 and 27/27, four runs.
+
+### 95. The encryption key is applied, but the app says "unencrypted" — firmware 4.4.37, Android 4.4.34, iOS 1.0.5
+
+**01.11.2026.** A group member set the same passphrase on two radios,
+pressed "Apply key" — the phrase left the field, but the line stayed orange
+"Unencrypted", there was no fingerprint. He decided the key didn't work.
+
+It reproduced on the bench: the radio derived the key (E500 in 2.9 s) and immediately stopped
+passing unencrypted traffic — a radio without a key reported "packet not decrypted" — but
+the KEY_STATE reply, sent directly from the BLE write handler after three seconds of
+key derivation, didn't reach the phone. The fingerprint appeared only after
+reconnecting. It isn't lost every time: a repeat attempt on 4.4.36 went through.
+
+Firmware: the write handler only remembers the phrase, key derivation and the reply happen
+in `loop()`. Android and iOS: 5 s after "Apply key" they ask again for
+the key state (GET_KEY_STATE) — this also helps with old firmware. The desktop
+already asked again before.
+
+Bench: 4.4.37 + the old app — fingerprint right away; 4.4.36 + the new
+app — fingerprint right away and again after 5 s; the iOS build passes.
+
+### 96. The radio by cable: USB on a computer and OTG on Android — firmware 4.4.38, Android 4.4.36, desktop 1.2.0
+
+**03–05.11.2026.** Requested in the group: Bluetooth holds up poorly on some
+phones, and with a cable the phone can be kept in airplane mode. The protocol is the same
+as over BLE, but in `0xC1 SLIP(data+CRC16) 0xC0` frames over the USB port alongside the
+firmware log; an empty frame every 5 s, the link lives for 15 s. No PIN is needed over the cable.
+While the cable link is alive, the board doesn't advertise itself over Bluetooth.
+
+Android — our own CP2102 (V3) and CDC-ACM (V4) drivers without third-party libraries.
+Found on the bench: the service looked at the cable only at startup — now also on
+every opening of the window; turning Bluetooth off killed the status while the cable was alive.
+
+Desktop: opening the port doesn't touch DTR/RTS — otherwise the board reboots.
+When the V4 was yanked out during a write, the bench laptop's USB controller (AMD xHCI
+0000:03:00.3) died entirely together with the hub and Bluetooth; it's brought back with an
+unbind/bind of the xhci_hcd driver.
+
+Bench: V3 and V4 over OTG on a Huawei — text in both directions, voice from the phone;
+the 4.4.38 working builds over USB reply with the version and settings.
+
+### 97. A PTT button on the node and launching the desktop program on old macOS — firmware 4.4.39, Android 4.4.37, desktop 1.2.1
+
+**06–07.11.2026.** People in the group (Bely Makhaon, Twentin Quarantino, Eli
+Nomad) asked for a "Talk" button on the node itself, so that the phone on a cable could stay in
+a pocket. The button shorts GPIO47 to GND: the pin is on the V3 and V4 headers and isn't used
+on the board (the V4's GNSS is on 38/39). The node sends the phone 0x3F [1/0], the phone records
+the voice — to the common channel, like the on-screen "Talk" without a recipient. The built-in PRG
+won't do: holding it for 3 s turns the node off. Android: the "microphone" type was added to the
+service (since Android 11 recording with the screen off is forbidden without it) —
+only once the microphone is already allowed, otherwise Android 14 closes the app.
+Bench: the PTTBTN command on the V3 → the phone records over Bluetooth for 4 s → the V4 received 47
+packets, with the screen off (Android 10) — 49.
+
+Issue #134 (Architeg): the desktop program 1.2.0 didn't launch on
+Monterey and Ventura — QtGui from PySide6 6.10+ requires macOS 14.4, and Codec2 from
+Homebrew and numpy 2 on Apple M require the build machine's version. For macOS: PySide6
+<6.8, numpy <2, Codec2 from source with MACOSX_DEPLOYMENT_TARGET=11.0, a build
+step checks every library (189 Mach-O files in the build, all ≤ 11.0).
+GitHub no longer provides macos-14 — the Apple M build is on macos-15.
+
+### 98. Settings were reset on connection — firmware 4.4.40, Android 4.4.38
+
+**08–09.11.2026.** A complaint from the group (ash.FPV): "Beacon", "Station list" and
+"File history" revert to 5 min / 60 min / 30
+days on every connection. Three causes: the firmware didn't parse beacon_interval in SET_SETTINGS
+(the app had been sending it from the very start, the node silently skipped it — the
+beaconSetInterval function existed, but nobody called it); the station list
+period and the file history period weren't stored anywhere, and the screen on opening wrote the
+values from the layout itself — and even after saving to prefs the screen managed
+to be created before the service loaded them, and overwrote them; the beacon was sent to the
+node only on "Apply and save". Now the beacon is sent immediately on selection,
+the screen reads the saved values directly from prefs.
+
+Bench: 2 h and 90 days survive a restart; "15 min" → the node replies
+beacon_interval 900; the working 4.4.40 on the V4.3 over the cable — 900 and back to 300.
+The bench laptop's USB controller hung a second time (08.11, during adb install
+over the cable) — brought back with unbind/bind.
+
+### 99. A Bluetooth headset button as PTT — Android 4.4.39
+
+**10–11.11.2026.** Requested by Vyacheslav Fedorov (a headset button, a selfie button,
+the Q2L speaker-mic). The headset button was done: MediaSession catches HEADSETHOOK and
+PLAY_PAUSE; a headset sends a short press, so it's a toggle (press —
+transmit, press again — end), the 10 s limit as before, a tone at the start. During
+transmission — the headset's voice channel (SCO; Android 12+ setCommunicationDevice,
+earlier startBluetoothSco), AudioEngine records with preferredInput. The setting is
+off by default: while it's on, pausing music from the headset doesn't work.
+Bench (Android 10, no headset, press via `media dispatch play-pause`):
+the V4 received 68 packets, with the screen off — 74. The headset microphone wasn't tested.
+Speaker-mics like the Q2L have their own protocol for each model, not done.
+
+### 100. The headset button didn't stop the transmission — Android 4.4.40
+
+**11.11.2026.** Vyacheslav Fedorov, Redmi AirDots 2: with "Phone audio
+device" enabled on the headset, transmission starts on the button, but the second press
+doesn't end it — Gemini pops up, only the 10 s limit stops it. Without
+that option and with a speaker that has buttons — everything works. Cause: for the headset
+microphone we enable SCO, the headset goes into call mode, and the button goes to the
+phone as a voice assistant call (BVRA), not AVRCP play/pause. Now by
+default it's the phone's microphone; "Talk into the headset microphone" is a separate
+setting, off.
+
+### 101. V3 memory: the lora and usb task stacks — firmware 4.4.41
+
+**18.11.2026.** The bench started failing the "A: memory didn't leak" check: V3 min_heap
+46,936 bytes with a 50,000 threshold. There's no leak — the minimum is the same from run to
+run and falls on a 20 KB file transfer with the phone connected.
+Comparison on the V3 with a phone (the same bench): 4.4.37 — 84,132 after boot,
+minimum 56,816; 4.4.39 and 4.4.40 — 74,252 and 46,936. The difference of 9,880 bytes comes exactly
+from the `usb` task (4.4.38, the cable link): its 8 KB stack always exists, even
+without a cable. Hence the file ceiling on the V3: the firmware accepts a file only if
+30 KB will remain after the buffer — it was ~54 KB, it became ~44 KB (the documentation says 100 KB).
+
+The `lora` stack 16 → 8 KB (per the bench ~3 KB is used, codec2 isn't called on the node),
+`usb` 8 → 6 KB (the cable runs the same command handler as Bluetooth, where
+5 KB of NimBLE stack is enough for it). A `usb=` field was added to `INFO_TASKS` — the headroom.
+
+**Bench** (V3 + V4.3, phone on the V3): V3 85,260 after boot, minimum during the
+run 57,944 — the memory check passes; V4.3 116,092. Stack headroom: lora
+5,208 of 8,192, usb 5,244 of 6,144 (the bench doesn't exercise the cable link), no panics or
+reboots. 68/71: "voice message B→all", "no duplicates" and "file under opposing
+traffic" fail in the first run right after flashing B and pass on a repeat
+(28/28) — the same on the unchanged 4.4.40, unrelated to the stacks, not analyzed.
+
+**Release 4.4.41.** The app stays at 4.4.40. The firmware was built on the bench
+laptop (pioarduino 55.03.311, Arduino 3.3.7 / IDF 5.5.0 — the same platform as
+the previous releases; the file sizes match 4.4.40 to within hundreds of bytes). On the
+dev VPS `platform = …/stable` resolved to 55.03.312 (Arduino 3.3.12 / IDF
+5.5.5), and the firmware there comes out 37 KB smaller — it wasn't used for the release,
+the platform in platformio.ini should be pinned separately. The release V3 and V4.3 on
+the bench: the V3 booted, the phone connected and sees "Radio firmware: 4.4.41".
+In the guide and README the file ceiling is now per board: V3 ~55 KB, V4 ~85 KB.
+
+### 102. Development from a VPS: the bench over the network, a pinned platform
+
+**18.11.2026.** The project is run from a dev VPS, the laptop only holds the hardware: two
+boards and a phone. The board ports reach the VPS through an ssh tunnel over RFC2217
+(`esp_rfc2217_server` on the laptop, 127.0.0.1 only), the phone's adb server —
+through the same tunnel. The bench accepts `rfc2217://` addresses (`MESHTRX_BENCH_PORTS`,
+`serial_for_url`); for a network port DTR/RTS are lowered before opening — with
+RTS raised the V3 hangs in reset. Flashing over RFC2217 with ~100 ms to the laptop
+didn't work out: esptool doesn't change the speed, the V4.3 without VID/PID doesn't enter the bootloader —
+the finished .bin is flashed with esptool on the laptop itself. The APK is built on the VPS
+(SDK, NDK 26.1, JDK 21) and installed on the bench phone.
+
+The platform is pinned: `stable` on the VPS resolved to 55.03.312 (Arduino 3.3.12 /
+IDF 5.5.5), the firmware came out 37 KB smaller than the releases. The releases were built on
+55.03.37 with Arduino 3.3.7 / IDF 5.5.0; PlatformIO doesn't change an already downloaded
+framework when the platform changes, so it's specified explicitly in `platform_packages`. The build
+on the VPS is now the same size as 4.4.41, to the byte (a 70-byte difference — the build
+time and the ELF hash).
+
+**Bench from the VPS:** 69/71, V3 memory 57,944, no reboots. "File under opposing
+traffic" — the same first-run failure after flashing. "Broadcast delivered"
+19/20 twice in a row — and when reading both boards directly on the laptop, also 19/20:
+the V4.3 loses lines in its USB output (whole lines disappear, sometimes they're glued together
+`len=7EVT TEXT_STORED`) when there are many events in a row. The packets were received —
+it's the output, not the air. Not analyzed; worth checking whether it affects the cable
+link with the phone on the V4.3 — it goes through the same USB.
+
+### 103. V4: losses in USB — the Arduino 3.3.7 HWCDC driver, the V4s moved to 3.3.12
+
+**18.11.2026.** The V4.3 line losses from entry 102 were analyzed. The culprit isn't the bench or
+the air, but the ESP32-S3 built-in USB driver (HWCDC) in Arduino 3.3.7: when
+the port is written to from core 0 while the USB interrupt is serviced on core 1, some bytes
+are lost in the middle of a line. `Serial.write` returns the full size anyway —
+the error isn't visible from the outside. Core 0 is the radio task, it both prints received
+packets and hands frames to the cable link (`usbLinkSend`).
+
+Checked with a temporary console command (a batch of 200 lines, read directly on the
+laptop, 3.3.7): from core 1 — 200/200, two tasks on core 1 — 200/200, from core 0 —
+134–145, core 0 + core 1 — 158–178; pauses of 2–10 ms between lines almost eliminate
+the losses. On 3.3.12 all variants — 200/200. The cable link (A sends `TX AUDIO 100
+80`, B's frames are parsed on the host): on 3.3.7 — 96, 99 and 100 voice frames of
+100, on 3.3.12 — 300/300. No bad CRCs: frames disappear entirely, i.e. a
+phone or computer on a cable with a V4 silently lost part of the voice and messages.
+
+Fixed upstream in 3.3.9 — arduino-esp32 #12606 "fix(hwcdc): fix glitches
+in writing"; according to the description, an eternal hang of USB transmission was also fixed there.
+
+This concerns only boards with `ARDUINO_USB_CDC_ON_BOOT=1` — the V4 (4.2 and 4.3). The V3 talks
+through the CP2102, it has a regular UART. Moving everyone to 3.3.12 is costly: the framework
+takes ~7.4 KB of RAM, the V3's free memory became 77,832 instead of 85,260, the minimum 50,540
+instead of 57,944 (the bench threshold is 50,000) — the file limit would go back to ~48 KB, while
+4.4.41 had only just raised it to ~55 KB. So in `platformio.ini` the V4 has its own
+platform: `platform_v4` = 55.03.312 + Arduino 3.3.12 / IDF 5.5.5, all V3s are still
+on 55.03.37 + 3.3.7. The V4 has PSRAM, the heap minimum is 108,616 — plenty of headroom.
+
+**Check after the switch** (V3 — dev on 3.3.7, V4.3 — dev on 3.3.12, bench from
+the VPS): 71/71, "broadcast delivered" passed; V3 heap 85,616, min_heap 57,944 — the same as
+4.4.41; V4.3 min_heap 108,632. Cable link — 100/100 voice frames in
+every run, no bad CRCs. The V3 release build matches 4.4.41 in size
+(1,400,384). PlatformIO keeps a single copy of the framework, so when alternating
+V3 and V4 builds it gets reinstalled each time — slow, but correct.
+
+### 104. The SX1262 amplifier current limit: 60 → 140 mA — firmware 4.4.42
+
+**19.11.2026.** A V3 user (suso) wrote in the group: with the same 20 dBm,
+frequency, BW 250, SF7, CR 4/5, Meshtastic is "more than 5 times" more powerful. The cause was on
+our side: RadioLib 6.6 sets the amplifier current limit (OCP) to 60 mA in `begin()`, and we
+never changed it. At 20–22 dBm the SX1262 draws more than 100 mA, at 60 mA the
+protection kicks in, and the power comes out about 7 dB below the set value — that's the "5 times".
+Meshtastic sets 140 mA. Now so do we: `setCurrentLimit(LORA_CURRENT_LIMIT_MA)`
+right after `begin()`; `setOutputPower()` preserves the value (it reads the OCP register
+and writes it back). This concerns all boards; on the V4 the SX1262 drives an external amplifier,
+so the loss there is probably smaller.
+
+Bench: `RADIO` now reports `ocp=`, a check "amplifier current limit
+140 mA" was added for both boards — 140/140. Run 72/73: "broadcast delivered" 19/20, but
+that's the air, not USB: MSG-002 went out from A exactly when B was transmitting its beacon (half-duplex).
+The power can't be measured on the bench — the boards are next to each other and run at −9 dBm, where the current limit
+has no effect; confirmation is up to the user with an instrument.
+
+**Release 4.4.42** (19.11.2026, the app stays at 4.4.40): entries 103 and 104.
+V3 and V3 433 built on 3.3.7 (1,400,480 / 1,400,496), V4 and V4.3 on 3.3.12
+(both 1,360,000 — an alignment coincidence, the images differ). Both release
+firmware images were put on the bench and booted. Only the application at
+0x10000 is flashed: the bootloader from IDF 5.5.0 stays in place, and board B works on the new application
+— it was the same on the bench. The file ceiling on the V4 is now ~78 KB instead of ~85 (108,936
+free after boot versus ~116,000): the guide was corrected, the V3 stays at ~55 KB.
+
+## Specification
+
+- `MESHTRX_SPEC.md` v2.0 — the full technical specification
+- `MESHTRX_DESIGN_SPEC.md` — UI/UX design (dark tactical theme)
+- `MESHTRX_DESIGN_SPEC.md` — UI/UX design (dark tactical theme)

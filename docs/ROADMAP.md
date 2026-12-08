@@ -1,198 +1,198 @@
-# MeshTRX — куда движется проект
+# MeshTRX — where the project is heading
 
-> Обновлено: 2026-09-10
+> Updated: 2026-09-10
 
-Этот файл отвечает на три вопроса: что уже работает, что делаем дальше и от
-чего отказались сознательно. Последнее важнее всего — без него отброшенные
-идеи возвращаются каждые полгода.
+This file answers three questions: what already works, what we're doing next and what
+we deliberately gave up on. The last one matters most — without it, discarded
+ideas come back every six months.
 
 ---
 
-## Где мы сейчас
+## Where we are now
 
-| Часть | Состояние |
+| Part | State |
 |-------|-----------|
-| Прошивка | работает на Heltec V3 и V4 (обе ревизии, 4.2 и 4.3) |
-| Android | 4.4.5, прошивка 4.4.7, тестируют внешние люди на V3 и обеих V4 |
-| Настольный клиент | Linux — рабочий; Windows и macOS — только из исходников |
-| Ретранслятор | текст и маяки проходят надёжно, голос — примерно наполовину |
-| Стенд | 62 проверки из 62 на связке из двух устройств |
-| Обратная связь | группа в Telegram, вопросы приходят боту командой `/ask`; с сервера Telegram отрезан, мост ходит через прокси (оплачен до 02.12.2026) |
+| Firmware | works on Heltec V3 and V4 (both revisions, 4.2 and 4.3) |
+| Android | 4.4.5, firmware 4.4.7, being tested by outside people on V3 and both V4s |
+| Desktop client | Linux — working; Windows and macOS — from source only |
+| Repeater | text and beacons go through reliably, voice — about half |
+| Test bench | 62 of 62 checks on a pair of devices |
+| Feedback | a Telegram group, questions reach the bot with the `/ask` command; Telegram is blocked from the server, the bridge goes through a proxy (paid until 02.12.2026) |
 
-Главное за последние месяцы — две находки, обе пришли из жалоб живых людей, а
-не из наших замеров.
+The main thing in recent months is two findings, both of which came from complaints by real people, not
+from our own measurements.
 
-Первая: причина «телефон не видит ноду» — устройство выходило в эфир без имени,
-потому что имя не влезало в основной пакет объявления рядом со 128-битным
-идентификатором сервиса. Имя переехало в scan response, и проблема исчезла у
-всех, кто обновил обе стороны.
+The first: the cause of "the phone doesn't see the node" — the device went on the air without a name,
+because the name didn't fit in the main advertising packet next to the 128-bit
+service UUID. The name moved to the scan response, and the problem disappeared for
+everyone who updated both sides.
 
-Вторая, в 4.4.7: на Heltec V4 ревизии 4.3 передача шла мимо усилителя. Линия,
-переключающая усилитель на передачу, никогда не поднималась — в коде она
-называлась «режимом приёма». Замер на паре плат: было −78 дБм, стало −20.
-Пятьдесят восемь децибел. Владельцы этой ревизии до сих пор считали, что рация
-такая и есть, и мерили дальность фактически выключенного передатчика.
-
----
-
-## Ближайшее: недели
-
-- **Избыточность для голоса, чтобы не зависеть от обратного канала.** Идея
-  пришла из группы, от человека, который мерил дальность: «пакетов много,
-  потеряли один — все потеряли».
-
-  Досылка потерянных кусков у нас есть и работает: приёмник отвечает списком
-  недостающих номеров, отправитель шлёт только их — на стенде это собирает
-  голосовое даже при половине выброшенных пакетов. Но на пределе дальности
-  механизм упирается в круг: список недостающих должен долететь обратно, а
-  обратный канал там такой же слабый. Чем хуже связь, тем меньше шансов, что
-  запрос на досылку вообще дойдёт.
-
-  Помехоустойчивое кодирование самой LoRa (у нас 4/7) чинит биты внутри
-  пакета, но потерянный целиком пакет не восстанавливает. Значит нужен
-  избыточный код поверх: к десятку кусков добавляется пара расчётных, и любой
-  потерянный восстанавливается из них — молча, без единого запроса обратно.
-  Цена — процентов двадцать эфирного времени; выигрыш — устойчивость там, где
-  обратной связи фактически нет. Для голоса, который и сдаётся первым, это
-  выглядит уместнее, чем наращивание числа повторов.
-
-- **Дальний режим для текста.** Тот же человек заметил, что Meshtastic на том же
-  железе бьёт текстом заметно дальше. Причина известна и лежит в настройке
-  радио: у нас быстрый профиль (SF7), потому что иначе живой голос не пролезет
-  по пропускной способности, а у них по умолчанию медленный дальнобойный
-  (SF11) — примерно на порядок больший бюджет сигнала ценой скорости, при
-  которой голос невозможен в принципе. То есть дальность у нас обменяна на
-  возможность говорить.
-
-  Отсюда задача: отдельный режим, где голос отключается, а профиль радио
-  становится медленным. Текст, маяки и координаты в нём должны бить кратно
-  дальше. Главная сложность не в самом переключении, а в том, что вся группа
-  должна быть в одном режиме: слушать чужой профиль устройство не умеет, и
-  нода, забытая в быстром режиме, просто исчезнет из сети.
-
-- **Шифрование эфира.** Пакеты идут открытым текстом — и голос, и сообщения, и
-  файлы; соединение телефона с рацией по Bluetooth тоже не шифруется, PIN там
-  защищает от случайного чужого подключения, а не от прослушивания. Это была
-  осознанная очерёдность, а не забытая задача: сначала требовалось понять,
-  доходит ли живой голос через LoRa на разумное расстояние и нужно ли это
-  кому-то, кроме нас. Шифровать несуществующую связь смысла не было. Условие
-  выполнено — связь работает, её гоняют в поле посторонние люди, — поэтому
-  задача вернулась в очередь. Минимальный рабочий вариант: общий ключ на канал.
-  Он закрывает случайное прослушивание соседом с такой же рацией и не закрывает
-  целенаправленное; про это надо говорить прямо, чтобы на него не рассчитывали
-  как на настоящую защиту.
-- **Упаковка настольного клиента.** Сейчас его ставят из исходников, а это
-  отсекает почти всех, кому он нужен. Нужны сборки под Windows и macOS с
-  Codec2 внутри, чтобы не искать системную библиотеку.
-- **Голос через ретранслятор.** Проходит около половины пакетов: ретранслятор
-  повторяет их сразу, попадая в хвост чужой передачи. Лечится сдвигом
-  повтора и очередью на стороне ретранслятора.
-
-## Среднесрочное: месяцы
-
-- **Питание.** Контроллер держит 240 МГц и ест около 45 мА в покое — это
-  главная статья расхода. Light sleep пока недоступен (см. ниже), поэтому
-  ближайший разумный шаг — снижение частоты в простое и более редкий опрос
-  радио.
-- **Маршрутизация дальше одного шага.** Сейчас ретранслятор повторяет всё, что
-  слышит, и дальше второго прыжка сеть не живёт. Нужен счётчик прыжков и
-  подавление повторов по соседям.
-- **iOS-клиент.** Просят чаще всего после Windows. Протокол BLE уже описан в
-  одном месте на трёх языках, так что переписывать придётся только интерфейс.
-
-## Зоны и магистраль между ретрансляторами
-
-Идея пришла из группы вместе с планом: один ретранслятор дома на самодельной
-антенне, второй — на высотке в центре города, между ними три километра прямой
-видимости. Ноды каждого работают со «своим» ретранслятором, а ретрансляторы
-общаются между собой. Тремя-четырьмя такими точками накрывается уже приличная
-площадь.
-
-Схема известная — зоны плюс магистраль, — и часть основы у нас есть: счётчик
-прыжков не даёт пакету бродить бесконечно, защита от повторов не даёт ему
-размножаться.
-
-Чего не хватает и где подводные камни:
-
-- **Нет понятия «свой».** Ретранслятор повторяет всё, что слышит. Два
-  ретранслятора, услышав друг друга, начнут гонять чужие пакеты по кругу и
-  съедать эфир — в полудуплексном канале это дорого. Нужен признак группы в
-  пакете и правило «повторяю только своих».
-- **Магистраль — отдельный разговор.** Обмен между ретрансляторами логично
-  развести с местным трафиком: другой канал, другая метка или другое время.
-  Иначе магистральный пакет неотличим от обычного и попадает под то же правило
-  повтора.
-- **Ключи не обязательны на первом шаге.** В Meshtastic ключи решают сразу две
-  задачи — шифрование и «свой-чужой». Для зон достаточно идентификатора
-  группы; подпись понадобится, только если кто-то станет намеренно
-  притворяться чужой нодой. Это ложится рядом с задачей про шифрование эфира.
-
-Проверять это будет на чём: человек из группы ждёт антенны и собирается
-поставить точку на десятом этаже высотки в трёх километрах. Если прямая
-видимость подтвердит расчёт, станет ясно, что мы упираемся не в дальность
-радио, а в городскую застройку — и тогда зоны важнее, чем дальний режим.
+The second, in 4.4.7: on the Heltec V4 revision 4.3, transmission bypassed the amplifier. The line
+that switches the amplifier to transmit was never raised — in the code it was
+called the "receive mode". Measured on a pair of boards: it was −78 dBm, it became −20.
+Fifty-eight decibels. Owners of this revision had believed that's just how the radio
+is, and had been measuring the range of a transmitter that was effectively off.
 
 ---
 
-## Дальше: направления, а не задачи
+## Near term: weeks
 
-- Групповые вызовы с подтверждением участников.
-- Быстрая проверка связи «слышу — не слышу» без выхода в голос.
-- Прошивка по воздуху с телефона: сейчас обновление требует кабеля, и это
-  главная причина, по которой люди остаются на старых версиях.
+- **Redundancy for voice, so as not to depend on the return channel.** The idea
+  came from the group, from a person who was measuring range: "there are many packets,
+  lose one — lose everything".
+
+  We do have resending of lost pieces, and it works: the receiver replies with a list of
+  missing numbers, and the sender sends only those — on the bench this assembles
+  a voice message even with half the packets thrown away. But at the edge of range the
+  mechanism runs into a loop: the list of missing pieces has to make it back, and
+  the return channel there is just as weak. The worse the link, the smaller the chance that
+  the resend request arrives at all.
+
+  LoRa's own error-correcting coding (ours is 4/7) fixes bits inside a
+  packet, but does not restore a packet lost entirely. So a redundant code on top is
+  needed: a couple of computed pieces are added to every ten pieces, and any
+  lost one is restored from them — silently, without a single request back.
+  The cost is about twenty percent of airtime; the gain is resilience where there is
+  effectively no feedback. For voice, which gives up first, this
+  looks more appropriate than increasing the number of retries.
+
+- **Long-range mode for text.** The same person noticed that Meshtastic on the same
+  hardware reaches noticeably farther with text. The reason is known and lies in the radio
+  settings: we use a fast profile (SF7), because otherwise live voice won't fit
+  in the throughput, while theirs defaults to a slow long-range one
+  (SF11) — roughly an order of magnitude more link budget at the cost of a speed
+  at which voice is impossible in principle. In other words, we traded range for
+  the ability to talk.
+
+  Hence the task: a separate mode where voice is turned off and the radio profile
+  becomes slow. Text, beacons and coordinates in it should reach several times
+  farther. The main difficulty is not the switching itself, but that the whole group
+  must be in the same mode: a device can't listen to another profile, and
+  a node forgotten in fast mode will simply disappear from the network.
+
+- **Air encryption.** Packets go in the clear — voice, messages and
+  files alike; the Bluetooth link between the phone and the radio isn't encrypted either; the PIN there
+  protects against an accidental stranger's connection, not against eavesdropping. This was
+  a deliberate ordering, not a forgotten task: first we had to understand
+  whether live voice gets through LoRa over a reasonable distance and whether anyone
+  besides us needs it. There was no point encrypting a link that didn't exist. The condition
+  has been met — the link works, outside people run it in the field — so
+  the task is back in the queue. Minimal working option: a shared key per channel.
+  It covers accidental eavesdropping by a neighbor with the same radio and doesn't cover
+  targeted eavesdropping; this must be said plainly so no one relies on it
+  as real protection.
+- **Packaging the desktop client.** Right now it's installed from source, and that
+  cuts off almost everyone who needs it. We need builds for Windows and macOS with
+  Codec2 inside, so nobody has to hunt for a system library.
+- **Voice through the repeater.** About half the packets get through: the repeater
+  repeats them immediately, landing on the tail of someone else's transmission. Fixed by shifting
+  the repeat and a queue on the repeater side.
+
+## Medium term: months
+
+- **Power.** The controller holds 240 MHz and draws about 45 mA at rest — that's
+  the main consumer. Light sleep isn't available yet (see below), so the
+  nearest sensible step is lowering the frequency when idle and polling the
+  radio less often.
+- **Routing beyond one hop.** Right now the repeater repeats everything it
+  hears, and the network doesn't live beyond the second hop. We need a hop counter
+  and suppression of repeats by neighbors.
+- **iOS client.** The most requested after Windows. The BLE protocol is already described in
+  one place in three languages, so only the interface will need rewriting.
+
+## Zones and a backbone between repeaters
+
+The idea came from the group together with a plan: one repeater at home on a homemade
+antenna, a second on a high-rise in the city center, three kilometers of line
+of sight between them. Each one's nodes work with "their own" repeater, and the repeaters
+talk to each other. Three or four such points already cover a decent
+area.
+
+The scheme is well known — zones plus a backbone — and we already have part of the foundation: the hop
+counter keeps a packet from wandering forever, and repeat protection keeps it from
+multiplying.
+
+What's missing and where the pitfalls are:
+
+- **There is no notion of "ours".** A repeater repeats everything it hears. Two
+  repeaters, hearing each other, will start passing others' packets around in a circle and
+  eating up the air — in a half-duplex channel that's expensive. We need a group marker in
+  the packet and a rule "repeat only our own".
+- **The backbone is a separate matter.** It makes sense to separate the exchange between repeaters
+  from local traffic: a different channel, a different tag or a different time.
+  Otherwise a backbone packet is indistinguishable from a regular one and falls under the same repeat
+  rule.
+- **Keys aren't needed at the first step.** In Meshtastic keys solve two
+  problems at once — encryption and "friend or foe". For zones a group
+  identifier is enough; a signature will be needed only if someone starts deliberately
+  impersonating a foreign node. This sits next to the air encryption task.
+
+What it'll be tested on: a person from the group is waiting for antennas and plans to
+put a point on the tenth floor of a high-rise three kilometers away. If line
+of sight confirms the calculation, it'll become clear that we're limited not by radio
+range but by urban buildings — and then zones matter more than the long-range mode.
 
 ---
 
-## От чего отказались и почему
+## Further out: directions, not tasks
 
-**Дуплекс LoRa и одновременная работа на разных каналах.** Невозможно на этом
-железе: в устройстве один SX1262 с одним синтезатором частоты — он либо
-принимает, либо передаёт, и всегда на одной частоте. Двусторонняя связь
-возможна только вторым радиомодулем, то есть другой платой. Это не «пока не
-сделали», а физическое ограничение, и возвращаться к нему не нужно.
-
-**Light sleep.** `esp_pm_configure` возвращает ошибку 0x106 на текущей сборке
-платформы. История откатов у этой задачи длинная, поэтому она отложена до
-обновления pioarduino, а не переписывается в обход.
-
-**Режим SOS.** Убран из приложения и прошивки. Отдельная тревожная кнопка
-рядом с обычной передачей нажималась случайно, а в сети, где все и так слышат
-друг друга, отдельного канала для тревоги не требуется — достаточно сказать
-это голосом. Код типа вызова остался в таблице протокола ради устройств со
-старой прошивкой, но новые его не отправляют.
-
-**Речь длиннее 10 секунд.** Ограничение введено намеренно: канал полудуплексный,
-и одна длинная передача глушит всех остальных. Предел продублирован в
-прошивке, чтобы зависший телефон не занимал эфир.
+- Group calls with participant confirmation.
+- A quick "hear — don't hear" link check without going to voice.
+- Over-the-air firmware update from the phone: right now updating requires a cable, and that's
+  the main reason people stay on old versions.
 
 ---
 
-## Что стоит проверить, прежде чем расти
+## What we gave up on and why
 
-- **Нормы на эфирное время.** В диапазоне 863–870 МГц действуют ограничения на
-  долю занятого времени, и они разные по поддиапазонам. Десятисекундные
-  передачи в них укладываются не везде. Перед любым публичным развёртыванием
-  нужно свериться с нормами конкретной страны — сейчас это неучтённый риск, а
-  не решённый вопрос.
-- **Дальность.** Первые живые замеры появились 09.09.2026: их сделал человек из
-  группы на трёх устройствах, из них одно ретранслятором. В городе с плотной
-  застройкой голос перестаёт проходить примерно с 960 метров, текст доходит
-  почти на 2 км. В поле голос держится устойчиво до 2 км, дальше идёт только
-  текст. Это первые честные числа за всё время проекта — до них разговор о
-  ретрансляторах строился на ощущениях.
+**LoRa duplex and simultaneous operation on different channels.** Impossible on this
+hardware: the device has one SX1262 with one frequency synthesizer — it either
+receives or transmits, and always on a single frequency. Two-way simultaneous communication
+is possible only with a second radio module, i.e. a different board. This isn't "not done
+yet", it's a physical limitation, and there's no need to return to it.
 
-  Голос сдаётся раньше текста не случайно и не из-за дефекта: текст — это один
-  короткий пакет, а голосовое режется на десяток с лишним, и потери одного
-  хватает, чтобы фраза не собралась; вдобавок файлу нужен обратный канал для
-  подтверждений.
-- **Живучесть батареи.** Измерения делались до появления V4 с усилителем,
-  который в передаче ест заметно больше.
+**Light sleep.** `esp_pm_configure` returns error 0x106 on the current platform
+build. This task has a long history of rollbacks, so it's postponed until
+pioarduino is updated rather than being rewritten as a workaround.
+
+**SOS mode.** Removed from the app and the firmware. A separate alarm button
+next to the normal transmit button got pressed by accident, and in a network where everyone already hears
+each other, a separate alarm channel isn't needed — it's enough to say
+it by voice. The call type code stays in the protocol table for devices with
+old firmware, but new ones don't send it.
+
+**Speech longer than 10 seconds.** The limit is intentional: the channel is half-duplex,
+and one long transmission jams everyone else. The limit is duplicated in the
+firmware so that a hung phone doesn't hold the air.
 
 ---
 
-## Как сюда попадают задачи
+## What to check before growing
 
-Из группы в Telegram: жалоба или вопрос от человека с устройством в руках
-весит больше, чем идея из головы. Вопросы, на которые бот не нашёл ответа в
-документации, копятся в очереди — они же лучший список того, чего в
-документации не хватает.
+- **Airtime regulations.** In the 863–870 MHz band there are limits on the
+  share of occupied time, and they differ by sub-band. Ten-second
+  transmissions don't fit everywhere. Before any public deployment
+  you need to check the rules of the specific country — right now this is an unaccounted risk, not
+  a settled question.
+- **Range.** The first real measurements appeared on 09.09.2026: they were made by a person from
+  the group with three devices, one of them as a repeater. In a city with dense
+  buildings, voice stops getting through at about 960 meters, text reaches
+  almost 2 km. In open country voice holds steady up to 2 km, beyond that only
+  text. These are the first honest numbers in the whole project — before them, talk about
+  repeaters was based on gut feeling.
+
+  Voice gives up before text not by chance and not because of a defect: text is one
+  short packet, while a voice message is cut into a dozen or more, and losing one
+  is enough for the phrase not to assemble; in addition, a file needs a return channel for
+  acknowledgements.
+- **Battery life.** Measurements were made before the V4 with the amplifier appeared,
+  which draws noticeably more when transmitting.
+
+---
+
+## How tasks get here
+
+From the Telegram group: a complaint or question from a person with a device in hand
+weighs more than an idea out of one's head. Questions the bot couldn't answer from the
+documentation pile up in a queue — and they're the best list of what the
+documentation is missing.

@@ -1,346 +1,346 @@
-# MeshTRX iOS — Лог разработки
+# MeshTRX iOS — Development Log
 
 ---
 
-## 2026-03-24 — Начало проекта
+## 2026-03-24 — Project start
 
-### Решения
-- iOS-приложение будет портом Android версии 4.2.0 (полный паритет функций)
-- Стек: Swift/SwiftUI, CoreBluetooth, AVAudioEngine, MapKit
-- **Среда разработки: Mac Mini 2012 (16 ГБ RAM, SSD)** — нативный Mac
-- macOS: **Monterey 12** через OpenCore Legacy Patcher
+### Decisions
+- The iOS app will be a port of Android version 4.2.0 (full feature parity)
+- Stack: Swift/SwiftUI, CoreBluetooth, AVAudioEngine, MapKit
+- **Development environment: Mac Mini 2012 (16 GB RAM, SSD)** — a native Mac
+- macOS: **Monterey 12** via OpenCore Legacy Patcher
 - Xcode: **14.2** (Swift 5.7, iOS 16 SDK, SwiftUI 4.0)
-- Тестовое устройство: iPhone (есть) + Heltec V3 (есть)
-- Бюджет: $0
+- Test device: iPhone (have one) + Heltec V3 (have one)
+- Budget: $0
 
-### Создано
-- `ios/IMPLEMENTATION_PLAN.md` — план реализации из 17 этапов (~35-50 дней)
-- `ios/DEV_LOG.md` — этот лог
+### Created
+- `ios/IMPLEMENTATION_PLAN.md` — a 17-stage implementation plan (~35-50 days)
+- `ios/DEV_LOG.md` — this log
 
 ---
 
-## 2026-03-26 — Этап 0: Инициализация проекта
+## 2026-03-26 — Stage 0: Project setup
 
 ### Xcode
-- Xcode 14.2 установлен, Swift 5.7.2, xcode-select настроен
-- Additional Tools for Xcode 14.2 установлены в /Applications/Utilities/
+- Xcode 14.2 installed, Swift 5.7.2, xcode-select configured
+- Additional Tools for Xcode 14.2 installed in /Applications/Utilities/
 
-### Создано
-- Xcode-проект: `ios/MeshTRX/MeshTRX.xcodeproj`
+### Created
+- Xcode project: `ios/MeshTRX/MeshTRX.xcodeproj`
 - Bundle ID: `com.meshtrx.app`, iOS 16.0+, Swift 5.7
-- Структура папок: App, Views (Voice/Messages/Files/Map/Settings), Models, ViewModels, Services, Codec2, Utils, Resources
+- Folder structure: App, Views (Voice/Messages/Files/Map/Settings), Models, ViewModels, Services, Codec2, Utils, Resources
 
-### Файлы
-- `MeshTRXApp.swift` — точка входа, SwiftUI App
-- `SplashView.swift` — splash экран с fade-in анимацией, 2 сек
-- `MainTabView.swift` — 5 табов (Voice, Messages, Files, Map, Settings)
-- `VoiceView.swift`, `MessagesView.swift`, `FilesView.swift`, `MapTabView.swift`, `SettingsView.swift` — заглушки
-- `Models.swift` — порт Android моделей (BleState, TxMode, ChatMessage, Peer, FileTransfer, и т.д.)
-- `AppState.swift` — ObservableObject, аналог ServiceState из Android
-- `Codec2Wrapper.swift` — Swift-обёртка для C-библиотеки Codec2
-- `MeshTRX-Bridging-Header.h` — bridging header для C→Swift
+### Files
+- `MeshTRXApp.swift` — entry point, SwiftUI App
+- `SplashView.swift` — splash screen with a fade-in animation, 2 s
+- `MainTabView.swift` — 5 tabs (Voice, Messages, Files, Map, Settings)
+- `VoiceView.swift`, `MessagesView.swift`, `FilesView.swift`, `MapTabView.swift`, `SettingsView.swift` — stubs
+- `Models.swift` — port of the Android models (BleState, TxMode, ChatMessage, Peer, FileTransfer, etc.)
+- `AppState.swift` — ObservableObject, the counterpart of ServiceState in Android
+- `Codec2Wrapper.swift` — Swift wrapper for the Codec2 C library
+- `MeshTRX-Bridging-Header.h` — bridging header for C→Swift
 - `Info.plist` — Background Modes (BLE, Audio), usage descriptions (Bluetooth, Microphone, Location)
 - `MeshTRX.entitlements` — entitlements
-- Codec2 C-исходники скопированы из Android (51 файл)
+- Codec2 C sources copied from Android (51 files)
 
-### Сборка
-- `xcodebuild build` — **SUCCESS** (4 warning'а в Codec2 C-коде — long→int, не критично)
-- Исправлен `#include <codec2/version.h>` → `"codec2/version.h"` в codec2.h
+### Build
+- `xcodebuild build` — **SUCCESS** (4 warnings in the Codec2 C code — long→int, not critical)
+- Fixed `#include <codec2/version.h>` → `"codec2/version.h"` in codec2.h
 
-### Следующий шаг
-- ~~Этап 1: Модели данных~~ — сделано в рамках Этапа 0
-- Этап 2: BLE-менеджер
+### Next step
+- ~~Stage 1: Data models~~ — done as part of Stage 0
+- Stage 2: BLE manager
 
 ---
 
-## 2026-03-26 — Этапы 1-3: Модели, BLE, Codec2
+## 2026-03-26 — Stages 1-3: Models, BLE, Codec2
 
-### Этап 1 — Модели данных
-- Уже реализован в рамках Этапа 0 (Models.swift + AppState.swift полностью портированы из Android)
+### Stage 1 — Data models
+- Already implemented as part of Stage 0 (Models.swift + AppState.swift fully ported from Android)
 
-### Этап 2 — BLE-менеджер
-- `BLEProtocol.swift` — константы команд (BLECmd), билдеры пакетов (BLEPacket), UUID'ы Nordic UART Service, хелперы парсинга Data
-- `BLEManager.swift` — полный порт CoreBluetooth:
+### Stage 2 — BLE manager
+- `BLEProtocol.swift` — command constants (BLECmd), packet builders (BLEPacket), Nordic UART Service UUIDs, Data parsing helpers
+- `BLEManager.swift` — full CoreBluetooth port:
   - CBCentralManager + CBPeripheral delegate
-  - Сканирование по UUID сервиса, фильтр MeshTRX-
-  - Подключение, MTU negotiation, service/characteristics discovery
-  - Подписка на TX characteristic (notify)
-  - Отправка через RX characteristic (write without response)
-  - Автопереподключение с backoff (3с, 5с, 7с, 10с), до 10 попыток
-  - Сохранение последнего устройства (UserDefaults)
+  - Scan by service UUID, MeshTRX- filter
+  - Connection, MTU negotiation, service/characteristics discovery
+  - Subscription to the TX characteristic (notify)
+  - Sending through the RX characteristic (write without response)
+  - Auto-reconnect with backoff (3 s, 5 s, 7 s, 10 s), up to 10 attempts
+  - Remembers the last device (UserDefaults)
   - Background BLE: CBCentralManagerOptionRestoreIdentifierKey + willRestoreState
-  - Connect timeout (10 сек), scan timeout (10 сек)
-  - Все convenience-методы: sendAudioData, sendPttStart/End, setChannel, sendMessage, sendSettings, sendPinCheck, sendLocationUpdate, sendRepeaterConfig, setTxMode
+  - Connect timeout (10 s), scan timeout (10 s)
+  - All convenience methods: sendAudioData, sendPttStart/End, setChannel, sendMessage, sendSettings, sendPinCheck, sendLocationUpdate, sendRepeaterConfig, setTxMode
 
-### Этап 3 — Codec2
-- Уже реализован в рамках Этапа 0 (C-исходники + Codec2Wrapper.swift + bridging header)
+### Stage 3 — Codec2
+- Already implemented as part of Stage 0 (C sources + Codec2Wrapper.swift + bridging header)
 
-### Сборка
+### Build
 - `xcodebuild build` — **SUCCESS**
-- Автогенерация pbxproj через Python-скрипт (auto-discovery Swift/C/H файлов)
+- pbxproj generated automatically by a Python script (auto-discovery of Swift/C/H files)
 
 ---
 
-## 2026-03-26 — Этап 4: Аудио движок
+## 2026-03-26 — Stage 4: Audio engine
 
 ### AudioEngine.swift
-- AVAudioEngine-based запись и воспроизведение
+- AVAudioEngine-based recording and playback
 - Audio Session: `.playAndRecord`, mode `.voiceChat`, defaultToSpeaker
-- Запись: tap на inputNode → AVAudioConverter (device rate → 8кГц mono Int16) → буферизация 1280 сэмплов → Codec2 encode → callback
-- RMS мониторинг: вычисляется на каждом буфере (для VOX и VU-meter)
-- Squelch: порог RMS, ниже которого звук не кодируется
-- Воспроизведение: AVAudioPlayerNode, Codec2 decode → volume boost → Float32 буфер → scheduleBuffer
-- Volume boost: 0.5x – 3.0x (усиление приёма)
-- Roger beep: 1200 + 1600 Гц, 80мс, fade in/out
-- Маршрутизация: speaker / earpiece
-- Обработка прерываний (звонки) и route changes
-- PTT режим: startRecording/stopRecording (кодирует сразу)
-- VOX режим: startVoxMonitoring (слушает RMS, кодирует когда sendAudio=true)
-- @Volatile property wrapper для thread-safe sendAudio флага
+- Recording: tap on inputNode → AVAudioConverter (device rate → 8 kHz mono Int16) → buffer 1280 samples → Codec2 encode → callback
+- RMS monitoring: computed on every buffer (for VOX and the VU meter)
+- Squelch: an RMS threshold below which audio is not encoded
+- Playback: AVAudioPlayerNode, Codec2 decode → volume boost → Float32 buffer → scheduleBuffer
+- Volume boost: 0.5x – 3.0x (receive gain)
+- Roger beep: 1200 + 1600 Hz, 80 ms, fade in/out
+- Routing: speaker / earpiece
+- Handles interruptions (phone calls) and route changes
+- PTT mode: startRecording/stopRecording (encodes right away)
+- VOX mode: startVoxMonitoring (listens to RMS, encodes when sendAudio=true)
+- @Volatile property wrapper for a thread-safe sendAudio flag
 
 ### VoxEngine.swift
 - State machine: IDLE → ATTACK → ACTIVE → HANGTIME → IDLE
-- Порог RMS (настраиваемый, default 800)
-- Attack time: 50мс (фильтр щелчков/помех)
-- Hangtime: 800мс (настраиваемый)
+- RMS threshold (configurable, default 800)
+- Attack time: 50 ms (filters clicks/noise)
+- Hangtime: 800 ms (configurable)
 - Callbacks: onTxActivated, onTxDeactivated, onStateChanged
 
-### Сборка
-- `xcodebuild build` — **SUCCESS** (15 Swift + 24 C файлов)
+### Build
+- `xcodebuild build` — **SUCCESS** (15 Swift + 24 C files)
 
 ---
 
-## 2026-03-26 — Этапы 5-6: UI Splash/Tab + Voice экран
+## 2026-03-26 — Stages 5-6: Splash/Tab UI + Voice screen
 
-### Этап 5 — Splash + Tab
-- Уже реализован в рамках Этапа 0 (SplashView + MainTabView)
+### Stage 5 — Splash + Tab
+- Already implemented as part of Stage 0 (SplashView + MainTabView)
 
-### Этап 6 — Voice экран
+### Stage 6 — Voice screen
 
-**Colors.swift** — полный порт цветовой палитры из Android (green, blue, red, amber, text, bg, nav)
+**Colors.swift** — full port of the color palette from Android (green, blue, red, amber, text, bg, nav)
 
-**PttButtonView.swift** — кастомная PTT-кнопка на SwiftUI Canvas:
-- 5 состояний: IDLE (зелёная), TX (красная + волны), RX (синяя), VOX_IDLE (зелёная "VOX"), VOX_TX (красная "VOX TX")
-- Анимированные расходящиеся волны при TX (интенсивность зависит от RMS)
-- TimelineView для 60fps анимации
-- DragGesture для PTT (onChanged=down, onEnded=up)
-- Текстовые лейблы через GraphicsContext.resolve + draw
+**PttButtonView.swift** — custom PTT button on a SwiftUI Canvas:
+- 5 states: IDLE (green), TX (red + waves), RX (blue), VOX_IDLE (green "VOX"), VOX_TX (red "VOX TX")
+- Animated expanding waves during TX (intensity depends on RMS)
+- TimelineView for 60 fps animation
+- DragGesture for PTT (onChanged=down, onEnded=up)
+- Text labels via GraphicsContext.resolve + draw
 
-**VoiceView.swift** — полный Voice экран:
-- Статус-бар: точка подключения, статус, канал, RSSI
-- PTT-кнопка (центральная, 180×180)
-- VOX state label (авто-скрытие в PTT режиме)
-- Панель управления: speaker toggle, PTT/VOX переключатель, TX/RX индикатор
-- Listen mode: ALL / PRIVATE ONLY (два кнопки-сегмента)
-- Кнопки вызова: Общий, Приватный, SOS
-- Список недавних вызовов (до 5)
-- Тёмная тема (AppColors.bgPrimary фон)
+**VoiceView.swift** — full Voice screen:
+- Status bar: connection dot, status, channel, RSSI
+- PTT button (central, 180×180)
+- VOX state label (auto-hidden in PTT mode)
+- Control panel: speaker toggle, PTT/VOX switch, TX/RX indicator
+- Listen mode: ALL / PRIVATE ONLY (two segment buttons)
+- Call buttons: All, Private, SOS
+- List of recent calls (up to 5)
+- Dark theme (AppColors.bgPrimary background)
 
-### Сборка
-- `xcodebuild build` — **SUCCESS** (17 Swift + 24 C файлов)
-- Исправлены: switch с отрицательными range (Swift 5.7), onChange синтаксис
-
----
-
-## 2026-03-26 — Этапы 7 и 10: Messages + Settings
-
-### Этап 7 — Messages
-- **MessagesView.swift** — полный чат экран:
-  - Фильтр-бар: выбор получателя (Все / конкретный пир), фильтр по контактам (Menu)
-  - ScrollView + LazyVStack с автоскроллом к последнему сообщению
-  - Input bar: TextField, счётчик оставшихся байт (84 UTF-8), кнопка отправки
-  - Валидация: disabled при отключении, при превышении лимита
-- **MessageBubbleView** (встроена в MessagesView):
-  - Исходящие: справа, синий фон (AppColors.blueBg)
-  - Входящие: слева, тёмный фон (AppColors.bgElevated), имя отправителя зелёным
-  - Метаданные: время, получатель, RSSI
-  - Иконки статуса: clock (sending), checkmark (sent), checkmark.circle.fill (delivered), exclamationmark.circle (failed)
-
-### Этап 10 — Settings
-- **SettingsView.swift** — Form-based настройки:
-  - Подключение: статус с цветной точкой, кнопки Connect/Disconnect/Forget
-  - Радио: позывной, канал (0-22, частоты), TX power slider (2-30 dBm, EU warning >14), duty cycle, beacon interval, peer timeout
-  - Аудио: громкость приёма (50-300%), шумоподавление PTT
-  - VOX: порог (100-5000), hangtime (200-3000мс)
-  - Хранение: история файлов
-  - Ретранслятор: SSID/пароль/IP, включить/выключить с confirmation alert
-  - О приложении: версия, платформа
-  - Кнопка "Применить" — формирует JSON и отправляет на устройство
-
-### Сборка
-- `xcodebuild build` — **SUCCESS** (17 Swift + 24 C файлов)
+### Build
+- `xcodebuild build` — **SUCCESS** (17 Swift + 24 C files)
+- Fixed: switch with negative ranges (Swift 5.7), onChange syntax
 
 ---
 
-## 2026-03-26 — Этапы 8-9: Files + Map/Radar
+## 2026-03-26 — Stages 7 and 10: Messages + Settings
 
-### Этап 8 — Files
-- **ImageProcessor.swift** — resize 320×426, JPEG 70%, EXIF fix, лимит 100 КБ
-- **FilesView.swift** — полный Files экран:
-  - PhotosPicker (SwiftUI) для фото, fileImporter для произвольных файлов
-  - Превью перед отправкой (image + размер + разрешение)
-  - Валидация размера (>100 КБ — warning)
-  - Кнопки Отправить / Отмена
-  - FileTransferRow: направление, имя, размер, тип, время, ProgressView / статус иконка
+### Stage 7 — Messages
+- **MessagesView.swift** — full chat screen:
+  - Filter bar: recipient choice (All / a specific peer), contact filter (Menu)
+  - ScrollView + LazyVStack with auto-scroll to the latest message
+  - Input bar: TextField, remaining-bytes counter (84 UTF-8), send button
+  - Validation: disabled when disconnected or when over the limit
+- **MessageBubbleView** (embedded in MessagesView):
+  - Outgoing: right, blue background (AppColors.blueBg)
+  - Incoming: left, dark background (AppColors.bgElevated), sender name in green
+  - Metadata: time, recipient, RSSI
+  - Status icons: clock (sending), checkmark (sent), checkmark.circle.fill (delivered), exclamationmark.circle (failed)
 
-### Этап 9 — Map + Radar
+### Stage 10 — Settings
+- **SettingsView.swift** — Form-based settings:
+  - Connection: status with a colored dot, Connect/Disconnect/Forget buttons
+  - Radio: call sign, channel (0-22, frequencies), TX power slider (2-30 dBm, EU warning >14), duty cycle, beacon interval, peer timeout
+  - Audio: receive volume (50-300%), PTT noise suppression
+  - VOX: threshold (100-5000), hangtime (200-3000 ms)
+  - Storage: file history
+  - Repeater: SSID/password/IP, enable/disable with a confirmation alert
+  - About: version, platform
+  - "Apply" button — builds the JSON and sends it to the device
+
+### Build
+- `xcodebuild build` — **SUCCESS** (17 Swift + 24 C files)
+
+---
+
+## 2026-03-26 — Stages 8-9: Files + Map/Radar
+
+### Stage 8 — Files
+- **ImageProcessor.swift** — resize 320×426, JPEG 70%, EXIF fix, 100 KB limit
+- **FilesView.swift** — full Files screen:
+  - PhotosPicker (SwiftUI) for photos, fileImporter for arbitrary files
+  - Preview before sending (image + size + resolution)
+  - Size validation (>100 KB — warning)
+  - Send / Cancel buttons
+  - FileTransferRow: direction, name, size, type, time, ProgressView / status icon
+
+### Stage 9 — Map + Radar
 - **LocationManager.swift** — CLLocationManager: GPS + heading, requestWhenInUseAuthorization
-- **MapTabView.swift** — табы Карта / Радар:
-  - MapContentView (UIViewRepresentable → MKMapView): маркеры пиров, polylines до пиров, showsUserLocation
-  - GPS status overlay (координаты или "ожидание")
-  - Синхронизация GPS → appState.myLat/myLon
+- **MapTabView.swift** — Map / Radar tabs:
+  - MapContentView (UIViewRepresentable → MKMapView): peer markers, polylines to peers, showsUserLocation
+  - GPS status overlay (coordinates or "waiting")
+  - GPS sync → appState.myLat/myLon
 - **RadarView.swift** — Canvas (SwiftUI):
-  - 4 кольца дистанции с подписями
-  - Вращение по компасу (heading)
-  - Пиры: точки с цветом по давности, callsign + дистанция + RSSI
-  - 10 уровней масштаба, кнопки +/−
+  - 4 distance rings with labels
+  - Rotation by compass (heading)
+  - Peers: dots colored by age, callsign + distance + RSSI
+  - 10 zoom levels, +/− buttons
   - Cardinal points N/S/E/W
-  - Пульсирующий центр (своя позиция)
+  - Pulsing center (own position)
 
-### Сборка
-- `xcodebuild build` — **SUCCESS** (20 Swift + 24 C файлов)
+### Build
+- `xcodebuild build` — **SUCCESS** (20 Swift + 24 C files)
 
 ---
 
-## 2026-03-26 — Этапы 11-12 + Интеграция
+## 2026-03-26 — Stages 11-12 + Integration
 
-### MeshTRXController.swift — центральный контроллер (аналог Android MeshTRXService)
-- Связывает BLEManager ↔ AudioEngine ↔ VoxEngine ↔ AppState
-- **handleBleData** — диспетчер всех входящих BLE-команд:
-  - AUDIO_RX: decode + play (с поддержкой старой прошивки без senderId)
-  - STATUS_UPDATE: канал, RSSI, SNR
-  - RECV_MESSAGE: парсинг текста + senderId, добавление в messages, badge
-  - PEER_SEEN: парсинг 28 байт (ID, callsign, coords, RSSI, SNR, TX, battery)
-  - GET_LOCATION: ответ GPS координатами
-  - SETTINGS_RESP: логирование JSON
-  - PIN_RESULT: авторизация или отключение
-  - FILE_PROGRESS/FILE_RECV/FILE_DATA: приём файлов по чанкам
-  - INCOMING_CALL: создание IncomingCall → fullScreenCover
-  - CALL_STATUS: завершение вызова
+### MeshTRXController.swift — the central controller (the counterpart of Android's MeshTRXService)
+- Ties together BLEManager ↔ AudioEngine ↔ VoxEngine ↔ AppState
+- **handleBleData** — dispatcher for all incoming BLE commands:
+  - AUDIO_RX: decode + play (supports old firmware without senderId)
+  - STATUS_UPDATE: channel, RSSI, SNR
+  - RECV_MESSAGE: parses text + senderId, adds to messages, badge
+  - PEER_SEEN: parses 28 bytes (ID, callsign, coords, RSSI, SNR, TX, battery)
+  - GET_LOCATION: replies with GPS coordinates
+  - SETTINGS_RESP: logs the JSON
+  - PIN_RESULT: authorization or disconnect
+  - FILE_PROGRESS/FILE_RECV/FILE_DATA: receiving files chunk by chunk
+  - INCOMING_CALL: creates an IncomingCall → fullScreenCover
+  - CALL_STATUS: ends the call
 - **PTT**: pttDown/pttUp — BLE + AudioEngine
-- **VOX**: setTxMode — переключение PTT↔VOX, запуск/остановка мониторинга
-- **Calls**: callAll, callPrivate, callEmergency, acceptCall, rejectCall + история (макс 20)
-- **Messages**: sendTextMessage — BLE + добавление в AppState
-- **Peers**: парсинг PEER_SEEN + таймер очистки каждые 60 сек
-- **Files**: handleFileRecv + handleFileData — буферизация входящих файлов
+- **VOX**: setTxMode — switch PTT↔VOX, start/stop monitoring
+- **Calls**: callAll, callPrivate, callEmergency, acceptCall, rejectCall + history (max 20)
+- **Messages**: sendTextMessage — BLE + add to AppState
+- **Peers**: PEER_SEEN parsing + cleanup timer every 60 s
+- **Files**: handleFileRecv + handleFileData — buffering incoming files
 - **Settings**: setCallSign, applySettings
 
-### Этап 12 — IncomingCallView.swift
-- Полноэкранный overlay (fullScreenCover)
-- Цвета по типу: ALL=синий, PRIVATE=зелёный, GROUP=янтарный, EMERGENCY=красный
-- Пульсирующий круг с иконкой по типу
-- RSSI, обратный отсчёт 30 сек, авто-reject
-- Вибрация: паттерн по типу (SOS=7, PRIVATE=3, GROUP=2, ALL=1)
-- Accept / Reject кнопки
+### Stage 12 — IncomingCallView.swift
+- Full-screen overlay (fullScreenCover)
+- Colors by type: ALL=blue, PRIVATE=green, GROUP=amber, EMERGENCY=red
+- Pulsing circle with an icon by type
+- RSSI, 30 s countdown, auto-reject
+- Vibration: pattern by type (SOS=7, PRIVATE=3, GROUP=2, ALL=1)
+- Accept / Reject buttons
 
-### MeshTRXApp.swift — обновлён
-- Инициализация MeshTRXController как @StateObject
-- environmentObject для controller
-- fullScreenCover для IncomingCallView привязан к appState.incomingCall
+### MeshTRXApp.swift — updated
+- MeshTRXController initialized as a @StateObject
+- environmentObject for the controller
+- fullScreenCover for IncomingCallView bound to appState.incomingCall
 
-### Сборка
-- `xcodebuild build` — **SUCCESS** (22 Swift + 24 C файлов)
+### Build
+- `xcodebuild build` — **SUCCESS** (22 Swift + 24 C files)
 
 ---
 
-## 2026-03-26 — Подключение UI к контроллеру
+## 2026-03-26 — Wiring the UI to the controller
 
-Все экраны подключены к MeshTRXController через `@EnvironmentObject`:
+All screens are connected to MeshTRXController via `@EnvironmentObject`:
 
 - **VoiceView**: PTT gesture → pttDown/pttUp, VOX toggle → setTxMode, speaker → routeToSpeaker/Earpiece, call buttons → callAll/callEmergency, redial → callPrivate/callAll
-- **MessagesView**: send → sendTextMessage, unread badge сброс при открытии
-- **SettingsView**: connect/disconnect/forget, apply settings → JSON → BLE, channel change, callsign, audio/VOX настройки → engine/voxEngine
-- **FilesView**: send photo → sendFile(photo), send file → sendFile(binary), все через controller
-- **MeshTRXController.sendFile**: FILE_START header + Timer-based chunk sending (100ms между чанками), прогресс в реальном времени
+- **MessagesView**: send → sendTextMessage, unread badge reset on open
+- **SettingsView**: connect/disconnect/forget, apply settings → JSON → BLE, channel change, callsign, audio/VOX settings → engine/voxEngine
+- **FilesView**: send photo → sendFile(photo), send file → sendFile(binary), all through the controller
+- **MeshTRXController.sendFile**: FILE_START header + Timer-based chunk sending (100 ms between chunks), real-time progress
 
-### Сборка
-- `xcodebuild build` — **SUCCESS** (22 Swift + 24 C файлов)
-- Исправлены Swift 5.7 concurrency ошибки: Timer вместо DispatchQueue.global для file transfer
+### Build
+- `xcodebuild build` — **SUCCESS** (22 Swift + 24 C files)
+- Fixed Swift 5.7 concurrency errors: Timer instead of DispatchQueue.global for file transfer
 
-### Итого на текущий момент
-Приложение функционально полное — все экраны реализованы и подключены к BLE/Audio/State.
+### Status so far
+The app is functionally complete — all screens are implemented and connected to BLE/Audio/State.
 
-### Следующий шаг
-- Тестирование на реальном iPhone + Heltec V3
-- Этап 13: фоновая работа (BLE/Audio background уже в Info.plist, state restoration в BLEManager)
-- Этап 14: локализация (ru/en)
-- Этап 15-16: тестирование, полировка, релиз
-
----
-
-## 2026-10-13 — «Принято нодой» и две ошибки протокола сообщений
-
-Писалось на Linux: здесь нет Xcode, поэтому изменённые файлы проверены только
-на синтаксис (`swiftc -parse` в Docker), а сборка пакета и разбор ответов —
-отдельной программой на Swift. Потом собрано и проверено на Mac по SSH — см. ниже.
-
-- **Адрес получателя не передавался.** `BLEPacket.sendMessage` слал
-  `[0x07, seq, текст]`, а прошивка ждёт `[0x07, seq, dest0, dest1, текст]`.
-  Первые два байта текста становились адресом: сообщение уходило по случайному
-  адресу и без начала. Теперь адрес передаётся, `0000` — всем.
-- **Хвост входящего читался не так.** После отправителя идут признак
-  шифрования, признак «лично нам» и (4.4.32) возраст в секундах. Раньше эти
-  байты принимались за канал и адрес — пометка «без шифра» и звук уведомления
-  выходили наугад.
-- **Подтверждения доставки не обрабатывались вовсе** — только писались в
-  журнал, статус оставался ⏳. Теперь у сообщения хранится `seq`, подтверждение
-  ставит ✓ или «✓ принято нодой» (третий байт ACK, прошивка 4.4.32). Повторы
-  адресного через 3, 5 и 8 с, как в Android; без ответа — «ушло».
-- Сообщения, пролежавшие на рации без телефона, получают время приёма.
-
-### Проверка на iPhone и ещё три находки — выпуск 1.0.1
-
-Сборка теперь идёт удалённо: Linux-машина → SSH на Mac → `~/bin/meshtrx-ios.sh
-<каталог> build|install|ipa`. Ключ подписи по SSH заперт, поэтому скрипт
-отпирает связку ключей в том же сеансе (пароль приходит в stdin); для
-`codesign` без окна подтверждения выставлен `set-key-partition-list`.
-
-На живом iPhone 11 с рацией нашлось ещё три ошибки:
-- **Окна выбора получателя не было.** Кнопка «@» выставляла `showDestPicker`,
-  который ничего не открывал, — личное сообщение отправить было нельзя вовсе.
-  Добавлен `confirmationDialog`: «Все», слышные рации и те, от кого писали.
-- **Список абонентов пуст.** Рация просит соседей отозваться в момент
-  подключения, но ответы приходят раньше, чем iPhone готов их принять. Теперь
-  приложение после подключения просит ещё раз (`SCAN_PEERS`), как Android.
-- **Соединение рвалось через 45–60 с.** Keepalive делал `readRSSI()` — это обмен
-  на уровне радио, до прошивки он не доходит, и рация закрывала соединение без
-  PIN как брошенное. Теперь раз в 15 с запрос настроек.
-
-Проверено по журналу рации: «Привет» с iPhone пришёл на 7E88 с адресом 887E и
-целиком, рация положила его в буфер и ответила «принято нодой»; на экране
-iPhone жёлтая отметка «✓ принято нодой».
+### Next step
+- Testing on a real iPhone + Heltec V3
+- Stage 13: background operation (BLE/Audio background are already in Info.plist, state restoration in BLEManager)
+- Stage 14: localization (ru/en)
+- Stages 15-16: testing, polish, release
 
 ---
 
-## 2026-10-13 — Выравнивание с Android по сверке экранов
+## 2026-10-13 — "Accepted by node" and two message protocol bugs
 
-Сверка экранов iOS и Android по коду (агентом, затем выборочно руками) нашла,
-что iOS-версия как рация почти не работала. Исправлено по порядку:
+Written on Linux: there is no Xcode here, so the changed files were only checked
+for syntax (`swiftc -parse` in Docker), and packet building and reply parsing
+with a separate Swift program. Later built and tested on the Mac over SSH — see below.
 
-**Сломанное**
-1. Голос: пакет 4 кадра = 32 байта, как в прошивке (было 8 и 64 — рация брала
-   половину); приём 36 байт (ждали 68 — весь принятый голос выбрасывался);
-   воспроизведение — отдельный движок (жило в движке микрофона и без PTT не
-   звучало). Предел 10 с с отсчётом, «приём: позывной», звук окончания.
-2. Входящий вызов: разбор 24 байт по `call_manager.cpp`, фильтр «только мои»,
-   OK и 10 с как в Android (был автоотказ через 30 с), закрытие по CALL_STATUS ≥3.
-3. Файлы v2 (0x30/0x31/0x32), итог от рации, только адресно, голосовые 0x04 —
-   в чат, адресный PTT 0x05 — сразу в динамик.
-4. KEY_STATE и SCAN_RESULT по формату прошивки; запрос ключа и версии.
-5. Ретранслятор включается/выключается; язык спрятан до перевода.
-6–7. Хранение: настройки в UserDefaults, данные JSON в Application Support;
-   звук и VOX применяются сразу; позывной сверяется по SETTINGS_RESP.
-8. Подключение: бесконечные попытки, выключение Bluetooth, имя при автоподключении,
-   «Новое устройство» сбрасывает PIN и ищет, PIN не смахивается.
-9–13. SOS убран, повтор личного вызова с полным id, обновления по latest.json
-   (в нём теперь есть `ios`), счётчик непрочитанных, карта (делегат для линий,
-   центр один раз, «Я»/«Все»), GPS с запуска.
+- **The recipient address was not sent.** `BLEPacket.sendMessage` sent
+  `[0x07, seq, text]`, but the firmware expects `[0x07, seq, dest0, dest1, text]`.
+  The first two bytes of the text became the address: the message went to a random
+  address and without its beginning. Now the address is sent, `0000` — to all.
+- **The tail of an incoming message was read wrong.** After the sender come the
+  encryption flag, the "addressed to us" flag and (4.4.32) the age in seconds. Previously these
+  bytes were taken for the channel and address — the "unencrypted" mark and the notification
+  sound came out at random.
+- **Delivery confirmations were not handled at all** — they were only written to
+  the log, and the status stayed ⏳. Now the message stores its `seq`, and the confirmation
+  sets ✓ or "✓ accepted by node" (third byte of the ACK, firmware 4.4.32). Addressed messages
+  are retried after 3, 5 and 8 s, as in Android; with no reply — "sent".
+- Messages that sat on the radio without a phone get their receive time.
 
-**Недостающее**: «@» и адресная передача голоса, сводка о сети по флагу маяка,
-последние вызовы до 20 с ✗, голосовые в чате проигрываются, значки доставки как
-в Android, повтор по ✗, окно очистки, подробности файла (Повторить/Поделиться/
-Удалить), батарея в шапке, уведомления «— лично вам / в общий чат» и переход в
-чат, подтверждения в настройках, строка шифрования, радар (автомасштаб, ☾/☀).
+### Testing on the iPhone and three more findings — release 1.0.1
 
-Собирается на Mac по SSH; проверено в симуляторе. На живом iPhone голос и вызовы
-ещё не проверены — телефон был заблокирован.
+The build now runs remotely: Linux machine → SSH to the Mac → `~/bin/meshtrx-ios.sh
+<directory> build|install|ipa`. The signing key is locked over SSH, so the script
+unlocks the keychain in the same session (the password comes via stdin); for
+`codesign` without a confirmation window, `set-key-partition-list` is set.
+
+On a live iPhone 11 with the radio, three more bugs were found:
+- **There was no recipient picker.** The "@" button set `showDestPicker`,
+  which opened nothing — a private message could not be sent at all.
+  Added a `confirmationDialog`: "All", the radios that can be heard and those who have written.
+- **The peer list was empty.** The radio asks its neighbors to respond at the moment
+  of connection, but the replies arrive before the iPhone is ready to receive them. Now
+  the app asks again after connecting (`SCAN_PEERS`), like Android.
+- **The connection dropped after 45–60 s.** The keepalive used `readRSSI()` — that's an exchange
+  at the radio level, it never reaches the firmware, and the radio closed the connection without a
+  PIN as abandoned. Now it requests settings every 15 s.
+
+Verified in the radio log: "Hello" from the iPhone arrived at 7E88 with address 887E and
+in full, the radio put it in the buffer and replied "accepted by node"; the iPhone screen
+showed the yellow "✓ accepted by node" mark.
+
+---
+
+## 2026-10-13 — Aligning with Android by comparing screens
+
+A comparison of the iOS and Android screens by code (by an agent, then selectively by hand) found
+that the iOS version barely worked as a radio. Fixed in order:
+
+**Broken**
+1. Voice: packet of 4 frames = 32 bytes, as in the firmware (was 8 and 64 — the radio took
+   half); receiving 36 bytes (68 were expected — all received voice was thrown away);
+   playback — a separate engine (it lived in the microphone engine and didn't
+   play without PTT). 10 s limit with a countdown, "receiving: call sign", end-of-transmission sound.
+2. Incoming call: parsing of 24 bytes per `call_manager.cpp`, "mine only" filter,
+   OK and 10 s as in Android (was an auto-reject after 30 s), closing on CALL_STATUS ≥3.
+3. Files v2 (0x30/0x31/0x32), result from the radio, addressed only, voice messages 0x04 —
+   to the chat, addressed PTT 0x05 — straight to the speaker.
+4. KEY_STATE and SCAN_RESULT in the firmware format; key and version requests.
+5. The repeater can be turned on/off; language hidden until translated.
+6–7. Storage: settings in UserDefaults, data as JSON in Application Support;
+   audio and VOX apply immediately; the call sign is checked against SETTINGS_RESP.
+8. Connection: endless attempts, Bluetooth off, name on auto-connect,
+   "New device" resets the PIN and scans, the PIN dialog can't be swiped away.
+9–13. SOS removed, private call redial with the full id, updates via latest.json
+   (it now has `ios`), unread counter, map (delegate for lines,
+   center once, "Me"/"All"), GPS from launch.
+
+**Missing**: "@" and addressed voice transmission, network summary from the beacon flag,
+recent calls up to 20 with ✗, voice messages in the chat play back, delivery marks as
+in Android, retry on ✗, clear dialog, file details (Retry/Share/
+Delete), battery in the header, notifications "— to you personally / to the common chat" and jumping to
+the chat, confirmations in settings, encryption line, radar (auto-zoom, ☾/☀).
+
+Builds on the Mac over SSH; tested in the simulator. Voice and calls on a live iPhone
+have not been tested yet — the phone was locked.

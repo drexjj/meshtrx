@@ -1,102 +1,102 @@
-# MeshTRX — План реализации ESP32-S3 Light Sleep
+# MeshTRX — ESP32-S3 Light Sleep Implementation Plan
 
-> Дата: 2026-04-07
-> Цель: снизить потребление с ~100 мА до ~10-15 мА (idle, BLE connected)
-> Результат: 1200 мАч → 80-120 часов (3-5 суток) вместо текущих 12 часов
+> Date: 2026-04-07
+> Goal: reduce consumption from ~100 mA to ~10-15 mA (idle, BLE connected)
+> Result: 1200 mAh → 80-120 hours (3-5 days) instead of the current 12 hours
 
 ---
 
-## 1. Ключевое ограничение
+## 1. Key limitation
 
-**Arduino framework 2.x НЕ поддерживает auto light sleep** (tickless idle).
-- `esp_pm_configure()` — заглушка, возвращает `ESP_ERR_NOT_SUPPORTED`
-- `CONFIG_PM_ENABLE` и `CONFIG_FREERTOS_USE_TICKLESS_IDLE` не скомпилированы
-- BLE modem sleep (`CONFIG_BT_CTRL_MODEM_SLEEP`) отключён
+**Arduino framework 2.x does NOT support auto light sleep** (tickless idle).
+- `esp_pm_configure()` is a stub that returns `ESP_ERR_NOT_SUPPORTED`
+- `CONFIG_PM_ENABLE` and `CONFIG_FREERTOS_USE_TICKLESS_IDLE` are not compiled in
+- BLE modem sleep (`CONFIG_BT_CTRL_MODEM_SLEEP`) is disabled
 
-### Два пути
+### Two paths
 
-| Подход | Сложность | Результат |
+| Approach | Complexity | Result |
 |--------|-----------|-----------|
-| **A. Manual light sleep** (Arduino 2.x) | Средняя | ~15-25 мА (только когда BLE disconnected) |
-| **B. Миграция на pioarduino** (Arduino 3.x + IDF 5.x) | Высокая | ~5-10 мА (BLE + light sleep) |
+| **A. Manual light sleep** (Arduino 2.x) | Medium | ~15-25 mA (only when BLE is disconnected) |
+| **B. Migrate to pioarduino** (Arduino 3.x + IDF 5.x) | High | ~5-10 mA (BLE + light sleep) |
 
-**Рекомендация**: начать с **Path A** (быстрый результат, без миграции), потом **Path B** (полная экономия).
+**Recommendation**: start with **Path A** (quick result, no migration), then **Path B** (full savings).
 
 ---
 
-## 2. Path A: Manual Light Sleep (текущий Arduino 2.x)
+## 2. Path A: Manual Light Sleep (current Arduino 2.x)
 
-### Принцип
+### Principle
 
-`esp_light_sleep_start()` работает в Arduino 2.x. CPU засыпает, просыпается по GPIO или таймеру. Но BLE **теряет соединение** при manual light sleep (BLE стек не знает о sleep).
+`esp_light_sleep_start()` works in Arduino 2.x. The CPU sleeps and wakes on GPIO or a timer. But BLE **loses the connection** during manual light sleep (the BLE stack does not know about the sleep).
 
-**Поэтому manual light sleep только когда BLE ОТКЛЮЧЕН.**
+**So manual light sleep is used only when BLE is DISCONNECTED.**
 
-### Текущее состояние (BLE disconnected)
+### Current state (BLE disconnected)
 
-Сейчас при `!bleConnected`:
+Currently with `!bleConnected`:
 ```cpp
-loraSetPowerMode(LORA_POWER_SLEEP);  // radio.standby() ~1.5 мА
-vTaskDelay(pdMS_TO_TICKS(1000));     // CPU спит 1 сек... НО CPU ~30 мА!
+loraSetPowerMode(LORA_POWER_SLEEP);  // radio.standby() ~1.5 mA
+vTaskDelay(pdMS_TO_TICKS(1000));     // the CPU sleeps 1 s... BUT the CPU draws ~30 mA!
 ```
 
-CPU продолжает работать на 240 МГц, просто блокируется на vTaskDelay.
+The CPU keeps running at 240 MHz and simply blocks on vTaskDelay.
 
-### Что нужно сделать
+### What to do
 
-Заменить `vTaskDelay(1000)` на `esp_light_sleep_start()`:
+Replace `vTaskDelay(1000)` with `esp_light_sleep_start()`:
 
 ```cpp
 if (!bleConnected && !repeaterIsEnabled()) {
     loraSetPowerMode(LORA_POWER_SLEEP);
     
-    // Настроить пробуждение
-    gpio_wakeup_enable(GPIO_NUM_0, GPIO_INTR_LOW_LEVEL);   // Кнопка USER
+    // Configure wakeup
+    gpio_wakeup_enable(GPIO_NUM_0, GPIO_INTR_LOW_LEVEL);   // USER button
     esp_sleep_enable_gpio_wakeup();
-    esp_sleep_enable_timer_wakeup(5000000);  // 5 сек для beacon check
+    esp_sleep_enable_timer_wakeup(5000000);  // 5 s for the beacon check
     
-    // CPU засыпает (~0.8 мА)
+    // The CPU sleeps (~0.8 mA)
     esp_light_sleep_start();
     
-    // Проснулись — проверить причину
-    continue;  // цикл проверит bleConnected
+    // Woke up — check the reason
+    continue;  // the loop will check bleConnected
 }
 ```
 
-### Ожидаемый результат Path A
+### Expected result of Path A
 
-| Состояние | Сейчас | После |
+| State | Now | After |
 |-----------|--------|-------|
-| BLE disconnected | ~35-40 мА | **~3-5 мА** |
-| BLE connected | ~100 мА | ~100 мА (без изменений) |
+| BLE disconnected | ~35-40 mA | **~3-5 mA** |
+| BLE connected | ~100 mA | ~100 mA (unchanged) |
 
-**Время работы BLE disconnected: 1200 мАч ÷ 4 мА = ~300 часов = 12 суток**
+**Runtime with BLE disconnected: 1200 mAh ÷ 4 mA = ~300 hours = 12 days**
 
-### Файлы для изменения (Path A)
+### Files to change (Path A)
 
-- `main.cpp` — loraTask: заменить vTaskDelay на esp_light_sleep_start
-- Добавить `#include <esp_sleep.h>` и `#include <driver/gpio.h>`
+- `main.cpp` — loraTask: replace vTaskDelay with esp_light_sleep_start
+- Add `#include <esp_sleep.h>` and `#include <driver/gpio.h>`
 
-### Тесты Path A
+### Path A tests
 
-- [ ] Девайс без BLE: потребление < 5 мА (мультиметр)
-- [ ] Beacon отправляется каждые 5 мин (другой девайс видит)
-- [ ] Кнопка USER будит девайс (OLED включается)
-- [ ] BLE подключение после wake работает
-- [ ] Переход BLE connected → disconnected → light sleep плавный
-- [ ] Нет watchdog crash при длительном sleep
+- [ ] Device without BLE: consumption < 5 mA (multimeter)
+- [ ] Beacon is sent every 5 min (another device sees it)
+- [ ] The USER button wakes the device (OLED turns on)
+- [ ] BLE connection after wake works
+- [ ] The BLE connected → disconnected → light sleep transition is smooth
+- [ ] No watchdog crash during long sleep
 
 ---
 
-## 3. Path B: Миграция на pioarduino (Arduino 3.x + IDF 5.x)
+## 3. Path B: Migrate to pioarduino (Arduino 3.x + IDF 5.x)
 
-### Принцип
+### Principle
 
-pioarduino позволяет пересобрать ESP-IDF библиотеки с `CONFIG_PM_ENABLE=y`. После этого `esp_pm_configure()` работает, FreeRTOS tickless idle автоматически засыпает CPU когда все задачи заблокированы.
+pioarduino allows rebuilding the ESP-IDF libraries with `CONFIG_PM_ENABLE=y`. After that `esp_pm_configure()` works, and FreeRTOS tickless idle automatically puts the CPU to sleep when all tasks are blocked.
 
-BLE modem sleep координируется с power manager — BLE соединение **сохраняется** при light sleep.
+BLE modem sleep is coordinated with the power manager — the BLE connection is **kept** during light sleep.
 
-### Что нужно
+### What is needed
 
 #### 3.1 platformio.ini
 
@@ -116,7 +116,7 @@ custom_sdkconfig =
     CONFIG_ESP_PHY_MAC_BB_PD=y
 ```
 
-#### 3.2 Power management инициализация
+#### 3.2 Power management initialization
 
 ```cpp
 #include <esp_pm.h>
@@ -138,178 +138,178 @@ void setupPowerManagement() {
 }
 ```
 
-#### 3.3 PM locks для активных операций
+#### 3.3 PM locks for active operations
 
 ```cpp
 esp_pm_lock_handle_t voiceLock;
 esp_pm_lock_create(ESP_PM_NO_LIGHT_SLEEP, 0, "voice", &voiceLock);
 
 // PTT START:
-esp_pm_lock_acquire(voiceLock);  // запретить sleep во время голоса
+esp_pm_lock_acquire(voiceLock);  // forbid sleep during voice
 
 // PTT END:
-esp_pm_lock_release(voiceLock);  // разрешить sleep
+esp_pm_lock_release(voiceLock);  // allow sleep
 ```
 
 #### 3.4 FREERTOS_UNICORE
 
-BLE power save требует `CONFIG_FREERTOS_UNICORE=y`. Нужно **убрать привязку задач к ядрам**:
+BLE power save requires `CONFIG_FREERTOS_UNICORE=y`. Task-to-core pinning must be **removed**:
 
 ```cpp
-// Было:
+// Before:
 xTaskCreatePinnedToCore(loraTaskFunc, "lora", 16384, nullptr, 5, &loraTaskHandle, 0);
 xTaskCreatePinnedToCore(bleTaskFunc, "ble", 4096, nullptr, 5, nullptr, 1);
 
-// Станет:
+// After:
 xTaskCreate(loraTaskFunc, "lora", 16384, nullptr, 5, &loraTaskHandle);
 xTaskCreate(bleTaskFunc, "ble", 4096, nullptr, 5, nullptr);
 ```
 
-#### 3.5 Устранение busy loops
+#### 3.5 Removing busy loops
 
-**loraSend TX wait** — заменить polling на task notification:
+**loraSend TX wait** — replace polling with a task notification:
 ```cpp
-// Было:
+// Before:
 while (!loraTxDone && (millis() - start) < 500) { delay(1); }
 
-// Станет:
+// After:
 static void IRAM_ATTR onTxDone(void) {
     loraTxDone = true;
     BaseType_t wake = pdFALSE;
     vTaskNotifyGiveFromISR(loraTxTaskHandle, &wake);
     portYIELD_FROM_ISR(wake);
 }
-// В loraSend:
+// In loraSend:
 ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(500));
 ```
 
-**Beacon location wait** — заменить polling на notification:
+**Beacon location wait** — replace polling with a notification:
 ```cpp
-// Было:
+// Before:
 while (!locationReceived && (millis() - start) < 2000) {
     vTaskDelay(pdMS_TO_TICKS(100));
 }
 
-// Станет:
-ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(2000));  // wake из BLE callback
+// After:
+ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(2000));  // woken from the BLE callback
 ```
 
-### Ожидаемый результат Path B
+### Expected result of Path B
 
-| Состояние | Сейчас | После |
+| State | Now | After |
 |-----------|--------|-------|
-| BLE connected idle | ~100 мА | **~8-15 мА** |
-| BLE disconnected | ~35-40 мА | **~1-3 мА** |
-| PTT voice active | ~120-150 мА | ~120-150 мА |
+| BLE connected idle | ~100 mA | **~8-15 mA** |
+| BLE disconnected | ~35-40 mA | **~1-3 mA** |
+| PTT voice active | ~120-150 mA | ~120-150 mA |
 
-**Время работы BLE connected: 1200 мАч ÷ 12 мА = ~100 часов ≈ 4 суток**
+**Runtime with BLE connected: 1200 mAh ÷ 12 mA = ~100 hours ≈ 4 days**
 
-### Риски Path B
+### Path B risks
 
-| Риск | Вероятность | Mitigation |
+| Risk | Probability | Mitigation |
 |------|-------------|------------|
-| NimBLE API изменился в Arduino 3.x | Средняя | Тестировать BLE до интеграции |
-| RadioLib несовместим | Низкая | RadioLib 6.4+ поддерживает IDF 5.x |
-| U8g2 несовместим | Низкая | API стабильный |
-| Codec2 float — другое поведение FPU | Низкая | Тестировать голос |
-| UNICORE снижает производительность | Средняя | Одно ядро хватает для всех задач |
-| BLE disconnect при heavy LoRa TX | Средняя | PM lock на время TX |
+| NimBLE API changed in Arduino 3.x | Medium | Test BLE before integration |
+| RadioLib incompatible | Low | RadioLib 6.4+ supports IDF 5.x |
+| U8g2 incompatible | Low | Stable API |
+| Codec2 float — different FPU behavior | Low | Test voice |
+| UNICORE reduces performance | Medium | One core is enough for all tasks |
+| BLE disconnect during heavy LoRa TX | Medium | PM lock during TX |
 
-### Файлы для изменения (Path B)
+### Files to change (Path B)
 
 - `platformio.ini` — platform + custom_sdkconfig
-- `main.cpp` — убрать PinnedToCore, добавить PM locks, setupPowerManagement()
-- `lora_radio.cpp` — loraSend TX notification вместо polling
+- `main.cpp` — remove PinnedToCore, add PM locks, setupPowerManagement()
+- `lora_radio.cpp` — loraSend TX notification instead of polling
 - `beacon.cpp` — location wait notification
-- `ble_service.cpp` — проверить NimBLE 2.x API совместимость
+- `ble_service.cpp` — check NimBLE 2.x API compatibility
 
-### Тесты Path B
+### Path B tests
 
-- [ ] Сборка с pioarduino без ошибок
-- [ ] BLE подключение работает
-- [ ] BLE сохраняется при light sleep (не отключается)
-- [ ] PTT голос без артефактов
-- [ ] Файловая передача работает
-- [ ] Вызовы проходят
-- [ ] Beacon отправляется
-- [ ] Потребление idle BLE connected < 15 мА
-- [ ] Потребление idle BLE disconnected < 3 мА
-- [ ] Нет watchdog crash при длительной работе
-- [ ] V3 и V4 собираются и работают
-
----
-
-## 4. Порядок реализации
-
-### Фаза 1: Path A — Manual Light Sleep (1-2 часа)
-
-1. Добавить `esp_light_sleep_start()` в loraTask при BLE disconnected
-2. Настроить GPIO0 + timer wakeup
-3. Тестировать: потребление, beacon, BLE reconnect
-
-### Фаза 2: Path B — pioarduino миграция (4-8 часов)
-
-1. Переключить platform на pioarduino
-2. Добавить custom_sdkconfig
-3. Проверить компиляцию всех библиотек
-4. Убрать PinnedToCore → xTaskCreate
-5. Добавить setupPowerManagement()
-6. Добавить PM locks (PTT, file transfer)
-7. Устранить busy loops (loraSend, beacon)
-8. Тестирование всех функций
-
-### Фаза 3: Тюнинг (2-3 часа)
-
-1. Оптимизация BLE connection parameters для sleep
-2. Оптимизация beacon interval vs wake frequency
-3. Замер реального потребления мультиметром
-4. Полевые тесты на расстоянии
+- [ ] Builds with pioarduino without errors
+- [ ] BLE connection works
+- [ ] BLE is kept during light sleep (does not disconnect)
+- [ ] PTT voice without artifacts
+- [ ] File transfer works
+- [ ] Calls go through
+- [ ] Beacon is sent
+- [ ] Idle consumption with BLE connected < 15 mA
+- [ ] Idle consumption with BLE disconnected < 3 mA
+- [ ] No watchdog crash during long operation
+- [ ] V3 and V4 build and work
 
 ---
 
-## 5. Текущие блокеры (busy loops в коде)
+## 4. Implementation order
 
-| Файл | Строка | Проблема | Решение |
+### Phase 1: Path A — Manual Light Sleep (1-2 hours)
+
+1. Add `esp_light_sleep_start()` to loraTask when BLE is disconnected
+2. Configure GPIO0 + timer wakeup
+3. Test: consumption, beacon, BLE reconnect
+
+### Phase 2: Path B — pioarduino migration (4-8 hours)
+
+1. Switch the platform to pioarduino
+2. Add custom_sdkconfig
+3. Check that all libraries compile
+4. Remove PinnedToCore → xTaskCreate
+5. Add setupPowerManagement()
+6. Add PM locks (PTT, file transfer)
+7. Remove busy loops (loraSend, beacon)
+8. Test all features
+
+### Phase 3: Tuning (2-3 hours)
+
+1. Optimize BLE connection parameters for sleep
+2. Optimize beacon interval vs wake frequency
+3. Measure real consumption with a multimeter
+4. Field tests at a distance
+
+---
+
+## 5. Current blockers (busy loops in the code)
+
+| File | Line | Problem | Solution |
 |------|--------|----------|---------|
-| `lora_radio.cpp` | 134 | `delay(1)` TX polling loop | Task notification от onTxDone ISR |
-| `main.cpp` | 288 | `delay(200)` main loop | Увеличить или event-driven |
-| `beacon.cpp` | 197 | Location polling 100мс | Task notification из BLE callback |
-| `main.cpp` | 1030 | ACK wait polling 100мс | Допустимо (transient) |
-| `repeater.cpp` | 121 | 1мс polling | Только repeater mode, не критично |
+| `lora_radio.cpp` | 134 | `delay(1)` TX polling loop | Task notification from the onTxDone ISR |
+| `main.cpp` | 288 | `delay(200)` main loop | Increase or make event-driven |
+| `beacon.cpp` | 197 | Location polling 100 ms | Task notification from the BLE callback |
+| `main.cpp` | 1030 | ACK wait polling 100 ms | Acceptable (transient) |
+| `repeater.cpp` | 121 | 1 ms polling | Repeater mode only, not critical |
 
 ---
 
-## 6. Совместимость с существующим кодом
+## 6. Compatibility with the existing code
 
-### SPI (LoRa radio) через light sleep
-- ✅ SPI peripheral state **сохраняется** через light sleep
-- ✅ SX1262 **продолжает слушать** (external chip, свой power)
-- ✅ DIO1 будит ESP32 при приёме пакета
-- ✅ `radio.readData()` работает сразу после wake
-- ✅ ISR `IRAM_ATTR` уже правильно
+### SPI (LoRa radio) through light sleep
+- ✅ SPI peripheral state is **kept** through light sleep
+- ✅ The SX1262 **keeps listening** (external chip, its own power)
+- ✅ DIO1 wakes the ESP32 when a packet is received
+- ✅ `radio.readData()` works right after wake
+- ✅ The `IRAM_ATTR` ISR is already correct
 
-### OLED через light sleep
-- ✅ I2C state сохраняется
-- ✅ GPIO36 (Vext) сохраняет состояние
+### OLED through light sleep
+- ✅ I2C state is kept
+- ✅ GPIO36 (Vext) keeps its state
 
-### Battery ADC через light sleep
-- ✅ ADC state сохраняется
-- ✅ GPIO37 control pin сохраняет состояние
+### Battery ADC through light sleep
+- ✅ ADC state is kept
+- ✅ The GPIO37 control pin keeps its state
 
 ### WiFi.mode(WIFI_OFF) + light sleep
-- ✅ Полностью совместимо
+- ✅ Fully compatible
 
 ---
 
-## 7. Heltec V3/V4 особенности
+## 7. Heltec V3/V4 specifics
 
 ### Heltec V3
-- Нет внешнего 32.768 кГц кристалла → используем main XTAL для BLE sleep clock
-- Main XTAL остаётся запитанным в light sleep → +0.5-1 мА
-- USB через CP2102 (UART) → Serial работает через light sleep
+- No external 32.768 kHz crystal → use the main XTAL for the BLE sleep clock
+- The main XTAL stays powered in light sleep → +0.5-1 mA
+- USB via CP2102 (UART) → Serial works through light sleep
 
 ### Heltec V4
-- Тоже нет внешнего 32K кристалла
-- USB CDC (native) → отключается при light sleep!
-- PA (GC1109) нужно выключать перед sleep (уже реализовано)
-- `-DNDEBUG` обязателен для V4 light sleep (USB CDC несовместим)
+- Also no external 32K crystal
+- USB CDC (native) → disconnects during light sleep!
+- The PA (GC1109) must be turned off before sleep (already implemented)
+- `-DNDEBUG` is mandatory for V4 light sleep (USB CDC is incompatible)
