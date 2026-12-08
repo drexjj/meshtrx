@@ -49,14 +49,8 @@
 // The scan result goes out as one BLE notification: [cmd, best, level per channel]
 static_assert(NUM_CHANNELS + 2 <= 125, "channel scan must fit a 128-byte BLE MTU");
 
-// === Пины SX1262 (Heltec WiFi LoRa 32 V3/V4) ===
-#define LORA_SCK   9
-#define LORA_MISO  11
-#define LORA_MOSI  10
-#define LORA_NSS   8
-#define LORA_RST   12
-#define LORA_DIO1  14
-#define LORA_BUSY  13
+// === SX1262 pins: per board, see board.h ===
+#include "board.h"
 
 // === Внешний усилитель на V4 ===
 // Ревизии различаются микросхемой, и путать их нельзя: у 4.2 стоит GC1109,

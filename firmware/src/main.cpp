@@ -31,15 +31,19 @@
 #include "utils.h"
 #include "test_console.h"
 #include "inbox.h"
+#include "board.h"
+#include "local_link.h"
+#if HAS_GPS
+#include "gps.h"
+#endif
+#if HAS_HANDSET
+#include "handset/handset.h"
+#endif
 
-// === Пины ===
-#define PIN_LED       35
-#define PIN_USER_BTN  0
-// Внешняя кнопка PTT: замыкает вывод на землю. GPIO47 выведен на гребёнку и у
-// V3, и у V4, и ни к чему на плате не подключён (GNSS у V4 — 38/39, питание —
-// 36/40); не входит в выводы, от которых зависит загрузка. Встроенную кнопку
-// под PTT не отдаём: удержание 3 с выключает ноду.
-#define PIN_PTT_BTN   47
+// === Пины === — per board in board.h (PIN_LED, PIN_USER_BTN, PIN_PTT_BTN).
+// Внешняя кнопка PTT (Heltec V3/V4): GPIO47 выведен на гребёнку и ни к чему
+// на плате не подключён. Встроенную кнопку под PTT не отдаём: удержание 3 с
+// выключает ноду. На T-Deck кнопка трекбола — это и есть PTT (handset/).
 
 // === Очереди FreeRTOS ===
 static QueueHandle_t txAudioQueue = nullptr;   // аудио пакеты для TX
@@ -287,7 +291,10 @@ static void setupPowerManagement() {
   esp_pm_config_t pm = {
     .max_freq_mhz = 240,
     .min_freq_mhz = 80,
-    .light_sleep_enable = true
+    // The T-Deck handset keeps its screen, keyboard, trackball and audio running:
+    // light sleep would stall all of them between radio packets. It only scales
+    // the CPU clock down.
+    .light_sleep_enable = !HAS_HANDSET
   };
   esp_err_t err = esp_pm_configure(&pm);
   pmConfigResult = err;
@@ -298,9 +305,11 @@ static void setupPowerManagement() {
   }
 
   // GPIO wakeup: LoRa DIO1 + кнопка USER
-  gpio_wakeup_enable(GPIO_NUM_14, GPIO_INTR_HIGH_LEVEL);  // LoRa DIO1
-  gpio_wakeup_enable(GPIO_NUM_0, GPIO_INTR_LOW_LEVEL);    // кнопка USER
-  gpio_wakeup_enable(GPIO_NUM_47, GPIO_INTR_LOW_LEVEL);   // внешняя кнопка PTT
+  gpio_wakeup_enable((gpio_num_t)LORA_DIO1, GPIO_INTR_HIGH_LEVEL);    // LoRa DIO1
+  gpio_wakeup_enable((gpio_num_t)PIN_USER_BTN, GPIO_INTR_LOW_LEVEL);  // кнопка USER
+#if PIN_PTT_BTN >= 0
+  gpio_wakeup_enable((gpio_num_t)PIN_PTT_BTN, GPIO_INTR_LOW_LEVEL);   // внешняя кнопка PTT
+#endif
   esp_sleep_enable_gpio_wakeup();
 
   // BLE wakeup — контроллер будит CPU на каждое соединение
@@ -330,14 +339,15 @@ void setup() {
   // Диагностика: почему устройство стартовало и сколько раз всего
   logBootInfo();
 
-  // LED
-  pinMode(PIN_LED, OUTPUT);
-  digitalWrite(PIN_LED, LOW);
+  // Board power rails, chip selects, LED
+  boardInit();
 
   // Кнопка USER
   pinMode(PIN_USER_BTN, INPUT_PULLUP);
+#if PIN_PTT_BTN >= 0
   // Внешняя PTT: без кнопки вывод висит на подтяжке и читается как «отпущена»
   pinMode(PIN_PTT_BTN, INPUT_PULLUP);
+#endif
 
   // ADC для батареи
   analogSetAttenuation(ADC_11db);
@@ -417,6 +427,15 @@ void setup() {
     bleInit();
     bleSetDataCallback(handleBleData);
     usbLinkInit(handleBleData);
+#if HAS_GPS
+    gpsInit();
+#endif
+#if HAS_HANDSET
+    // The T-Deck itself is a client of this radio, speaking the same protocol
+    // as the phone app: it sends commands to handleBleData and receives what
+    // the phone would (local_link).
+    handsetInit(handleBleData);
+#endif
 
 #ifdef TEST_CONSOLE
     testConsoleInit();
@@ -457,8 +476,13 @@ void loop() {
 #ifdef TEST_CONSOLE
   testConsoleTick();
 #endif
+#if !HAS_HANDSET
+  // On the T-Deck the trackball button is push-to-talk: the handset reads it
   handleUserButton();
+#endif
+#if PIN_PTT_BTN >= 0
   handlePttButton();
+#endif
   oledSleepTick();
 
   if (pendingPhraseSet) {
@@ -534,8 +558,17 @@ static void powerOff() {
   // вместе с внешним питанием.
   bleStopAdvertising();
   loraSleepForPowerOff();
-  digitalWrite(PIN_LED, LOW);
+  boardLed(false);
   oledOff();
+#if HAS_GPS
+  gpsPowerOff();
+#endif
+#ifdef PIN_POWER_ON
+  digitalWrite(PIN_POWER_ON, LOW);   // T-Deck: screen, keyboard, audio, GPS
+#endif
+#ifdef PIN_VEXT
+  digitalWrite(PIN_VEXT, !PIN_VEXT_ON);  // Tracker: screen and GNSS
+#endif
 
   // Кнопку нужно дождаться отпущенной, иначе устройство проснётся тем же
   // нажатием, которым его выключили, и человек увидит, что «не выключается».
@@ -561,6 +594,9 @@ static void powerOff() {
   esp_deep_sleep_start();
 }
 
+// For the on-device handset's Setup > Power off
+void meshPowerOff() { powerOff(); }
+
 // Внешняя кнопка PTT. Нода только сообщает телефону «нажали» и «отпустили» —
 // записывает и сжимает голос телефон, как при нажатии на экране. Дребезг
 // отсекаем выдержкой: контакт должен простоять в новом положении 30 мс.
@@ -569,7 +605,8 @@ static volatile int8_t pttForced = -1;   // стенд «нажимает» кн
 void testHookPttButton(int state) { pttForced = (int8_t)(state < 0 ? -1 : state != 0); }
 #endif
 
-static void handlePttButton() {
+static void __attribute__((unused)) handlePttButton() {
+#if PIN_PTT_BTN >= 0
   static bool     state = false;      // принятое положение: true — нажата
   static uint32_t changedMs = 0;      // когда вход впервые показал другое положение
   bool raw = (digitalRead(PIN_PTT_BTN) == LOW);
@@ -589,9 +626,10 @@ static void handlePttButton() {
   uint8_t msg[2] = { BLE_CMD_PTT_BUTTON, (uint8_t)(state ? 1 : 0) };
   bleSendNotify(msg, sizeof(msg));
   LOG_F("EVT PTT_BUTTON %d\n", state ? 1 : 0);
+#endif
 }
 
-static void handleUserButton() {
+static void __attribute__((unused)) handleUserButton() {
   bool pressed = (digitalRead(PIN_USER_BTN) == LOW);
 
   if (pressed && !userBtnPressed) {
@@ -731,9 +769,15 @@ static void loraTaskFunc(void* param) {
       // Сначала забрать пакет из чипа и только потом менять режим:
       // startReceive() внутри смены режима сбрасывает буфер приёма, и пакет,
       // ради которого мы проснулись, терялся, не дойдя до разбора.
-      int len = radio.getPacketLength();
+      // Under the radio mutex: on the T-Deck the screen shares this SPI bus and
+      // must not draw in the middle of the read.
+      int len = 0, state = RADIOLIB_ERR_UNKNOWN;
+      if (xSemaphoreTake(loraRadioMutex, pdMS_TO_TICKS(500)) == pdTRUE) {
+        len = radio.getPacketLength();
+        if (len > 0 && len <= (int)sizeof(rxBuf)) state = radio.readData(rxBuf, len);
+        xSemaphoreGive(loraRadioMutex);
+      }
       if (len > 0 && len <= (int)sizeof(rxBuf)) {
-        int state = radio.readData(rxBuf, len);
         if (state == RADIOLIB_ERR_NONE) {
           lastRssi = loraGetRSSI();
           lastSnr = loraGetSNR();
@@ -976,7 +1020,7 @@ static void processLoRaPacket(uint8_t* data, int len, int16_t rssi, int8_t snr) 
       oledWake();
       char msg[22];
       snprintf(msg, sizeof(msg), "CH %u -> %u", currentChannel, pkt->new_channel);
-      oledShowMessage(msg, "смена канала", 3000);
+      oledShowMessage(msg, "channel change", 3000);
       break;
     }
 
@@ -1025,7 +1069,7 @@ static void processLoRaPacket(uint8_t* data, int len, int16_t rssi, int8_t snr) 
       // пока в буфере что-то лежит, новое тоже идёт туда: иначе свежее
       // сообщение обогнало бы накопленные, и порядок в чате перепутался бы.
       bool shown = false;
-      if (bleIsConnected() && blePhoneSpoke && inboxEmpty()) {
+      if (bleIsConnected() && (blePhoneSpoke || localLinkActive()) && inboxEmpty()) {
         shown = bleSendNotify(bleData, bleLen);
       }
       if (!shown) {
@@ -1540,33 +1584,33 @@ static void bleTaskFunc(void* param) {
     // === LED индикация ===
     if (pttActive) {
       // TX голос: LED горит постоянно
-      digitalWrite(PIN_LED, HIGH);
+      boardLed(true);
       ledState = true;
     } else if (fileTxActive || (fileState == FILE_STATE_RECEIVING)) {
       // Передача файла: быстрое мигание 100мс
       if (millis() - ledBlinkTimer > 100) {
         ledState = !ledState;
-        digitalWrite(PIN_LED, ledState ? HIGH : LOW);
+        boardLed(ledState);
         ledBlinkTimer = millis();
       }
     } else if (millis() < rxLedUntil) {
       // RX: LED горит пока принимаем данные
-      digitalWrite(PIN_LED, HIGH);
+      boardLed(true);
       ledState = true;
     } else if (bleIsConnected()) {
       // BLE подключён: короткая вспышка каждые 30 сек (было 5)
       if (!ledState && millis() - ledBlinkTimer > 30000) {
-        digitalWrite(PIN_LED, HIGH);
+        boardLed(true);
         ledState = true;
         ledBlinkTimer = millis();
       } else if (ledState && millis() - ledBlinkTimer > 70) {
-        digitalWrite(PIN_LED, LOW);
+        boardLed(false);
         ledState = false;
         ledBlinkTimer = millis();
       }
     } else {
       // Нет BLE: LED выключен (мигнёт только при RX через rxLedUntil)
-      digitalWrite(PIN_LED, LOW);
+      boardLed(false);
       ledState = false;
     }
 
@@ -1618,7 +1662,7 @@ static void bleTaskFunc(void* param) {
         loraStartReceive();
         saveChannel(channelPrevious);
         oledWake();
-        oledShowMessage("канал вернул", "никого не слышно", 3000);
+        oledShowMessage("CHANNEL RESTORED", "nobody heard here", 3000);
         notifyChannel();
       } else {
         LOG_D("[Channel] на новом канале есть жизнь — остаёмся");
@@ -2712,6 +2756,11 @@ void testHookChannelAll(uint8_t channel, uint8_t delaySec) {
 }
 
 void testHookPowerOff() {
+  powerOff();
+}
+
+// The handset's "Power off" menu item
+void meshPowerOff() {
   powerOff();
 }
 

@@ -1,4 +1,5 @@
 #include "oled_display.h"
+#if HAS_OLED
 #include "version.h"
 #include <Wire.h>
 
@@ -305,3 +306,5 @@ void oledOff() {
 U8G2_SSD1306_128X64_NONAME_F_HW_I2C& oledGetDisplay() {
   return u8g2;
 }
+
+#endif  // HAS_OLED

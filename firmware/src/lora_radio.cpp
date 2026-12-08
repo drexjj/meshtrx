@@ -1,8 +1,9 @@
 #include "lora_radio.h"
 #include <SPI.h>
 
-// SPI для LoRa
-SPIClass loraSpi(HSPI);
+// SPI для LoRa. On the T-Deck the radio shares its bus with the screen, so both
+// must use the same SPI peripheral (LORA_SPI_HOST, board.h).
+SPIClass loraSpi(LORA_SPI_HOST);
 SX1262 radio = new Module(LORA_NSS, LORA_DIO1, LORA_RST, LORA_BUSY, loraSpi);
 
 volatile bool loraRxFlag = false;
@@ -91,6 +92,9 @@ void loraInit() {
     LORA_SYNCWORD,
     currentTxPower,
     LORA_PREAMBLE
+#ifdef LORA_TCXO_VOLTAGE
+    , LORA_TCXO_VOLTAGE
+#endif
   );
 
   if (state != RADIOLIB_ERR_NONE) {
@@ -115,6 +119,11 @@ void loraInit() {
 
   // DIO1 прерывания
   radio.setDio1Action(onRxDone);
+
+#if defined(BOARD_TDECK) || defined(BOARD_TRACKER)
+  // Their modules switch the antenna between receive and transmit from DIO2
+  radio.setDio2AsRfSwitch(true);
+#endif
 
 #if defined(BOARD_V4) && !defined(DISABLE_FEM)
   pinMode(PA_FEM_POWER, OUTPUT);

@@ -3,6 +3,7 @@
 #include "lora_radio.h"
 #include <esp_mac.h>
 #include "usb_link.h"
+#include "local_link.h"
 
 bool bleConnected = false;
 volatile bool bleConnEvent = false;  // обработать в bleTask, не в колбэке
@@ -226,12 +227,16 @@ uint32_t bleGetPin() {
 
 bool bleSendNotify(uint8_t* data, size_t len) {
   // Телефон может быть и на кабеле: тогда пакет уходит в рамке по USB.
+  // On the T-Deck the device itself is a client too (local_link): it gets every
+  // notification the phone would.
   bool viaUsb = usbLinkSend(data, len);
+  bool viaLocal = localLinkSend(data, len);
+  bool viaWire = viaUsb || viaLocal;
   // Телефона нет — это не потеря данных, а обычное состояние; считаем отдельно,
   // иначе статистика notify_fail врёт каждый раз, когда никто не подключён.
   if (!bleConnected || !pTxChar) {
-    if (!viaUsb) bleNotifyNoConn++;
-    return viaUsb;
+    if (!viaWire) bleNotifyNoConn++;
+    return viaWire;
   }
 
   pTxChar->setValue(data, len);
@@ -241,17 +246,23 @@ bool bleSendNotify(uint8_t* data, size_t len) {
   // очереди контроллера. Ждём один интервал соединения и пробуем ещё раз:
   // голос идёт 12 пакетов в секунду, потерять кадр хуже, чем задержать его.
   vTaskDelay(pdMS_TO_TICKS(20));
-  if (!bleConnected) { bleNotifyNoConn++; return viaUsb; }
+  if (!bleConnected) { bleNotifyNoConn++; return viaWire; }
   pTxChar->setValue(data, len);
   if (pTxChar->notify()) { bleNotifyOk++; bleNotifyRetry++; return true; }
 
   bleNotifyFail++;
-  return viaUsb;
+  return viaWire;
 }
 
 // «Телефон подключён» — по Bluetooth или по кабелю: от этого зависят приём в
 // эфире без пауз, доставка накопленных сообщений и всё, что шлётся телефону.
+// The T-Deck handset counts as a connected client as well.
 bool bleIsConnected() {
+  return bleConnected || usbLinkActive() || localLinkActive();
+}
+
+// A real phone or computer, by Bluetooth or cable (not the T-Deck's own handset)
+bool blePhoneConnected() {
   return bleConnected || usbLinkActive();
 }
 

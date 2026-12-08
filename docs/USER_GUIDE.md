@@ -59,7 +59,7 @@ MeshTRX is an independent project, not affiliated with Meshtastic. The boards ar
 | MCU | ESP32-S3 (WiFi + BLE 5.0) |
 | LoRa | Semtech SX1262 |
 | Display | OLED 128x64 (I2C) |
-| Band | 863–870 MHz (EU868); 433 MHz V3 — 433.075–434.79 MHz |
+| Band | 902–928 MHz (US915); 433 MHz V3 — 433.225–434.425 MHz |
 | Power | USB-C or LiPo battery |
 | TX power | 1–22 dBm (configurable) |
 
@@ -71,15 +71,39 @@ Both board revisions are supported. Their firmware is **different** — take the
 | V3 433 MHz | same, 433 MHz version | `firmware-v3-433-<version>.bin` |
 | V4 rev 4.2 | GC1109 amplifier | `firmware-v4-<version>.bin` |
 | V4 rev 4.3 | KCT8103L amplifier | `firmware-v4.3-<version>.bin` |
+| LilyGO T-Deck / T-Deck Plus | standalone handset, see below | `firmware-tdeck-<version>.bin` |
+| Heltec Wireless Tracker V1.1 | GPS and colour screen | `firmware-tracker-<version>.bin` |
 
 The revision is printed in small type on the back of the board, next to the GPS connector, as “HTIT-WB32LAF V4.3” or similar. Firmware for the wrong revision will boot, but the amplifier will be driven from the wrong pin: the device will hear poorly or will not transmit at all.
 
 **433 MHz boards (since 4.4.34, beta).** Heltec V3 also comes in a 433 MHz version, and it has its own firmware, `firmware-v3-433`. It uses the LPD band: 5 channels from 433.225 to 434.425 MHz, 300 kHz apart, at no more than 10 dBm (10 mW). The app asks the radio for its band and shows the matching channels. Radios on 433 and on 868 MHz cannot hear each other, so the whole group needs boards of the same band. Use a 433 MHz antenna.
 
+### Other boards
+
+**LilyGO T-Deck and T-Deck Plus: a radio without a phone.** The T-Deck has a keyboard, a 2.8" colour screen, a trackball, a microphone and a speaker, so MeshTRX runs on it as a complete handset. You can still pair a phone or a computer with it; the handset keeps working alongside. The T-Deck Plus adds GPS, which puts your position on everyone's map by itself. The original T-Deck works too if it was bought with the LoRa radio; it has no GPS.
+
+| Control | What it does |
+|---------|--------------|
+| Trackball left / right | Switch screens: **Talk**, **Chat**, **People**, **Setup** |
+| Hold the trackball down (Talk screen) | Talk. Let go to listen. The ring fills up toward the 10-second limit |
+| Trackball up / down | Move through lists, scroll the chat |
+| Trackball press (other screens) | Select. In Chat it chooses who you write to |
+| Keyboard | Start typing on any screen to write a message; **Enter** sends it |
+| Backspace while a call rings | Decline the call (press the trackball to answer) |
+
+- **Talk** shows the channel, who you heard last, signal and how many radios are nearby. Push-to-talk works even when the screen has gone dark.
+- **Chat** lists messages, newest at the bottom. A message to one person shows *sent*, *delivered*, *waiting on their radio* or *no reply*; it is sent once more by itself if nothing comes back.
+- **People** lists the radios heard, most recent first, with battery, signal and distance in miles when both sides have a position. Press on a name to write to that person.
+- **Setup** has the call sign, channel, *Move my group here*, *Find a quiet channel*, TX power, volume, mic gain, screen brightness, the group key (type a passphrase; everyone needs the same one), the Bluetooth name and PIN for pairing an app, GPS status, power off and the firmware version.
+
+The screen turns off after a minute without use; any key or the trackball wakes it. To flash a T-Deck that won't connect, switch it off, hold the trackball pressed down and switch it on.
+
+**Heltec Wireless Tracker V1.1.** A Heltec board with a GPS receiver and a small colour screen. It works like the V3 and V4 (pair the app as usual) and sends its own position, so the phone's location isn't needed. Only V1.1 is supported; the newer Wireless Tracker V2 is a different board.
+
 ### What you need
 
-- 2 or more Heltec WiFi LoRa 32 devices (V3 or V4)
-- for each device — a phone with Android 8 or newer, an iPhone **or** a computer with the desktop client
+- 2 or more supported boards (Heltec V3 or V4, Wireless Tracker, or LilyGO T-Deck), in any mix
+- for each Heltec board — a phone with Android 8 or newer, an iPhone **or** a computer with the desktop client (a T-Deck needs none)
 - a USB-C cable for flashing
 - an antenna for the board's band (868 or 433 MHz), screwed on before power is applied: transmitting without an antenna destroys the output stage
 - optionally, a 3.7 V Li-Po battery with a JST 1.25 mm connector and a case. The board is the same one Meshtastic uses, so Meshtastic cases fit. For V3 the [H1 Case](https://www.printables.com/model/741974-h1-case-for-heltec-v3-running-meshtastic) works well — the project author uses it

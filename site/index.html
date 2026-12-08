@@ -447,6 +447,7 @@
             <li>Coming from <b>Meshtastic</b> or <b>MeshCore</b>? Tick <b>Erase device</b>: their leftovers break the Bluetooth pairing. For MeshTRX updates leave it off to keep your settings.</li>
             <li><b>V3</b> with no port listed? Install the Silicon Labs <a href="https://www.silabs.com/developer-tools/usb-to-uart-bridge-vcp-drivers">CP210x driver</a> or try another cable.</li>
             <li>Won't connect? Hold <b>PRG</b>, tap <b>RST</b>, release <b>PRG</b>, then press Install. This works even on a board that seems dead.</li>
+            <li><b>T-Deck</b> won't connect? Switch it off, hold the <b>trackball</b> pressed down, switch it on, then press Install. On the <b>Wireless Tracker</b> hold <b>USER</b> and tap <b>RST</b>.</li>
             <li>Never transmit without an antenna: it can destroy the board's output stage.</li>
           </ul>
           <div class="manual" id="manual"></div>
@@ -460,7 +461,7 @@
   <div class="wrap">
     <div class="kicker reveal">Get the hardware</div>
     <h2 class="reveal">One board per person. <span class="sun">That's the whole kit.</span></h2>
-    <p class="lead reveal">MeshTRX runs on the Heltec WiFi LoRa 32 V3 and V4: an ESP32-S3, an SX1262 LoRa radio and a little OLED screen, about the size of a stick of gum.</p>
+    <p class="lead reveal">MeshTRX runs on the Heltec WiFi LoRa 32 V3 and V4: an ESP32-S3, an SX1262 LoRa radio and a little OLED screen, about the size of a stick of gum. Want a radio that needs no phone at all? The LilyGO T-Deck is a complete handset. All of them talk to each other.</p>
     <div class="hw">
       <div class="hwc reveal">
         <span class="tag rec">Recommended</span>
@@ -483,6 +484,27 @@
         </ul>
       </div>
       <div class="hwc reveal">
+        <span class="tag rec">No phone needed</span>
+        <h3>LilyGO T-Deck Plus</h3>
+        <p>A pocket radio with a keyboard, a colour screen, a microphone and a speaker. Hold the trackball to talk, type messages, see who is nearby and how far away. It still pairs with the apps if you want a bigger screen.</p>
+        <div class="spec">ESP32-S3 · SX1262 · up to 22 dBm<br>2.8" screen · keyboard · trackball<br>GPS and 2000 mAh battery (Plus)</div>
+        <ul class="buy">
+          <li><a href="https://lilygo.cc/products/t-deck-plus" target="_blank" rel="noopener">LilyGO store <small>pick the 915 MHz version</small></a></li>
+          <li><a href="https://wiki.lilygo.cc/products/t-deck-series/t-deck-plus/" target="_blank" rel="noopener">T-Deck Plus documentation <small>LilyGO wiki</small></a></li>
+        </ul>
+        <p style="font-size:13px;margin-top:10px">The original T-Deck works too if it has the LoRa radio; it has no GPS.</p>
+      </div>
+      <div class="hwc reveal">
+        <span class="tag pop">Built-in GPS</span>
+        <h3>Heltec Wireless Tracker V1.1</h3>
+        <p>A Heltec board with GPS and a small colour screen. Your position goes to the group map by itself, no phone location needed.</p>
+        <div class="spec">ESP32-S3 · SX1262 · up to 22 dBm<br>UC6580 GNSS · 0.96" colour screen<br>Native USB-C</div>
+        <ul class="buy">
+          <li><a href="https://heltec.org/project/wireless-tracker/" target="_blank" rel="noopener">Heltec store <small>maker's page</small></a></li>
+        </ul>
+        <p style="font-size:13px;margin-top:10px">Only V1.1 for now. The newer Wireless Tracker V2 is a different board.</p>
+      </div>
+      <div class="hwc reveal">
         <span class="tag acc">Also handy</span>
         <h3>Finishing touches</h3>
         <p>The boards are the same ones Meshtastic uses, so Meshtastic cases and accessories fit.</p>
@@ -493,10 +515,10 @@
         </ul>
       </div>
     </div>
-    <p class="note"><b>Buy the 863–928 MHz version.</b> Heltec sells each board for two frequency ranges; the 433/470 MHz version
+    <p class="note"><b>Buy the 915 MHz version</b> (Heltec calls it 863–928 MHz). Boards come in more than one frequency range; a 433 or 868 MHz version
       won't work on 915 MHz. MeshTRX uses the US 902–928 MHz ISM band, which needs no licence under FCC Part 15. Keep to the
       included antenna or a modest one (around 6 dBi or less), and you are responsible for operating within the rules.</p>
-    <p class="note">These links go to the manufacturer. Neither this project nor its authors are affiliated with Heltec.</p>
+    <p class="note">These links go to the manufacturer. Neither this project nor its authors are affiliated with Heltec or LilyGO.</p>
   </div>
 </section>
 
@@ -578,6 +600,8 @@
     { id: "v4",   name: "Heltec WiFi LoRa 32 V4 (rev 4.2)", tag: "28 dBm", note: "GC1109 amplifier. Anything not marked V4.3 on the back." },
     { id: "v4.3", name: "Heltec WiFi LoRa 32 V4.3",         tag: "28 dBm", note: "KCT8103L amplifier. Printed “V4.3” on the back." },
     { id: "v3",   name: "Heltec WiFi LoRa 32 V3 / V3.1",    tag: "22 dBm", note: "No amplifier, CP2102 USB chip. The classic board." },
+    { id: "tdeck", name: "LilyGO T-Deck / T-Deck Plus",     tag: "handset", note: "Keyboard, screen, mic and speaker: a complete radio, no phone needed. Plus adds GPS." },
+    { id: "tracker", name: "Heltec Wireless Tracker V1.1",  tag: "GPS", note: "Colour screen and GPS. Not the newer Tracker V2." },
   ];
   const list = document.getElementById("boards"), installer = document.getElementById("installer");
   function pick(id) {

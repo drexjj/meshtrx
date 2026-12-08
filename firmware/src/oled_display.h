@@ -1,10 +1,17 @@
 #pragma once
-#include <U8g2lib.h>
+// The status screen. Despite the name, this is the display API for every board:
+// the Heltec V3/V4 OLED (oled_display.cpp), the Wireless Tracker's color TFT
+// (tft_display.cpp) and the T-Deck handset's screen (handset/hs_display.cpp).
+#include "board.h"
+#include <stdint.h>
 
+#if HAS_OLED
+#include <U8g2lib.h>
 // === Пины OLED (Heltec V3) ===
 #define OLED_SDA  17
 #define OLED_SCL  18
 #define OLED_RST  21
+#endif
 
 void oledInit();
 void oledClear();
@@ -41,4 +48,6 @@ bool oledIsAwake();    // проверить активен ли экран
 void oledSleepTick();  // вызывать из loop — гасит экран по таймеру
 void oledOff();        // выключить немедленно
 
+#if HAS_OLED
 U8G2_SSD1306_128X64_NONAME_F_HW_I2C& oledGetDisplay();
+#endif

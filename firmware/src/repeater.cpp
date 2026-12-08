@@ -273,14 +273,19 @@ void repeaterTask(void* param) {
     }
     loraRxFlag = false;
 
-    int len = radio.getPacketLength();
+    // Under the radio mutex: on the T-Deck the screen shares this SPI bus
+    int len = 0, state = RADIOLIB_ERR_UNKNOWN;
+    if (xSemaphoreTake(loraRadioMutex, pdMS_TO_TICKS(500)) == pdTRUE) {
+      len = radio.getPacketLength();
+      if (len > 0 && len <= (int)sizeof(rxBuf)) state = radio.readData(rxBuf, len);
+      xSemaphoreGive(loraRadioMutex);
+    }
     if (len <= 0 || len > (int)sizeof(rxBuf)) {
       stats.drop_count++;
       loraStartReceive();
       continue;
     }
 
-    int state = radio.readData(rxBuf, len);
     if (state != RADIOLIB_ERR_NONE) {
       stats.drop_count++;
       loraStartReceive();

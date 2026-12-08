@@ -5,7 +5,8 @@
 
 Run it from the repository root after building the release boards:
 
-    pio run -d firmware -e heltec_wifi_lora_32_V3 -e heltec_wifi_lora_32_V4 -e heltec_wifi_lora_32_V43
+    pio run -d firmware -e heltec_wifi_lora_32_V3 -e heltec_wifi_lora_32_V4 -e heltec_wifi_lora_32_V43 \
+        -e lilygo_t_deck -e heltec_wireless_tracker
 
 For each board it reads .pio/build/<env>/flash_parts.json (written by
 firmware/tools/flash_parts.py) and writes to <out-dir>:
@@ -34,6 +35,8 @@ BOARDS = [  # PlatformIO env, id in file names, name shown on the page
     ("heltec_wifi_lora_32_V3", "v3", "Heltec WiFi LoRa 32 V3"),
     ("heltec_wifi_lora_32_V4", "v4", "Heltec WiFi LoRa 32 V4 (rev 4.2)"),
     ("heltec_wifi_lora_32_V43", "v4.3", "Heltec WiFi LoRa 32 V4.3"),
+    ("lilygo_t_deck", "tdeck", "LilyGO T-Deck / T-Deck Plus"),
+    ("heltec_wireless_tracker", "tracker", "Heltec Wireless Tracker V1.1"),
 ]
 CHIP_FAMILY = {"esp32s3": "ESP32-S3", "esp32": "ESP32"}
 

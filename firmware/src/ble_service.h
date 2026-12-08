@@ -111,6 +111,7 @@ size_t bleConnectedCount();
 void bleStopAdvertising();
 bool bleSendNotify(uint8_t* data, size_t len);
 bool bleIsConnected();
+bool blePhoneConnected();   // a phone/computer, not the T-Deck's own handset
 String bleGetDeviceName();
 uint32_t bleGetPin();
 

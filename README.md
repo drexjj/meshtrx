@@ -32,6 +32,10 @@ MeshTRX is an open-source communication system that provides PTT voice, text mes
 ## Hardware
 
 - **Device**: Heltec WiFi LoRa 32 [V3](https://heltec.org/project/wifi-lora-32-v3/) or V4 (ESP32-S3 + SX1262)
+- **Also supported**: [LilyGO T-Deck / T-Deck Plus](https://lilygo.cc/products/t-deck-plus) as a
+  standalone handset (keyboard, screen, mic and speaker: no phone needed; the Plus adds GPS), and the
+  [Heltec Wireless Tracker V1.1](https://heltec.org/project/wireless-tracker/) (GPS and a colour
+  screen). Both still pair with the apps, and all boards talk to each other
 - **Board revisions**: V4 comes as rev 4.2 (GC1109 front-end) and rev 4.3
   (KCT8103L). They need different firmware builds — see the table in the
   [User Guide](docs/USER_GUIDE.md#hardware)
@@ -43,7 +47,8 @@ MeshTRX is an open-source communication system that provides PTT voice, text mes
 
 ## Download and flash
 
-**https://drexjj.github.io/meshtrx/** — flash the Heltec V3, V4 or V4.3 straight from
+**https://drexjj.github.io/meshtrx/** — flash the Heltec V3, V4, V4.3, Wireless Tracker or the
+LilyGO T-Deck straight from
 the browser (Chrome or Edge) and download the Android, Windows, macOS, Linux and
 Raspberry Pi (64-bit) apps.
 
@@ -60,6 +65,8 @@ cd firmware
 pio run -e heltec_wifi_lora_32_V3  --target upload --upload-port /dev/ttyUSB0   # V3
 pio run -e heltec_wifi_lora_32_V4  --target upload --upload-port /dev/ttyUSB0   # V4 rev 4.2
 pio run -e heltec_wifi_lora_32_V43 --target upload --upload-port /dev/ttyUSB0   # V4 rev 4.3
+pio run -e lilygo_t_deck           --target upload --upload-port /dev/ttyACM0   # T-Deck / T-Deck Plus
+pio run -e heltec_wireless_tracker --target upload --upload-port /dev/ttyACM0   # Wireless Tracker V1.1
 ```
 
 ### Build and install Android app
@@ -179,6 +186,9 @@ meshtrx/
 - [RadioLib](https://github.com/jgromes/RadioLib) 6.4+ — SX1262 LoRa driver
 - [NimBLE-Arduino](https://github.com/h2zero/NimBLE-Arduino) 1.4+ — BLE stack
 - [U8g2](https://github.com/olikraus/u8g2) 2.35+ — OLED display
+- [LovyanGFX](https://github.com/lovyan03/LovyanGFX) 1.2+ — colour screens (T-Deck, Wireless Tracker)
+- [TinyGPSPlus](https://github.com/mikalhart/TinyGPSPlus) 1.1+ — GPS (T-Deck Plus, Wireless Tracker)
+- ES7210 microphone driver from LilyGO's T-Deck examples (Espressif, MIT; in `firmware/lib/es7210`)
 - [ArduinoJson](https://github.com/bblanchon/ArduinoJson) 7.0+ — JSON parsing
 - [Codec2](https://github.com/drowe67/codec2) 1.2.0 — Voice codec (included)
 
