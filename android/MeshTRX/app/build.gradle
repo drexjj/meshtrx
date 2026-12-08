@@ -29,10 +29,13 @@ android {
 
     signingConfigs {
         release {
-            storeFile file('../meshtrx-release.keystore')
-            storePassword 'meshtrx2026'
-            keyAlias 'meshtrx'
-            keyPassword 'meshtrx2026'
+            // Locally: ../meshtrx-release.keystore. In GitHub Actions the workflow
+            // writes the keystore from a secret and passes its path and passwords
+            // in these environment variables.
+            storeFile file(System.getenv("MESHTRX_KEYSTORE") ?: '../meshtrx-release.keystore')
+            storePassword System.getenv("MESHTRX_KEYSTORE_PASSWORD") ?: 'meshtrx2026'
+            keyAlias System.getenv("MESHTRX_KEY_ALIAS") ?: 'meshtrx'
+            keyPassword System.getenv("MESHTRX_KEY_PASSWORD") ?: 'meshtrx2026'
         }
     }
 
@@ -55,7 +58,11 @@ android {
 
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            // Without a keystore (a fresh clone) the release build comes out
+            // unsigned instead of failing; debug builds always work.
+            if (signingConfigs.release.storeFile.exists()) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
