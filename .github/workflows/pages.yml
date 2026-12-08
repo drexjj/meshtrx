@@ -34,7 +34,10 @@ jobs:
         run: |
           mkdir -p rel
           if gh release view --repo "$GITHUB_REPOSITORY" --json tagName,publishedAt,url,assets > rel/release.json; then
-            gh release download --repo "$GITHUB_REPOSITORY" --dir rel --pattern 'meshtrx-*'
+            # A release made before release.yml (e.g. an old desktop-v* one) has no
+            # meshtrx-* files: the page then shows its downloads without the flasher.
+            gh release download --repo "$GITHUB_REPOSITORY" --dir rel --pattern 'meshtrx-*' \
+              || echo "::warning::The latest release has no firmware files: the flasher stays empty until the next release"
           else
             rm -f rel/release.json
             echo "::warning::No release yet: the page goes up without firmware or downloads"
