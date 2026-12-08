@@ -32,8 +32,13 @@ jobs:
   desktop:
     uses: ./.github/workflows/desktop.yml
 
+  # Publishes even if one desktop build is missing: GitHub sometimes can't find a
+  # free Mac for a long time and gives up on that job. The firmware and the Android
+  # app must succeed. To add a missing build later, open this run and use
+  # "Re-run failed jobs": the release is updated with the new files.
   publish:
     needs: [firmware, android, desktop]
+    if: ${{ always() && needs.firmware.result == 'success' && needs.android.result == 'success' }}
     runs-on: ubuntu-24.04
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
