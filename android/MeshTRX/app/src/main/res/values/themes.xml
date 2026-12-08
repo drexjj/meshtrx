@@ -10,7 +10,7 @@
         <item name="android:statusBarColor">#0E1A33</item>
         <item name="android:navigationBarColor">#0B152B</item>
         <item name="android:windowLightStatusBar">false</item>
-        <!-- палитра «Основная» -->
+        <!-- the "Main" palette -->
         <item name="mtx_bg">#0E1A33</item>
         <item name="mtx_bg_deep">#0B152B</item>
         <item name="mtx_surface">#14233F</item>
@@ -30,7 +30,7 @@
         <item name="shapeAppearanceSmallComponent">@style/MeshTRX.Shape.Soft</item>
         <item name="shapeAppearanceMediumComponent">@style/MeshTRX.Shape.Soft</item>
     </style>
-    <!-- Тема «Хаки»: та же разметка, другая палитра -->
+    <!-- The "Khaki" theme: the same layout, a different palette -->
     <style name="Theme.MeshTRX.Khaki" parent="Theme.MeshTRX">
         <item name="colorPrimary">#CE9C3A</item>
         <item name="colorPrimaryVariant">#5C6B38</item>

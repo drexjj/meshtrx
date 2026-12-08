@@ -32,11 +32,11 @@ class SettingsFragment : Fragment() {
         val btnApply = v.findViewById<Button>(R.id.btnApplySettings)
         val tvInfo = v.findViewById<TextView>(R.id.tvDeviceInfo)
 
-        // Канал
+        // Channel
         val spinnerChannel = v.findViewById<Spinner>(R.id.spinnerChannel)
         var channelInitDone = false
-        // Список каналов строится по сетке рации (868 или 433) и
-        // перестраивается, когда рация её сообщит.
+        // The channel list is built from the radio's grid (868 or 433) and
+        // rebuilt when the radio reports it.
         ServiceState.band.observe(viewLifecycleOwner) { band ->
             val channels = (0 until band.count).map { band.label(it) }
             channelInitDone = false
@@ -44,7 +44,7 @@ class SettingsFragment : Fragment() {
             spinnerChannel.setSelection((ServiceState.currentChannel.value ?: 0).coerceIn(0, band.count - 1))
             seekTxPower.max = band.maxDbm
             if (seekTxPower.progress > band.maxDbm) seekTxPower.progress = band.maxDbm
-            // Мощность могла прийти раньше сетки, когда предел был ещё другой
+            // The power may have arrived before the grid, when the limit was still different
             ServiceState.deviceTxPower.value?.let { seekTxPower.progress = it.coerceIn(seekTxPower.min, band.maxDbm) }
         }
         spinnerChannel.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -58,7 +58,7 @@ class SettingsFragment : Fragment() {
             if (ch < spinnerChannel.count) spinnerChannel.setSelection(ch)
         }
 
-        // Поиск свободного канала
+        // Finding a free channel
         val btnScan = v.findViewById<Button>(R.id.btnScanChannels)
         val tvScan = v.findViewById<TextView>(R.id.tvScanResult)
         btnScan.setOnClickListener {
@@ -71,17 +71,17 @@ class SettingsFragment : Fragment() {
             tvScan.text = "Listening to the air…"
             service?.bleManager?.scanChannels()
         }
-        // Перевести всю группу на выбранный канал
+        // Move the whole group to the selected channel
         v.findViewById<Button>(R.id.btnChannelAll).setOnClickListener {
             if (ServiceState.connectionState.value != BleState.CONNECTED) {
                 Toast.makeText(requireContext(), getString(R.string.disconnected),
                     Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            // Канал спрашиваем отдельным списком, а не берём из выбора выше.
-            // Выбор в том списке переключает нашу рацию сразу же — она уходит
-            // с общего канала, и команда «всем перейти» улетает туда, где
-            // никого нет. Со стороны это выглядело как «кнопка не работает».
+            // We ask for the channel in a separate list instead of taking it from the selection above.
+            // A selection in that list switches our radio right away — it leaves
+            // the common channel, and the "everyone switch" command flies off to where
+            // there's nobody. From the outside this looked like "the button doesn't work".
             val current = ServiceState.currentChannel.value ?: 0
             val band = ServiceState.band.value ?: Band.EU868
             val items = (0 until band.count).map { i ->
@@ -107,8 +107,8 @@ class SettingsFragment : Fragment() {
         ServiceState.channelNoise.observe(viewLifecycleOwner) { levels ->
             if (levels.isEmpty()) return@observe
             val best = ServiceState.channelBest.value ?: -1
-            // Показываем три самых тихих канала и сам уровень: человеку важно
-            // видеть, есть ли вообще разница, а не только «вот этот лучше».
+            // We show the three quietest channels and the level itself: it's important for the person
+            // to see whether there's any difference at all, not just "this one is better".
             val quiet = levels.withIndex().sortedBy { it.value }.take(3)
                 .joinToString(", ") { "CH ${it.index} (${it.value} dBm)" }
             val noisiest = levels.withIndex().maxByOrNull { it.value }
@@ -123,7 +123,7 @@ class SettingsFragment : Fragment() {
             if (best in levels.indices) spinnerChannel.setSelection(best)
         }
 
-        // === Шифрование эфира ===
+        // === Air encryption ===
         val tvKeyState = v.findViewById<TextView>(R.id.tvKeyState)
         val etPassphrase = v.findViewById<EditText>(R.id.etPassphrase)
 
@@ -132,8 +132,8 @@ class SettingsFragment : Fragment() {
             val alien = ServiceState.alienPackets.value ?: 0
             val base = if (fp.isEmpty()) getString(R.string.key_none)
                        else getString(R.string.key_set, fp)
-            // Отдельная строка про чужой ключ: тишина в эфире и «говорят, но не
-            // нашим ключом» выглядят одинаково, а причина у них разная.
+            // A separate line about a foreign key: silence on the air and "they're talking, but not
+            // with our key" look the same, but the cause is different.
             tvKeyState.text = if (fp.isNotEmpty() && alien > 0)
                 base + "\n" + getString(R.string.key_alien, alien) else base
             tvKeyState.setTextColor(when {
@@ -143,8 +143,8 @@ class SettingsFragment : Fragment() {
             })
         }
         showKeyState()
-        // Спрашиваем сами: состояние ключа могло не дойти, если рация сказала
-        // о нём раньше, чем телефон успел подписаться на уведомления.
+        // We ask ourselves: the key state may not have arrived if the radio reported
+        // it before the phone managed to subscribe to notifications.
         if (ServiceState.connectionState.value == BleState.CONNECTED) {
             service?.bleManager?.requestKeyState()
             service?.bleManager?.requestFirmwareVersion()
@@ -152,9 +152,9 @@ class SettingsFragment : Fragment() {
         ServiceState.keyFingerprint.observe(viewLifecycleOwner) { showKeyState() }
         ServiceState.alienPackets.observe(viewLifecycleOwner) { showKeyState() }
 
-        // Выбор человека, а не наше решение за него: кому-то нужен и общий
-        // открытый чат, и свои под ключом. Но открытые сообщения помечаются,
-        // чтобы защищённое и незащищённое не выглядели одинаково.
+        // The person's choice, not our decision for them: some need both the common
+        // unencrypted chat and their own group under a key. But unencrypted messages are marked,
+        // so that protected and unprotected don't look the same.
         val switchHearPlain = v.findViewById<SwitchMaterial>(R.id.switchHearPlain)
         var hearPlainInit = false
         ServiceState.hearPlaintext.observe(viewLifecycleOwner) { on ->
@@ -181,17 +181,17 @@ class SettingsFragment : Fragment() {
                 return@setOnClickListener
             }
             val phrase = etPassphrase.text.toString().trim()
-            // Считаем символы, а не байты: в кириллице длина в байтах вдвое
-            // больше, и короткое слово прошло бы проверку.
+            // We count characters, not bytes: in Cyrillic the length in bytes is twice
+            // as large, and a short word would pass the check.
             if (phrase.codePointCount(0, phrase.length) < 8) {
                 Toast.makeText(requireContext(), getString(R.string.key_short),
                     Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
             service?.bleManager?.setPassphrase(phrase)
-            // Прошивки до 4.4.37 выводят ключ прямо в обработчике Bluetooth, и
-            // их ответ с отпечатком до телефона не доходит: ключ стоит, а
-            // приложение пишет «эфир открыт». Переспрашиваем, когда ключ готов.
+            // Firmware before 4.4.37 derives the key right in the Bluetooth handler, and
+            // its reply with the fingerprint doesn't reach the phone: the key is set, but
+            // the app says "unencrypted". We ask again when the key is ready.
             v.postDelayed({ service?.bleManager?.requestKeyState() }, 5000)
             etPassphrase.setText("")
             Toast.makeText(requireContext(), getString(R.string.key_applying),
@@ -213,7 +213,7 @@ class SettingsFragment : Fragment() {
                 .show()
         }
 
-        // Очистка списка абонентов
+        // Clearing the peer list
         v.findViewById<Button>(R.id.btnClearPeers).setOnClickListener {
             androidx.appcompat.app.AlertDialog.Builder(requireContext())
                 .setMessage(getString(R.string.clear_peers_confirm))
@@ -227,7 +227,7 @@ class SettingsFragment : Fragment() {
                 .show()
         }
 
-        // Подключение
+        // Connection
         btnConnect.setOnClickListener {
             when (ServiceState.connectionState.value) {
                 BleState.DISCONNECTED -> service?.startScan()
@@ -249,9 +249,9 @@ class SettingsFragment : Fragment() {
         val timeoutOptions = listOf(getString(R.string.timeout_15), getString(R.string.timeout_30), getString(R.string.timeout_60), getString(R.string.timeout_2h), getString(R.string.timeout_6h), getString(R.string.timeout_24h))
         val timeoutValues = listOf(15, 30, 60, 120, 360, 1440)
         spinnerPeerTimeout.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, timeoutOptions)
-        // Показываем сохранённое значение, а не 60 мин из разметки: иначе само
-        // открытие экрана перезаписывало выбор человека. Читаем прямо из
-        // настроек телефона — экран бывает готов раньше, чем служба их загрузит.
+        // We show the saved value, not 60 min from the layout: otherwise simply
+        // opening the screen overwrote the person's choice. We read it directly from
+        // the phone settings — the screen is sometimes ready before the service loads them.
         val localPrefs = requireContext().getSharedPreferences("meshtrx", android.content.Context.MODE_PRIVATE)
         val savedTimeout = localPrefs.getInt("peer_timeout_min", 60)
         ServiceState.peerTimeoutMin.value = savedTimeout
@@ -264,7 +264,7 @@ class SettingsFragment : Fragment() {
             override fun onNothingSelected(p: AdapterView<*>?) {}
         }
 
-        // Громкость приёма
+        // Receive volume
         val tvRxVolume = v.findViewById<TextView>(R.id.tvRxVolume)
         val seekRxVolume = v.findViewById<SeekBar>(R.id.seekRxVolume)
         seekRxVolume.progress = service?.rxVolume() ?: (ServiceState.rxVolume.value ?: 200)
@@ -272,7 +272,7 @@ class SettingsFragment : Fragment() {
         seekRxVolume.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, value: Int, fromUser: Boolean) {
                 if (fromUser) {
-                    val vol = value.coerceAtLeast(50) // минимум 50%
+                    val vol = value.coerceAtLeast(50) // at least 50%
                     service?.setRxVolume(vol)
                     tvRxVolume.text = getString(R.string.rx_volume, vol)
                 }
@@ -281,7 +281,7 @@ class SettingsFragment : Fragment() {
             override fun onStopTrackingTouch(sb: SeekBar?) {}
         })
 
-        // PTT RMS (шумоподавление)
+        // PTT RMS (noise suppression)
         val tvPttRms = v.findViewById<TextView>(R.id.tvPttRms)
         val seekPttRms = v.findViewById<SeekBar>(R.id.seekPttRms)
         val currentRms = service?.pttRms() ?: 0
@@ -298,14 +298,14 @@ class SettingsFragment : Fragment() {
             override fun onStopTrackingTouch(sb: SeekBar?) {}
         })
 
-        // Звук окончания передачи
+        // End-of-transmission sound
         val switchRogerBeep = v.findViewById<SwitchMaterial>(R.id.switchRogerBeep)
         switchRogerBeep.isChecked = service?.rogerBeepEnabled() ?: true
         switchRogerBeep.setOnCheckedChangeListener { _, checked ->
             service?.setRogerBeep(checked)
         }
 
-        // Кнопка Bluetooth-гарнитуры как PTT
+        // A Bluetooth headset button as PTT
         val switchHeadsetPtt = v.findViewById<SwitchMaterial>(R.id.switchHeadsetPtt)
         switchHeadsetPtt.isChecked = service?.headsetPttEnabled() ?: false
         switchHeadsetPtt.setOnCheckedChangeListener { _, checked ->
@@ -323,9 +323,9 @@ class SettingsFragment : Fragment() {
         val tvVoxHangtime = v.findViewById<TextView>(R.id.tvVoxHangtime)
         val seekVoxHangtime = v.findViewById<SeekBar>(R.id.seekVoxHangtime)
 
-        // Ползунки VOX раньше не заполнялись вовсе и всегда показывали значения
-        // из разметки: подобранный порог оставался в силе, а на экране стояло
-        // «800», и человек правил настройку вслепую.
+        // The VOX sliders used to not be filled in at all and always showed the values
+        // from the layout: the tuned threshold stayed in effect, but the screen showed
+        // "800", and the person adjusted the setting blind.
         val currentVoxThreshold = service?.voxThreshold() ?: VoxEngine.DEFAULT_THRESHOLD
         val currentVoxHangtime = (service?.voxHangtime() ?: VoxEngine.DEFAULT_HANGTIME_MS).toInt()
         seekVoxThreshold.progress = currentVoxThreshold
@@ -352,12 +352,12 @@ class SettingsFragment : Fragment() {
         val beaconOptions = listOf(getString(R.string.beacon_never), getString(R.string.beacon_1min), getString(R.string.beacon_3min), getString(R.string.beacon_5min), getString(R.string.beacon_15min), getString(R.string.beacon_30min), getString(R.string.beacon_1hour))
         spinnerBeacon.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, beaconOptions)
         spinnerBeacon.setSelection(3)
-        // Мощность, Duty Cycle и маяк показываем такими, как они стоят в рации.
-        // Раньше экран всегда открывался с 14 дБм и «5 мин» из разметки, и
-        // «Применить и сохранить» (например, ради позывного) отправляло эти
-        // значения обратно — мощность «сама сбрасывалась на 14».
-        // Наблюдатели срабатывают только при смене значения в рации, поэтому
-        // ползунок, который человек двигает, периодический опрос не перебивает.
+        // Power, Duty Cycle and the beacon are shown as they're set in the radio.
+        // Previously the screen always opened with 14 dBm and "5 min" from the layout, and
+        // "Apply and save" (for example, for the call sign) sent these
+        // values back — the power "reset itself to 14".
+        // Observers fire only when the value in the radio changes, so
+        // the periodic poll doesn't override the slider the person is moving.
         ServiceState.deviceTxPower.observe(viewLifecycleOwner) { p ->
             if (p != null) seekTxPower.progress = p.coerceIn(seekTxPower.min, seekTxPower.max)
         }
@@ -368,11 +368,11 @@ class SettingsFragment : Fragment() {
             val idx = listOf(0, 60, 180, 300, 900, 1800, 3600).indexOf(sec)
             if (idx >= 0) spinnerBeacon.setSelection(idx)
         }
-        // Маяк уходит в рацию сразу, как соседние настройки списков, — раньше
-        // только по «Применить и сохранить», и без неё при следующем
-        // подключении экран показывал прежнее значение из рации: казалось, что
-        // настройка «сбрасывается». Пока значение рации неизвестно, не шлём:
-        // выбор из разметки не должен её перезаписать.
+        // The beacon goes to the radio immediately, like the neighboring list settings — previously
+        // only on "Apply and save", and without it on the next
+        // connection the screen showed the old value from the radio: it seemed that
+        // the setting "resets". While the radio's value is unknown, we don't send:
+        // the selection from the layout must not overwrite it.
         spinnerBeacon.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p: AdapterView<*>?, v2: View?, pos: Int, id: Long) {
                 val sec = listOf(0, 60, 180, 300, 900, 1800, 3600)[pos]
@@ -409,8 +409,8 @@ class SettingsFragment : Fragment() {
             override fun onNothingSelected(p: AdapterView<*>?) {}
         }
 
-        // Уведомления о входящих сообщениях. Настройка телефонная, на рацию не
-        // уходит, поэтому сохраняется сразу — без кнопки «Применить», как язык.
+        // Notifications about incoming messages. It's a phone setting, it doesn't go
+        // to the radio, so it's saved right away — without the "Apply" button, like the language.
         val spinnerNotify = v.findViewById<Spinner>(R.id.spinnerNotify)
         val notifyOptions = listOf(
             getString(R.string.notify_all), getString(R.string.notify_private),
@@ -430,8 +430,8 @@ class SettingsFragment : Fragment() {
             override fun onNothingSelected(p: AdapterView<*>?) {}
         }
 
-        // Язык
-        // Тема оформления: основная сине-жёлтая или «Хаки»
+        // Language
+        // Theme: the main blue-yellow or "Khaki"
         val spinnerUiTheme = v.findViewById<Spinner>(R.id.spinnerUiTheme)
         val themeCodes = listOf(Colors.THEME_MAIN, Colors.THEME_KHAKI)
         spinnerUiTheme.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item,
@@ -475,12 +475,12 @@ class SettingsFragment : Fragment() {
             val beaconSec = listOf(0, 60, 180, 300, 900, 1800, 3600)[beaconIdx]
             val callSign = etCallSign.text.toString().trim()
 
-            // Сохранить позывной локально (на девайс отправится в общем JSON ниже)
+            // Save the call sign locally (it will go to the device in the common JSON below)
             if (callSign.isNotEmpty()) {
                 service?.saveCallSignLocal(callSign)
             }
 
-            // Отправить все настройки одним пакетом (включая callsign)
+            // Send all settings in one packet (including callsign)
             val json = buildString {
                 append("{\"tx_power\":$power,\"duty_cycle\":$dc")
                 append(",\"beacon_interval\":$beaconSec")
@@ -491,7 +491,7 @@ class SettingsFragment : Fragment() {
             Toast.makeText(requireContext(), getString(R.string.settings_applied), Toast.LENGTH_SHORT).show()
         }
 
-        // Ретранслятор
+        // Repeater
         val etRepeaterSsid = v.findViewById<EditText>(R.id.etRepeaterSsid)
         val etRepeaterPass = v.findViewById<EditText>(R.id.etRepeaterPass)
         val etRepeaterIp = v.findViewById<EditText>(R.id.etRepeaterIp)
@@ -515,7 +515,7 @@ class SettingsFragment : Fragment() {
             service?.bleManager?.sendRepeaterConfig(false)
         }
 
-        // Загрузить сохранённый позывной в поле
+        // Load the saved call sign into the field
         ServiceState.callSign.observe(viewLifecycleOwner) { cs ->
             if (etCallSign.text.isEmpty() && cs.isNotEmpty()) {
                 etCallSign.setText(cs)
@@ -548,7 +548,7 @@ class SettingsFragment : Fragment() {
             btnRepeaterOff.isEnabled = connected
         }
 
-        // === Обновления ===
+        // === Updates ===
         val tvUpdate = v.findViewById<TextView>(R.id.tvUpdate)
         val tvUpdateApp = v.findViewById<TextView>(R.id.tvUpdateApp)
         val tvUpdateFw = v.findViewById<TextView>(R.id.tvUpdateFw)
@@ -558,9 +558,9 @@ class SettingsFragment : Fragment() {
         val colorOk = Colors.textMuted
         val colorNew = Colors.accent
 
-        // Две отдельные строки: приложение и прошивка обновляются по-разному —
-        // приложение кнопкой, прошивка кабелем, — и человеку нужно видеть
-        // состояние каждой, а не одну строку про «версию».
+        // Two separate lines: the app and the firmware are updated differently —
+        // the app with a button, the firmware with a cable — and the person needs to see
+        // the state of each, not one line about "the version".
         fun showVersions(latest: LatestVersions?) {
             val myFw = ServiceState.firmwareVersion.value
             if (latest == null) {
@@ -592,7 +592,7 @@ class SettingsFragment : Fragment() {
             }
             tvUpdateFw.setTextColor(if (fwOld) colorNew else colorOk)
 
-            // Сборка для магазина ведёт в его карточку, сборка для сайта — на APK
+            // The store build leads to its store page, the site build — to the APK
             latestUrl = if (!appOld) null
                 else com.meshtrx.app.BuildConfig.STORE_URL.ifEmpty { latest.appUrl }
             btnUpdateGet.visibility = if (appOld) View.VISIBLE else View.GONE
@@ -604,8 +604,8 @@ class SettingsFragment : Fragment() {
                 val latest = UpdateChecker.fetch()
                 if (!isAdded) return@launch
                 if (latest == null) {
-                    // Молчим при автопроверке: рация нужна там, где сети нет, и
-                    // ругаться на её отсутствие в каждом запуске незачем.
+                    // We stay silent during the automatic check: the radio is needed where there's no network, and
+                    // complaining about its absence on every launch is pointless.
                     showVersions(null)
                     if (byHand) tvUpdate.apply {
                         visibility = View.VISIBLE
@@ -633,17 +633,17 @@ class SettingsFragment : Fragment() {
             }
         }
 
-        // Сама, но не чаще раза в сутки: выпуски выходят несколько раз в неделю,
-        // и человек узнавал о них, только если заходил на сайт.
+        // Automatically, but no more than once a day: releases come out several times a week,
+        // and a person learned about them only if they visited the site.
         val prefs = requireContext()
             .getSharedPreferences("updates", android.content.Context.MODE_PRIVATE)
         val since = System.currentTimeMillis() - prefs.getLong("lastCheck", 0)
         if (since > UpdateChecker.CHECK_INTERVAL_MS) checkUpdates(false)
 
         fun showDeviceLine() {
-            // Только имя устройства: версии живут двумя строками выше, и
-            // дублировать их здесь — значит показывать одно и то же дважды,
-            // что и получилось после появления отдельных строк.
+            // Only the device name: the versions live two lines above, and
+            // duplicating them here means showing the same thing twice,
+            // which is what happened after the separate lines appeared.
             tvInfo.text = getString(R.string.device_name_only,
                 ServiceState.deviceName.value.orEmpty())
         }

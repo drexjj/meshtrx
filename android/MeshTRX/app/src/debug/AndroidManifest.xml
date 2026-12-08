@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Только отладочная сборка: приёмник заполняет экраны примерами для
-     снимков и роликов (adb shell am broadcast -a com.meshtrx.app.DEMO
-     -n com.meshtrx.app/.DemoReceiver). В выпуск не попадает. -->
+<!-- Debug build only: the receiver fills the screens with examples for
+     screenshots and videos (adb shell am broadcast -a com.meshtrx.app.DEMO
+     -n com.meshtrx.app/.DemoReceiver). Not included in the release. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <receiver android:name=".DemoReceiver" android:exported="true">

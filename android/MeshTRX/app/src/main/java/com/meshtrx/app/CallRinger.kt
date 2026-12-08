@@ -14,7 +14,7 @@ class CallRinger(private val context: Context) {
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val ringerMode = audioManager.ringerMode
 
-        // Звук: только в нормальном режиме
+        // Sound: only in normal mode
         if (ringerMode == AudioManager.RINGER_MODE_NORMAL) {
             try {
                 val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
@@ -31,7 +31,7 @@ class CallRinger(private val context: Context) {
             } catch (_: Exception) {}
         }
 
-        // Вибрация: EMERGENCY/PRIVATE всегда, ALL только в vibrate/normal
+        // Vibration: EMERGENCY/PRIVATE always, ALL only in vibrate/normal
         val shouldVibrate = when {
             callType == CallType.EMERGENCY -> true
             callType == CallType.PRIVATE -> true
@@ -48,10 +48,10 @@ class CallRinger(private val context: Context) {
             }
 
             val pattern = when (callType) {
-                CallType.EMERGENCY -> longArrayOf(0, 200, 100, 200, 100, 200, 100) // тревога
-                CallType.PRIVATE -> longArrayOf(0, 500, 200, 500, 200, 500) // три импульса
-                CallType.GROUP -> longArrayOf(0, 300, 200, 300) // два импульса
-                CallType.ALL -> longArrayOf(0, 200) // один короткий
+                CallType.EMERGENCY -> longArrayOf(0, 200, 100, 200, 100, 200, 100) // alarm
+                CallType.PRIVATE -> longArrayOf(0, 500, 200, 500, 200, 500) // three pulses
+                CallType.GROUP -> longArrayOf(0, 300, 200, 300) // two pulses
+                CallType.ALL -> longArrayOf(0, 200) // one short
             }
             vibrator?.vibrate(VibrationEffect.createWaveform(pattern, 0))
         }

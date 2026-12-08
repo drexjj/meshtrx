@@ -1,4 +1,4 @@
-"""Вкладка файлов: отправка через mesh и приём входящих."""
+"""Files tab: sending over the mesh and receiving incoming files."""
 
 from __future__ import annotations
 
@@ -21,8 +21,8 @@ TYPE_BY_EXT = {
 
 
 class SendWorker(QThread):
-    """Загрузка файла в устройство идёт десятками секунд — держим её отдельно
-    от интерфейса, иначе окно замирает на всё время передачи."""
+    """Uploading a file to the device takes tens of seconds — we keep it separate
+    from the interface, otherwise the window freezes for the whole transfer."""
 
     failed = Signal(str)
 

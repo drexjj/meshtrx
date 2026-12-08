@@ -7,8 +7,8 @@ import androidx.exifinterface.media.ExifInterface
 import java.io.ByteArrayOutputStream
 
 /**
- * Обработка фото для передачи через LoRa.
- * Resize до 300x400, JPEG 60%, без метаданных.
+ * Photo processing for transfer over LoRa.
+ * Resize to 300x400, JPEG 60%, no metadata.
  */
 object ImageProcessor {
 
@@ -19,14 +19,14 @@ object ImageProcessor {
             input.close()
             if (original == null) return null
 
-            // EXIF ориентация
+            // EXIF orientation
             val exifInput = context.contentResolver.openInputStream(uri)
             val exif = ExifInterface(exifInput!!)
             val orientation = exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
             exifInput.close()
             val rotated = rotateBitmap(original, orientation)
 
-            // Resize с сохранением пропорций, макс 320x426
+            // Resize keeping the aspect ratio, max 320x426
             val maxW = 320
             val maxH = 426
             val scale = minOf(maxW.toFloat() / rotated.width, maxH.toFloat() / rotated.height, 1f)
@@ -34,7 +34,7 @@ object ImageProcessor {
             val h = (rotated.height * scale).toInt()
             val resized = Bitmap.createScaledBitmap(rotated, w, h, true)
 
-            // JPEG compress — чистый bitmap без EXIF/метаданных
+            // JPEG compress — a clean bitmap without EXIF/metadata
             val out = ByteArrayOutputStream()
             resized.compress(Bitmap.CompressFormat.JPEG, quality, out)
 

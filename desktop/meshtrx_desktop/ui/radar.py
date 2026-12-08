@@ -1,4 +1,4 @@
-"""Радар: абоненты по уровню сигнала. Ближе к центру — сильнее сигнал."""
+"""Radar: peers by signal level. Closer to the center — stronger signal."""
 
 from __future__ import annotations
 
@@ -13,8 +13,8 @@ from ..client import Client
 from . import theme
 from .bridge import Bridge
 
-RSSI_NEAR = -40      # сильнее — считаем «рядом»
-RSSI_FAR = -120      # слабее — на краю экрана
+RSSI_NEAR = -40      # stronger than this — we consider it "nearby"
+RSSI_FAR = -120      # weaker than this — at the edge of the screen
 
 
 class RadarView(QWidget):
@@ -32,27 +32,27 @@ class RadarView(QWidget):
 
         p.fillRect(self.rect(), QColor(theme.BG))
 
-        # Кольца дальности с подписями уровня — без них расстояние на радаре
-        # ничего не значит.
+        # Range rings with level labels — without them the distance on the radar
+        # means nothing.
         p.setPen(QPen(QColor(theme.BORDER), 1))
         for i in range(1, 5):
             r = radius * i / 4
             p.drawEllipse(QPointF(cx, cy), r, r)
             rssi = RSSI_NEAR + (RSSI_FAR - RSSI_NEAR) * (i / 4)
-            # Подписи колец — вверх по вертикали: там их не перекрывают метки
-            # абонентов, которые расходятся по кругу.
+            # Ring labels go up along the vertical: there they aren't covered by the peer
+            # labels, which spread around the circle.
             p.setPen(QPen(QColor(theme.TEXT_DIM), 1))
             p.drawText(QPointF(cx + 4, cy - r + 14), f"{int(rssi)} dBm")
             p.setPen(QPen(QColor(theme.BORDER), 1))
         p.drawLine(QPointF(cx - radius, cy), QPointF(cx + radius, cy))
         p.drawLine(QPointF(cx, cy - radius), QPointF(cx, cy + radius))
 
-        # Мы в центре
+        # We're in the center
         p.setBrush(QColor(theme.ACCENT))
         p.setPen(Qt.NoPen)
         p.drawEllipse(QPointF(cx, cy), 6, 6)
         p.setPen(QPen(QColor(theme.TEXT_DIM)))
-        # Подпись своей точки — вниз: вправо уходят метки абонентов
+        # The label for our own dot goes down: peer labels go off to the right
         p.drawText(QPointF(cx - 5, cy + 20), "me")
 
         peers = self.client.active_peers()
@@ -62,9 +62,9 @@ class RadarView(QWidget):
                        "no one heard")
             return
 
-        # Направления на абонентов радио не даёт, поэтому раскладываем их по
-        # кругу равномерно и в стабильном порядке: так метки не наезжают друг
-        # на друга и не прыгают от кадра к кадру.
+        # The radio doesn't give directions to peers, so we lay them out
+        # evenly around the circle in a stable order: that way the labels don't overlap each
+        # other and don't jump from frame to frame.
         ordered = sorted(peers, key=lambda p_: p_.device_id)
         for index, peer in enumerate(ordered):
             frac = (max(RSSI_FAR, min(RSSI_NEAR, peer.rssi)) - RSSI_NEAR) / (RSSI_FAR - RSSI_NEAR)
@@ -81,7 +81,7 @@ class RadarView(QWidget):
             p.setFont(QFont(self.font().family(), 9))
             label = peer.call_sign or f"TX-{peer.device_id[-4:]}"
             text = f"{label}  {peer.rssi}"
-            # У правого края подпись уводим влево, иначе она уезжает за экран
+            # Near the right edge the label is moved to the left, otherwise it runs off the screen
             tx = x + 11 if x < w - 110 else x - 11 - len(text) * 7
             p.drawText(QPointF(tx, y + 3), text)
 

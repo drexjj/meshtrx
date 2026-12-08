@@ -1,4 +1,4 @@
-"""Вкладка настроек: канал, мощность, позывной, шифрование, звук, оформление."""
+"""Settings tab: channel, power, call sign, encryption, audio, appearance."""
 
 from __future__ import annotations
 
@@ -26,15 +26,15 @@ class SettingsTab(QScrollArea):
         super().__init__()
         self.client = client
         self.on_theme = on_theme
-        # Последние значения, пришедшие из рации. Поле переписываем, только
-        # когда значение в рации поменялось: опрос раз в 20 секунд иначе
-        # сбивал бы число, которое человек как раз набирает.
+        # The latest values that came from the radio. The field is rewritten only
+        # when the value in the radio changed: otherwise the poll every 20 seconds
+        # would knock out the number the person is typing right now.
         self._radio: dict = {}
         self.setWidgetResizable(True)
         body = QWidget(); self.setWidget(body)
         layout = QVBoxLayout(body)
 
-        # --- радио ---
+        # --- radio ---
         radio = self.radio_box = QGroupBox("Radio")
         form = QFormLayout(radio)
         self.channel = QComboBox()
@@ -78,7 +78,7 @@ class SettingsTab(QScrollArea):
         form.addRow("", self.repeater)
         layout.addWidget(radio)
 
-        # --- шифрование ---
+        # --- encryption ---
         crypto = self.crypto_box = QGroupBox("Air encryption")
         cf = QFormLayout(crypto)
         self.key_state = QLabel("unencrypted: no key set")
@@ -105,7 +105,7 @@ class SettingsTab(QScrollArea):
         cf.addRow("", self.alien)
         layout.addWidget(crypto)
 
-        # --- звук ---
+        # --- audio ---
         audio = QGroupBox("Audio")
         audio_form = QFormLayout(audio)
         ins, outs = list_devices()
@@ -125,7 +125,7 @@ class SettingsTab(QScrollArea):
         audio_form.addRow("", ahint)
         layout.addWidget(audio)
 
-        # --- оформление ---
+        # --- appearance ---
         look = QGroupBox("Appearance")
         lf = QFormLayout(look)
         self.theme = QComboBox()
@@ -137,7 +137,7 @@ class SettingsTab(QScrollArea):
         lf.addRow("Theme", self.theme)
         layout.addWidget(look)
 
-        # --- о программе ---
+        # --- about ---
         about = QGroupBox("About")
         af = QVBoxLayout(about)
         self.versions = QLabel(f"Client {__version__} · radio firmware —")
@@ -166,15 +166,15 @@ class SettingsTab(QScrollArea):
         self.update_result.connect(self.on_update)
 
     def set_connected(self, connected: bool):
-        """Без рации гасим только то, что с ней разговаривает; звук,
-        оформление и проверка обновлений работают всегда."""
+        """Without a radio we disable only what talks to it; audio,
+        appearance and the update check always work."""
         self.radio_box.setEnabled(connected)
         self.crypto_box.setEnabled(connected)
 
-    # --- звук ---
+    # --- audio ---
     def _apply_audio(self):
-        """Динамик можно переключить на лету, микрофон — только между
-        передачами: поток захвата пересоздаётся при следующем нажатии."""
+        """The speaker can be switched on the fly, the microphone only between
+        transmissions: the capture stream is recreated on the next press."""
         self.client.playback.stop()
         self.client.playback._device = self.spk.currentData()
         self.client.playback.start()
@@ -183,7 +183,7 @@ class SettingsTab(QScrollArea):
             self.client.capture = None
         self.client.mic_device = self.mic.currentData()
 
-    # --- каналы ---
+    # --- channels ---
     def scan_channels(self):
         self.scan_info.setText("The radio is listening on all channels, this takes a few seconds…")
         self.client.scan_channels()
@@ -212,7 +212,7 @@ class SettingsTab(QScrollArea):
                 == QMessageBox.Yes:
             self.client.set_channel_for_all(ch)
 
-    # --- ключ ---
+    # --- key ---
     def apply_key(self):
         phrase = self.phrase.text()
         if len(phrase) < MIN_PASSPHRASE:
@@ -240,7 +240,7 @@ class SettingsTab(QScrollArea):
         self.alien.setText(f"Someone nearby uses a different key: {n} packets. Check that everyone has "
                            "the same passphrase." if n else "")
 
-    # --- обновления ---
+    # --- updates ---
     def check_updates(self):
         self.btn_update.setEnabled(False)
         self.update_info.setText("checking…")
@@ -264,7 +264,7 @@ class SettingsTab(QScrollArea):
     def on_firmware(self, version: str):
         self.versions.setText(f"Client {__version__} · radio firmware {version}")
 
-    # --- значения из рации ---
+    # --- values from the radio ---
     def on_settings(self, settings: dict):
         def fresh(key):
             changed = key in settings and settings[key] != self._radio.get(key)
@@ -279,7 +279,7 @@ class SettingsTab(QScrollArea):
             self.call_sign.setText(settings["callsign"])
 
     def on_band(self, band):
-        """Список каналов и предел мощности — по сетке рации (868 или 433)."""
+        """The channel list and power limit follow the radio's grid (868 or 433)."""
         self.channel.clear()
         digits = 3 if band.is_433 else 2
         for ch in range(band.count):
@@ -288,7 +288,7 @@ class SettingsTab(QScrollArea):
         if idx >= 0:
             self.channel.setCurrentIndex(idx)
         self.power.setRange(band.min_dbm, band.max_dbm)
-        self._radio.pop("tx_power", None)     # после смены предела выставить заново
+        self._radio.pop("tx_power", None)     # after the limit changes, set it again
 
     def on_status(self, status):
         if status is None:

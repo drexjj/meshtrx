@@ -34,7 +34,7 @@ class MapFragment : Fragment() {
             setBackgroundColor(Colors.bg)
         }
 
-        // Табы: Карта / Радар
+        // Tabs: Map / Radar
         val tabBar = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(Colors.bgDeep)
@@ -58,7 +58,7 @@ class MapFragment : Fragment() {
         tabBar.addView(btnRadar, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(tabBar)
 
-        // Контейнер для карты и радара
+        // Container for the map and radar
         val container = FrameLayout(ctx)
         root.addView(container, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -67,8 +67,8 @@ class MapFragment : Fragment() {
         mapView = MapView(ctx).apply {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
-            // Без этого при сильном отдалении мир повторялся столбиком сверху
-            // вниз, а метки уезжали на одну из копий.
+            // Without this, when zoomed far out the world repeated in a column from top
+            // to bottom, and the markers drifted onto one of the copies.
             isVerticalMapRepetitionEnabled = false
             setScrollableAreaLimitLatitude(MapView.getTileSystem().maxLatitude,
                 MapView.getTileSystem().minLatitude, 0)
@@ -83,7 +83,7 @@ class MapFragment : Fragment() {
         }
         container.addView(radarView)
 
-        // FAB контейнер
+        // FAB container
         val fabContainer = FrameLayout(ctx)
         container.addView(fabContainer, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
@@ -103,7 +103,7 @@ class MapFragment : Fragment() {
             setMargins(0, 0, 16, 72)
         })
 
-        // GPS статус (поверх карты и радара)
+        // GPS status (over the map and radar)
         val tvGps = TextView(ctx).apply {
             text = getString(R.string.gps_waiting)
             setTextColor(0xFFf59e0b.toInt())
@@ -132,7 +132,7 @@ class MapFragment : Fragment() {
             }
         }
 
-        // Табы переключение
+        // Tab switching
         btnMap.setOnClickListener {
             isRadarMode = false
             mapView?.visibility = View.VISIBLE
@@ -161,7 +161,7 @@ class MapFragment : Fragment() {
             if (!isRadarMode) updateMap()
         }
 
-        // Начальная позиция
+        // Initial position
         updateMap()
 
         return root
@@ -190,7 +190,7 @@ class MapFragment : Fragment() {
         val myLat = ServiceState.myLat.value
         val myLon = ServiceState.myLon.value
 
-        // Маркер "Я"
+        // "Me" marker
         if (myLat != null && myLon != null) {
             val myMarker = Marker(map).apply {
                 position = GeoPoint(myLat, myLon)
@@ -220,7 +220,7 @@ class MapFragment : Fragment() {
             }
             map.overlays.add(marker)
 
-            // Линия до peer
+            // Line to the peer
             if (myLat != null && myLon != null) {
                 val line = Polyline().apply {
                     addPoint(GeoPoint(myLat, myLon))

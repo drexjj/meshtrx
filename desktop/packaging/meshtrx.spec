@@ -1,5 +1,5 @@
-# Сборка настольного клиента в одну программу: pyinstaller packaging/meshtrx.spec
-# Кодек кладётся внутрь: путь к libcodec2 — в переменной CODEC2_LIB.
+# Build the desktop client into a single program: pyinstaller packaging/meshtrx.spec
+# The codec is bundled inside: the path to libcodec2 is in the CODEC2_LIB variable.
 import os, sys
 from PyInstaller.utils.hooks import collect_submodules
 

@@ -1,8 +1,8 @@
-"""Оформление — то же, что у телефона с Android 4.4.31 и iOS 1.0.4.
+"""Appearance — the same as the phone's since Android 4.4.31 and iOS 1.0.4.
 
-Основное — тёмно-синее с жёлтым акцентом, дополнительное — «Хаки». Цвета
-заданы ролями: виджеты берут их отсюда через QSS, а переключение темы просто
-пересобирает таблицу стилей.
+The main one is dark blue with a yellow accent, the additional one is "Khaki". Colors
+are defined by roles: widgets take them from here via QSS, and switching the theme simply
+rebuilds the style sheet.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ DANGER = "#ef4444"
 WARN = "#f59e0b"
 OK = "#5CCB8A"
 
-# Текущие значения ролей — модули интерфейса читают их как theme.ACCENT и т. п.
+# Current role values — interface modules read them as theme.ACCENT etc.
 BG = BG_DEEP = BG_CARD = ELEVATED = BORDER = BORDER_STRONG = ""
 ACCENT = ON_ACCENT = SECONDARY = SECONDARY_BG = TEXT = TEXT_DIM = TEXT_FAINT = ""
 ACCENT_DIM = ""
@@ -41,7 +41,7 @@ def _shade(hex_color: str, k: float) -> str:
 
 
 def use(name: str) -> str:
-    """Выбрать тему и вернуть таблицу стилей для приложения."""
+    """Choose a theme and return the style sheet for the application."""
     global current, ACCENT_DIM
     current = name if name in PALETTES else "main"
     globals().update(PALETTES[current])
@@ -50,8 +50,8 @@ def use(name: str) -> str:
 
 
 def ptt_style(color: str, text: str) -> str:
-    """Кнопка «Говорить» — объёмная, как в телефоне: светлее сверху, темнее
-    снизу, с бликом. В Qt это делается градиентом фона."""
+    """The "Talk" button is three-dimensional, like on the phone: lighter at the top, darker
+    at the bottom, with a highlight. In Qt this is done with a background gradient."""
     return (f"QPushButton {{ color: {text}; font-weight: bold; font-size: 18px;"
             f" border: 3px solid {_shade(color, 0.7)}; border-radius: 16px;"
             f" background: qlineargradient(x1:0, y1:0, x2:0, y2:1,"
@@ -114,4 +114,4 @@ QStatusBar {{ color: {TEXT_DIM}; }}
 
 
 use("main")
-QSS = qss()      # прежнее имя: таблица стилей основной темы
+QSS = qss()      # the old name: the style sheet of the main theme

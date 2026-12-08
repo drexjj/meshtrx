@@ -7,7 +7,7 @@
     android:padding="10dp"
     android:background="?android:attr/selectableItemBackground">
 
-    <!-- Индикатор статуса -->
+    <!-- Status indicator -->
     <View android:id="@+id/viewStatus"
         android:layout_width="10dp"
         android:layout_height="10dp"
@@ -20,7 +20,7 @@
         android:orientation="vertical"
         android:layout_marginStart="10dp">
 
-        <!-- Позывной -->
+        <!-- Call sign -->
         <TextView android:id="@+id/tvCallSign"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -28,7 +28,7 @@
             android:textSize="16sp"
             android:textStyle="bold" />
 
-        <!-- RSSI + батарея -->
+        <!-- RSSI + battery -->
         <TextView android:id="@+id/tvDetails"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -36,7 +36,7 @@
             android:textSize="12sp"
             android:textColor="#666" />
 
-        <!-- Время -->
+        <!-- Time -->
         <TextView android:id="@+id/tvLastSeen"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -45,7 +45,7 @@
             android:textColor="#999" />
     </LinearLayout>
 
-    <!-- RSSI бар -->
+    <!-- RSSI bar -->
     <ProgressBar android:id="@+id/progressSignal"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="50dp"
@@ -53,7 +53,7 @@
         android:max="100"
         android:progress="50" />
 
-    <!-- Кнопка вызова -->
+    <!-- Call button -->
     <ImageButton android:id="@+id/btnCall"
         android:layout_width="40dp"
         android:layout_height="40dp"

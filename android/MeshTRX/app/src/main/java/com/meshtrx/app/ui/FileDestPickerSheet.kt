@@ -14,8 +14,8 @@ import com.meshtrx.app.model.Peer
 class FileDestPickerSheet : BottomSheetDialogFragment() {
 
     var onSelected: ((destMac: ByteArray?, destName: String) -> Unit)? = null
-    var onSelectedFull: ((deviceId: String?, destName: String) -> Unit)? = null // с полным deviceId
-    var showBroadcast: Boolean = true // false для файлов (только адресная)
+    var onSelectedFull: ((deviceId: String?, destName: String) -> Unit)? = null // with the full deviceId
+    var showBroadcast: Boolean = true // false for files (addressed only)
     var customTitle: String? = null
 
     override fun onCreateView(inflater: LayoutInflater, c: ViewGroup?, s: Bundle?): View {

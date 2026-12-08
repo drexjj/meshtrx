@@ -1,4 +1,4 @@
-"""Вкладка голоса: кнопка передачи, абоненты в эфире, вызовы."""
+"""Voice tab: the transmit button, peers on air, calls."""
 
 from __future__ import annotations
 
@@ -14,15 +14,15 @@ from .bridge import Bridge
 
 
 class PttButton(QPushButton):
-    """Передача идёт, пока кнопка нажата — мышью или пробелом.
+    """Transmission goes on while the button is pressed — with the mouse or the space bar.
 
-    Рация не терпит переключателей: отпустил — замолчал. Поэтому здесь
-    именно удержание, а не тумблер.
+    A radio doesn't tolerate toggles: release — go silent. That's why it's
+    hold-to-talk here, not a toggle.
 
-    Когда время вышло, передача прекращается сама, но зажатая кнопка её не
-    продолжает: чтобы говорить дальше, нужно отпустить и нажать заново. Иначе
-    забытый на кнопке палец занимал бы канал бесконечными десятисекундными
-    отрезками.
+    When time runs out, the transmission stops by itself, but a held-down button doesn't
+    continue it: to keep talking, you have to release and press again. Otherwise
+    a finger forgotten on the button would occupy the channel with endless ten-second
+    chunks.
     """
 
     def __init__(self, client: Client):
@@ -45,7 +45,7 @@ class PttButton(QPushButton):
         self.client.stop_ptt()
 
     def block_until_release(self):
-        """Время вышло: пока кнопку не отпустят, новую передачу не начинаем."""
+        """Time ran out: until the button is released, we don't start a new transmission."""
         self._blocked_until_release = self.isDown()
 
     def keyPressEvent(self, event: QKeyEvent):
@@ -65,7 +65,7 @@ class VoiceTab(QWidget):
         self.client = client
         layout = QVBoxLayout(self)
 
-        # --- передача ---
+        # --- transmission ---
         self.ptt = PttButton(client)
         layout.addWidget(self.ptt)
 
@@ -77,7 +77,7 @@ class VoiceTab(QWidget):
         level_row.addWidget(self.rx_label)
         layout.addLayout(level_row)
 
-        # --- вызовы ---
+        # --- calls ---
         calls = QGroupBox("Calls")
         call_row = QHBoxLayout(calls)
         btn_all = QPushButton("Call all"); btn_all.clicked.connect(lambda: client.call("all"))
@@ -98,7 +98,7 @@ class VoiceTab(QWidget):
         self.call_actions.setVisible(False)
         layout.addWidget(self.call_actions)
 
-        # --- абоненты ---
+        # --- peers ---
         peers_box = QGroupBox("On air")
         peers_layout = QVBoxLayout(peers_box)
         mode_row = QHBoxLayout()
@@ -123,8 +123,8 @@ class VoiceTab(QWidget):
         bridge.ptt_changed.connect(self.on_ptt)
         bridge.ptt_limit.connect(self.on_ptt_limit)
 
-        # Остаток времени речи прямо на кнопке: передача прекратится сама,
-        # и человек должен видеть, сколько ему осталось.
+        # The remaining talk time right on the button: the transmission will stop by itself,
+        # and the person needs to see how much is left.
         self._countdown = QTimer(self)
         self._countdown.timeout.connect(self._tick_ptt)
 
@@ -132,7 +132,7 @@ class VoiceTab(QWidget):
         self._rx_timer.timeout.connect(lambda: self.rx_label.setText("—"))
         QTimer(self, interval=5000, timeout=self.refresh_peers).start()
 
-    # --- обновления ---
+    # --- updates ---
     def refresh_peers(self):
         current = self.peers.currentItem().data(Qt.UserRole) if self.peers.currentItem() else None
         self.peers.clear()
@@ -185,7 +185,7 @@ class VoiceTab(QWidget):
         self.restyle()
 
     def restyle(self):
-        """Цвет кнопки — по теме и по тому, идёт ли передача."""
+        """The button color — by theme and by whether a transmission is in progress."""
         if self.client.ptt_active:
             self.ptt.setStyleSheet(theme.ptt_style(theme.DANGER, "#ffffff"))
         else:

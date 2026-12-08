@@ -4,9 +4,9 @@ import android.content.Context
 import android.graphics.Color
 
 /**
- * Палитра приложения. Две темы — «Основная» (сине-жёлтая) и «Хаки» — с одними и
- * теми же ролями цветов; разметка берёт их через ?attr/mtx_*, код — отсюда.
- * Тему выбирают в настройках, применяется она при создании окна (apply()).
+ * The app palette. Two themes — "Main" (blue-yellow) and "Khaki" — with the same
+ * color roles; the layout takes them via ?attr/mtx_*, the code — from here.
+ * The theme is chosen in settings and applied when the window is created (apply()).
  */
 object Colors {
     const val PREFS = "meshtrx_ui"
@@ -38,7 +38,7 @@ object Colors {
 
     fun isKhaki(ctx: Context) = themeOf(ctx) == THEME_KHAKI
 
-    /** Стиль окна для выбранной темы — вызывать до setContentView. */
+    /** The window style for the selected theme — call before setContentView. */
     fun themeRes(ctx: Context): Int =
         if (isKhaki(ctx)) com.meshtrx.app.R.style.Theme_MeshTRX_Khaki else com.meshtrx.app.R.style.Theme_MeshTRX
 
@@ -84,14 +84,14 @@ object Colors {
 
     init { main() }
 
-    // Прежние имена — чтобы не переписывать все экраны разом
+    // Old names — so as not to rewrite all the screens at once
     val bgPrimary get() = bg
     val bgSurface get() = surface
     val bgElevated get() = elevated
     val bgBorder get() = border
     val borderSubtle get() = borderStrong
     val borderMuted get() = border
-    val greenAccent get() = accent          // главный акцент
+    val greenAccent get() = accent          // main accent
     val greenBg get() = secondaryBg
     val greenBorder get() = secondaryBorder
     val greenDim get() = textFaint
@@ -104,7 +104,7 @@ object Colors {
     val navBg get() = bgDeep
     val navBorder get() = elevated
 
-    val okGreen       = Color.parseColor("#5CCB8A")   // хороший сигнал
+    val okGreen       = Color.parseColor("#5CCB8A")   // good signal
     val redAccent     = Color.parseColor("#f87171")
     val redTx         = Color.parseColor("#ff6b6b")
     val redBg         = Color.parseColor("#3a0e0e")

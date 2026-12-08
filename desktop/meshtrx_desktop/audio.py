@@ -1,9 +1,9 @@
-"""Захват и воспроизведение голоса: микрофон → Codec2 → устройство и обратно.
+"""Voice capture and playback: microphone → Codec2 → device and back.
 
-Голос идёт пакетами по 80 мс (четыре кадра Codec2 по 20 мс) — так же, как в
-прошивке и Android-клиенте. Между приёмом и звуком стоит небольшой буфер:
-пакеты приходят из эфира неравномерно, и без него речь рвётся на каждом
-опоздании.
+Voice goes in 80 ms packets (four 20 ms Codec2 frames) — the same as in
+the firmware and the Android client. There's a small buffer between receiving and sound:
+packets arrive from the air unevenly, and without it speech breaks up on every
+late packet.
 """
 
 from __future__ import annotations
@@ -16,8 +16,8 @@ import numpy as np
 
 
 def _use_bundled_portaudio():
-    """В собранной под Linux программе PortAudio лежит внутри неё, а
-    sounddevice ищет библиотеку только в системе. Подсказываем путь."""
+    """In the program built for Linux, PortAudio is bundled inside it, but
+    sounddevice looks for the library only in the system. We point it to the path."""
     import ctypes.util
     import glob
     import os
@@ -36,12 +36,12 @@ import sounddevice as sd  # noqa: E402
 
 from .codec2 import Codec2, PACKET_BYTES, PACKET_SAMPLES, SAMPLE_RATE
 
-JITTER_PACKETS = 3          # ~240 мс запаса перед началом воспроизведения
-MAX_QUEUED_PACKETS = 50     # дальше поток явно сломан, старое уже неактуально
+JITTER_PACKETS = 3          # ~240 ms of margin before playback starts
+MAX_QUEUED_PACKETS = 50     # beyond this the stream is clearly broken, old data is already stale
 
 
 class Playback:
-    """Очередь принятых пакетов → звук в динамике."""
+    """Queue of received packets → sound in the speaker."""
 
     def __init__(self, device: int | str | None = None):
         self._codec = Codec2()
@@ -71,21 +71,21 @@ class Playback:
         self._priming = True
 
     def push(self, encoded: bytes, is_last: bool = False):
-        """Принятый из эфира пакет Codec2. Декодируем сразу: это дешевле, чем
-        держать очередь кодированных кадров и гадать, успеем ли к сроку."""
+        """A Codec2 packet received from the air. We decode right away: it's cheaper than
+        keeping a queue of encoded frames and guessing whether we'll make the deadline."""
         if len(encoded) < PACKET_BYTES:
             return
         pcm = np.frombuffer(self._codec.decode_packet(encoded), dtype=np.int16)
         try:
             self._pcm.put_nowait(pcm)
         except queue.Full:
-            try:                      # освободить место, потеряв самое старое
+            try:                      # free up space by losing the oldest
                 self._pcm.get_nowait()
                 self._pcm.put_nowait(pcm)
             except queue.Empty:
                 pass
         if is_last:
-            self._priming = True      # следующая посылка снова копит буфер
+            self._priming = True      # the next transmission builds up the buffer again
 
     def _callback(self, outdata, frames, _time, _status):
         with self._lock:
@@ -99,7 +99,7 @@ class Playback:
                     buf = np.concatenate([buf, self._pcm.get_nowait()])
                 except queue.Empty:
                     break
-            if len(buf) < frames:     # поток кончился — доводим тишиной
+            if len(buf) < frames:     # the stream ended — pad with silence
                 take = np.concatenate([buf, np.zeros(frames - len(buf), dtype=np.int16)])
                 self._tail = np.zeros(0, dtype=np.int16)
                 self._priming = True
@@ -113,7 +113,7 @@ class Playback:
 
 
 class Capture:
-    """Микрофон → Codec2 → колбэк с готовым пакетом для отправки."""
+    """Microphone → Codec2 → callback with a ready packet to send."""
 
     def __init__(self, on_packet: Callable[[bytes], None],
                  on_level: Callable[[float], None] | None = None,
@@ -153,7 +153,7 @@ class Capture:
 
 
 def list_devices() -> tuple[list[tuple[int, str]], list[tuple[int, str]]]:
-    """(входы, выходы) — идентификаторы и имена для выбора в настройках."""
+    """(inputs, outputs) — IDs and names for selection in settings."""
     inputs, outputs = [], []
     for idx, dev in enumerate(sd.query_devices()):
         if dev["max_input_channels"] > 0:

@@ -16,22 +16,22 @@ import android.util.Log
 import android.view.KeyEvent
 
 /**
- * Кнопка Bluetooth-гарнитуры как PTT.
+ * A Bluetooth headset button as PTT.
  *
- * Гарнитура не умеет «держать»: на нажатие она шлёт короткое событие, а не
- * пару «нажали / отпустили». Поэтому кнопка переключает: нажал — передача
- * пошла, нажал ещё раз — конец; предел 10 с гасит передачу сам, как всегда.
+ * A headset can't "hold": on a press it sends a short event, not
+ * a "pressed / released" pair. So the button toggles: press — transmission
+ * starts, press again — it ends; the 10 s limit stops the transmission by itself, as always.
  *
- * Говорить в гарнитуру, а не в телефон в кармане: на время передачи звук
- * идёт через голосовой канал гарнитуры (SCO). Он и так 8 кГц — ровно столько,
- * сколько берёт Codec2, так что качество не теряется.
+ * Talk into the headset, not into the phone in your pocket: during a transmission the sound
+ * goes through the headset's voice channel (SCO). It's 8 kHz anyway — exactly as much
+ * as Codec2 takes, so there's no quality loss.
  */
 class HeadsetPtt(private val context: Context, private val onToggle: () -> Unit) {
 
     companion object {
         private const val TAG = "HeadsetPtt"
         private const val SCO_WAIT_MS = 2000L
-        // Что шлют гарнитуры и селфи-кнопки на нажатие
+        // What headsets and selfie buttons send on a press
         private val KEYS = setOf(
             KeyEvent.KEYCODE_HEADSETHOOK, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
             KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE
@@ -47,8 +47,8 @@ class HeadsetPtt(private val context: Context, private val onToggle: () -> Unit)
 
     val isEnabled: Boolean get() = session != null
 
-    /** Ловить кнопку. Android отдаёт её сессии, которая последней играла звук, —
-     *  поэтому сессия помечена «играет»: приём голоса в MeshTRX и так идёт всё время. */
+    /** Catch the button. Android gives it to the session that last played sound —
+     *  so the session is marked "playing": voice reception in MeshTRX runs all the time anyway. */
     fun enable() {
         if (session != null) return
         session = MediaSession(context, "MeshTRX PTT").apply {
@@ -81,7 +81,7 @@ class HeadsetPtt(private val context: Context, private val onToggle: () -> Unit)
         session = null
     }
 
-    /** Короткий сигнал «передача пошла»: экран погашен, иначе не понять, сработало ли. */
+    /** A short "transmission started" signal: the screen is off, otherwise you can't tell whether it worked. */
     fun beep() {
         try {
             val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 60)
@@ -92,12 +92,12 @@ class HeadsetPtt(private val context: Context, private val onToggle: () -> Unit)
         }
     }
 
-    /** Микрофон гарнитуры, если она подключена; null — писать с телефона. */
+    /** The headset microphone, if it's connected; null — record from the phone. */
     fun scoInput(): AudioDeviceInfo? =
         am.getDevices(AudioManager.GET_DEVICES_INPUTS).firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO }
 
-    /** Включить голосовой канал гарнитуры и затем вызвать [then]. Нет гарнитуры
-     *  или она не ответила за 2 с — [then] всё равно вызывается: говорим в телефон. */
+    /** Enable the headset's voice channel and then call [then]. No headset,
+     *  or it didn't answer within 2 s — [then] is called anyway: we talk into the phone. */
     fun startSco(then: () -> Unit) {
         if (scoOn || scoInput() == null) { then(); return }
         savedMode = am.mode

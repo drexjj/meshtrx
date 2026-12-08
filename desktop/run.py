@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Запуск клиента из исходников: python3 desktop/run.py"""
+"""Run the client from source: python3 desktop/run.py"""
 import os
 import sys
 

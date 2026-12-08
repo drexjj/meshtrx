@@ -10,7 +10,7 @@
     android:paddingBottom="6dp"
     android:background="?android:attr/selectableItemBackground">
 
-    <!-- Иконка: входящий/исходящий -->
+    <!-- Icon: incoming/outgoing -->
     <TextView android:id="@+id/tvCallIcon"
         android:layout_width="24dp"
         android:layout_height="wrap_content"

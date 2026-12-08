@@ -1,12 +1,12 @@
-"""Связь с рацией по USB-кабелю.
+"""Link with the radio over a USB cable.
 
-По проводу идут те же пакеты, что по Bluetooth, в рамках
-``0xC1  SLIP(пакет + CRC-16)  0xC0``. Всё, что между рамками, — служебный
-журнал прошивки: он пишется в тот же порт, и мы его пропускаем. Байты 0xC0 и
-0xC1 в тексте UTF-8 не встречаются, поэтому рамки с журналом не путаются.
+The same packets as over Bluetooth go over the wire, in
+``0xC1  SLIP(packet + CRC-16)  0xC0`` frames. Everything between frames is the firmware's
+service log: it's written to the same port, and we skip it. Bytes 0xC0 and
+0xC1 don't occur in UTF-8 text, so frames aren't confused with the log.
 
-Кабель не сообщает, слушают ли на другом конце, поэтому раз в несколько секунд
-уходит пустая рамка: без неё рация через 15 с решает, что хоста нет.
+The cable doesn't tell whether anyone is listening on the other end, so every few seconds
+an empty frame goes out: without it the radio decides after 15 s that there's no host.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ ESC = 0xDB
 KEEPALIVE_S = 5.0
 BAUD = 115200
 
-# Мост CP210x на Heltec V3 и встроенный USB ESP32-S3 на V4
+# The CP210x bridge on the Heltec V3 and the ESP32-S3's built-in USB on the V4
 USB_IDS = {(0x10C4, 0xEA60), (0x303A, 0x1001)}
 
 
@@ -51,7 +51,7 @@ def encode(payload: bytes) -> bytes:
 
 
 class Decoder:
-    """Собирает рамки из потока байтов; журнал между рамками отбрасывает."""
+    """Assembles frames from the byte stream; discards the log between frames."""
 
     def __init__(self):
         self._buf = bytearray()
@@ -85,7 +85,7 @@ class Decoder:
 
 
 def find_ports() -> list[tuple[str, str]]:
-    """Порты, похожие на рацию: (устройство, подпись)."""
+    """Ports that look like a radio: (device, label)."""
     found = []
     for p in list_ports.comports():
         if (p.vid, p.pid) in USB_IDS:
@@ -121,10 +121,10 @@ class UsbTransport:
     def _open(self) -> serial.Serial:
         s = serial.Serial()
         s.port, s.baudrate, s.timeout = self.port, BAUD, 0.2
-        # Линии DTR/RTS подключены к сбросу и загрузчику платы. При открытии
-        # порта система поднимает обе разом — это безопасно. Опускать их нельзя:
-        # по дороге они проходят сочетание «сброс», и рация перезагружается
-        # (проверено на V3 и V4.3).
+        # The DTR/RTS lines are wired to the board's reset and bootloader. When the
+        # port is opened the system raises both at once — that's safe. Lowering them is not:
+        # on the way they pass through the "reset" combination, and the radio reboots
+        # (verified on the V3 and V4.3).
         s.open()
         return s
 

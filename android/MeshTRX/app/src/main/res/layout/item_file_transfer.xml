@@ -8,7 +8,7 @@
     android:background="?attr/mtx_surface"
     android:layout_marginBottom="4dp">
 
-    <!-- Иконка направления -->
+    <!-- Direction icon -->
     <TextView android:id="@+id/tvDirection"
         android:layout_width="20dp" android:layout_height="wrap_content"
         android:text="→" android:textSize="14sp" android:gravity="center" />
@@ -27,7 +27,7 @@
             android:text="12 KB · Photo · 14:20" android:textSize="11sp" android:textColor="?attr/mtx_text_dim" />
     </LinearLayout>
 
-    <!-- Прогресс -->
+    <!-- Progress -->
     <ProgressBar android:id="@+id/progressFile"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="50dp" android:layout_height="4dp"
@@ -35,7 +35,7 @@
         android:progressTint="?attr/mtx_accent"
         android:visibility="gone" />
 
-    <!-- Статус -->
+    <!-- Status -->
     <TextView android:id="@+id/tvFileStatus"
         android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:text="✓" android:textSize="14sp" android:textColor="?attr/mtx_accent" />

@@ -4,8 +4,8 @@ import androidx.lifecycle.MutableLiveData
 import com.meshtrx.app.model.*
 
 /**
- * Singleton — единый источник состояния.
- * Service пишет, Fragments читают через observe.
+ * Singleton — the single source of state.
+ * The Service writes, Fragments read via observe.
  */
 object ServiceState {
     val connectionState = MutableLiveData(BleState.DISCONNECTED)
@@ -13,7 +13,7 @@ object ServiceState {
     val rssi = MutableLiveData(0)
     val snr = MutableLiveData(0)
     val isPttActive = MutableLiveData(false)
-    // Сколько секунд осталось говорить; null — передача не идёт
+    // How many seconds of talk are left; null — no transmission in progress
     val pttSecondsLeft = MutableLiveData<Int?>(null)
     val txMode = MutableLiveData(TxMode.PTT)
     val listenMode = MutableLiveData(ListenMode.ALL)
@@ -22,9 +22,9 @@ object ServiceState {
     val peers = MutableLiveData<List<Peer>>(emptyList())
     val scanResults = MutableLiveData<List<ScanDevice>>(emptyList())
     val deviceName = MutableLiveData("")
-    /** Рация подключена кабелем, а не по Bluetooth */
+    /** The radio is connected by cable, not over Bluetooth */
     val viaUsb = MutableLiveData(false)
-    val callSign = MutableLiveData("")  // позывной (из настроек или из beacon)
+    val callSign = MutableLiveData("")  // call sign (from settings or from a beacon)
     val rmsLevel = MutableLiveData(0)
     val statusMessage = MutableLiveData("Not connected")
     val batteryVoltage = MutableLiveData(0f)
@@ -32,21 +32,21 @@ object ServiceState {
     val myLon = MutableLiveData<Double?>(null)
 
     val peerTimeoutMin = MutableLiveData(60)
-    val fileHistoryDays = MutableLiveData(30) // дней хранения истории файлов
-    val messageHistoryDays = MutableLiveData(30) // дней хранения истории сообщений
-    val rxVolume = MutableLiveData(200) // громкость приёма 0-300 (100=норма, 200=x2, 300=x3)
-    val messageFilter = MutableLiveData<String?>(null) // null=все, senderId=фильтр
-    // Смотрит ли человек в приложение прямо сейчас. По нему служба решает,
-    // показывать ли уведомление о входящем: сообщать о том, что и так на
-    // экране, — шум. Выставляется в MainActivity по onResume/onPause.
+    val fileHistoryDays = MutableLiveData(30) // days to keep the file history
+    val messageHistoryDays = MutableLiveData(30) // days to keep the message history
+    val rxVolume = MutableLiveData(200) // receive volume 0-300 (100=normal, 200=x2, 300=x3)
+    val messageFilter = MutableLiveData<String?>(null) // null=all, senderId=filter
+    // Whether the person is looking at the app right now. The service uses it to decide
+    // whether to show a notification about an incoming message: reporting what's already on
+    // the screen is noise. Set in MainActivity on onResume/onPause.
     val appVisible = MutableLiveData(false)
-    // Человек нажал «Выход» в уведомлении: окно закрывается, служба уже остановлена
+    // The person pressed "Exit" in the notification: the window closes, the service is already stopped
     val exitRequested = MutableLiveData(false)
     val recentCalls = MutableLiveData<List<RecentCall>>(emptyList())
 
-    // Счётчики на вкладках: непрочитанные сообщения («Чат») и пропущенные
-    // вызовы («PTT»). Открытая вкладка — какая сейчас на экране; что пришло
-    // в открытую вкладку на видимом экране, человек и так видит.
+    // Counters on the tabs: unread messages ("Chat") and missed
+    // calls ("PTT"). The open tab is the one currently on screen; what arrives
+    // in the open tab on a visible screen, the person already sees.
     enum class Tab { VOICE, MESSAGES, FILES, MAP, SETTINGS }
     val openTab = MutableLiveData(Tab.VOICE)
     val unreadMessages = MutableLiveData(0)
@@ -65,8 +65,8 @@ object ServiceState {
         unreadN.set(0); unreadMessages.postValue(0)
     }
 
-    // Конец вызова видят и экран вызова (30 секунд без ответа), и служба
-    // (рация сообщила «время вышло»): один вызов считаем один раз.
+    // The end of a call is seen both by the call screen (30 seconds without an answer) and by the service
+    // (the radio reported "time ran out"): one call is counted once.
     @Volatile private var lastMissed = ""
 
     fun addMissedCall(call: IncomingCall) {
@@ -84,57 +84,57 @@ object ServiceState {
     val incomingCall = MutableLiveData<IncomingCall?>(null)
     val callActive = MutableLiveData(false)
 
-    // Последний принятый абонент (PTT экран)
+    // The last received peer (PTT screen)
     val lastRxCallSign = MutableLiveData("")
     val lastRxDeviceId = MutableLiveData("")
     val lastRxRssi = MutableLiveData(0)
     val lastRxSnr = MutableLiveData(0)
     val isReceiving = MutableLiveData(false)
-    val isPlayingVoice = MutableLiveData(false) // воспроизведение адресного голосового
-    val isReceivingFile = MutableLiveData(false) // приём файла (адресный PTT и др.)
+    val isPlayingVoice = MutableLiveData(false) // playback of an addressed voice message
+    val isReceivingFile = MutableLiveData(false) // receiving a file (addressed PTT etc.)
 
-    // Уровень шума по каналам после сканирования: пары «канал → дБм».
-    // Пусто, пока человек не попросил послушать эфир.
+    // Noise level per channel after a scan: "channel → dBm" pairs.
+    // Empty until the person asks to listen to the air.
     val channelNoise = MutableLiveData<List<Int>>(emptyList())
     val channelBest = MutableLiveData(-1)
-    // Отпечаток ключа — четыре знака, по которым сверяют, что у всех он один.
-    // Пустая строка означает, что эфир открыт.
+    // The key fingerprint — four characters used to check that everyone has the same one.
+    // An empty string means the air is unencrypted.
     val keyFingerprint = MutableLiveData("")
-    // Версия прошивки рации. Пустая строка означает «рация не сказала»: так
-    // отвечают устройства до 4.4.22, где версии в прошивке не было вовсе.
+    // The radio's firmware version. An empty string means "the radio didn't say": that's how
+    // devices before 4.4.22 answer, where the firmware had no version at all.
     val firmwareVersion = MutableLiveData("")
-    // Сколько пакетов рядом рация не смогла разобрать своим ключом. Ноль —
-    // либо все свои, либо рядом тихо; растёт — значит ключи разошлись.
+    // How many packets nearby the radio couldn't decrypt with its key. Zero —
+    // either everyone is ours, or it's quiet nearby; growing — means the keys have diverged.
     val alienPackets = MutableLiveData(0)
-    // Слушает ли рация открытый эфир при заданном ключе
+    // Whether the radio listens to unencrypted traffic when a key is set
     val hearPlaintext = MutableLiveData(false)
-    // Сетка частот рации: прошивка сообщает её после версии (с 4.4.34).
-    // Пока не сообщила — считаем 868, как у всех прошивок до этого.
+    // The radio's frequency grid: the firmware reports it after the version (since 4.4.34).
+    // Until it does — we assume 868, like all firmware before that.
     val band = MutableLiveData(Band.EU868)
-    // Настройки, которые сейчас стоят в рации (ответ на запрос настроек).
-    // null — рация ещё не ответила.
+    // The settings currently in the radio (the reply to the settings request).
+    // null — the radio hasn't answered yet.
     val deviceTxPower = MutableLiveData<Int?>(null)
     val deviceDutyCycle = MutableLiveData<Boolean?>(null)
     val deviceBeaconSec = MutableLiveData<Int?>(null)
 
-    // Events (one-shot) — UI подписывается
+    // Events (one-shot) — the UI subscribes
     val showPinDialog = MutableLiveData(false)
     val showDevicePicker = MutableLiveData(false)
 }
 
-/** Сетка каналов рации: частота канала n = base + n*step. */
+/** The radio's channel grid: the frequency of channel n = base + n*step. */
 data class Band(val baseKhz: Int, val stepKhz: Int, val count: Int,
                 val maxDbm: Int, val minDbm: Int) {
     fun freqMhz(ch: Int): Double = (baseKhz + ch.toLong() * stepKhz) / 1000.0
     val is433: Boolean get() = baseKhz < 500_000
-    // У 868 сетка кратна 10 кГц — хватает двух знаков; у 433 (433,225) нужно три.
+    // For 868 the grid is a multiple of 10 kHz — two decimals are enough; for 433 (433.225) three are needed.
     fun mhz(ch: Int): String = (if (is433) "%.3f" else "%.2f").format(freqMhz(ch))
     fun label(ch: Int): String = "CH $ch — ${mhz(ch)} MHz"
 
     companion object {
-        // Предел 28 — как у V4 с усилителем: прошивки до 4.4.34 сетку не
-        // сообщают, и ползунок не должен отрезать им мощность. Лишнее рация
-        // V3 обрежет сама до своих 22 дБм.
+        // A limit of 28 — like the V4 with an amplifier: firmware before 4.4.34 doesn't
+        // report the grid, and the slider shouldn't cut their power. A V3 radio
+        // will clip the excess to its 22 dBm by itself.
         val EU868 = Band(863_150, 300, 23, 28, -9)
     }
 }

@@ -42,7 +42,7 @@ class BleManager(private val context: Context) {
         const val CMD_LOCATION_UPD = 0x15
         const val CMD_BEACON_SENT = 0x16
         const val CMD_PEER_SEEN = 0x17
-        // Флаги из маяка (байт 27 в CMD_PEER_SEEN), совпадают с прошивкой
+        // Flags from the beacon (byte 27 in CMD_PEER_SEEN), same as in the firmware
         const val BEACON_FLAG_GPS_VALID = 0x01
         const val BEACON_FLAG_REPEATER = 0x08
         const val CMD_CALL_ALL = 0x18
@@ -75,7 +75,7 @@ class BleManager(private val context: Context) {
         const val CMD_GET_KEY_STATE = 0x3C
         const val CMD_HEAR_PLAINTEXT = 0x3D
         const val CMD_BAND_INFO = 0x3E
-        const val CMD_PTT_BUTTON = 0x3F   // нода→телефон: [1/0] нажали/отпустили кнопку PTT на ноде
+        const val CMD_PTT_BUTTON = 0x3F   // node→phone: [1/0] the PTT button on the node was pressed/released
     }
 
     private val bluetoothAdapter: BluetoothAdapter? =
@@ -86,15 +86,15 @@ class BleManager(private val context: Context) {
     private val handler = Handler(Looper.getMainLooper())
     private var scanning = false
 
-    /** Рация на кабеле. Пока порт открыт, все пакеты идут по нему, а не по
-     *  Bluetooth: команды и голос у них общие. */
+    /** The radio on a cable. While the port is open, all packets go over it instead of
+     *  Bluetooth: they share the commands and voice. */
     var usbLink: UsbLink? = null
 
     var onConnected: (() -> Unit)? = null
     var onDisconnected: (() -> Unit)? = null
     var onDataReceived: ((ByteArray) -> Unit)? = null
     var onScanResult: ((BluetoothDevice, Int) -> Unit)? = null
-    var onNeedPin: (() -> Unit)? = null  // запрос PIN от пользователя
+    var onNeedPin: (() -> Unit)? = null  // PIN request from the user
 
     private val scanCallback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
@@ -127,15 +127,15 @@ class BleManager(private val context: Context) {
         Log.d(TAG, "Scan stopped")
     }
 
-    // Попытка соединения или живое соединение, о конце которого приложению
-    // ещё не сказали. По нему onDisconnected зовётся ровно один раз, откуда
-    // бы ни пришёл разрыв: от стека, по таймауту или при выключении Bluetooth.
+    // A connection attempt or a live connection whose end the app hasn't been
+    // told about yet. Through it onDisconnected is called exactly once, wherever
+    // the disconnect came from: from the stack, by timeout or when Bluetooth was turned off.
     @Volatile private var linkOpen = false
 
-    // Таймаут смотрит только на то, появились ли характеристики. Раньше он
-    // требовал ещё и живой bluetoothGatt — а когда Bluetooth выключен,
-    // connectGatt возвращает null, таймаут молчал, и приложение вечно
-    // показывало «соединение».
+    // The timeout only looks at whether the characteristics appeared. Previously it
+    // also required a live bluetoothGatt — and when Bluetooth is off,
+    // connectGatt returns null, the timeout stayed silent, and the app forever
+    // showed "connecting".
     private val connectTimeoutRunnable = Runnable {
         if (rxCharacteristic == null) {
             Log.w(TAG, "Connect timeout, closing GATT")
@@ -159,11 +159,11 @@ class BleManager(private val context: Context) {
             return
         }
         Log.d(TAG, "Connecting to ${device.name}")
-        handler.postDelayed(connectTimeoutRunnable, 10_000)  // 10 сек таймаут
+        handler.postDelayed(connectTimeoutRunnable, 10_000)  // 10 s timeout
     }
 
-    /** Закрыть соединение по решению человека: о разрыве не сообщаем — он сам
-     *  его попросил, и переподключение здесь ни к чему. */
+    /** Close the connection at the person's decision: we don't report the disconnect — they
+     *  asked for it themselves, and reconnecting is pointless here. */
     fun disconnect() {
         handler.removeCallbacks(connectTimeoutRunnable)
         linkOpen = false
@@ -174,9 +174,9 @@ class BleManager(private val context: Context) {
         txCharacteristic = null
     }
 
-    /** Соединения больше нет, хотя никто его не закрывал: Bluetooth выключили,
-     *  стек сообщил о разрыве, запись не прошла. Закрываем и говорим об этом
-     *  приложению — один раз, сколько бы причин ни сошлось. */
+    /** The connection is gone, although nobody closed it: Bluetooth was turned off,
+     *  the stack reported a disconnect, a write failed. We close it and tell the
+     *  app — once, no matter how many reasons coincide. */
     fun dropLink(reason: String) {
         handler.removeCallbacks(connectTimeoutRunnable)
         try { bluetoothGatt?.close() } catch (_: Exception) {}
@@ -215,21 +215,21 @@ class BleManager(private val context: Context) {
         send(pkt)
     }
 
-    /** Попросить соседей отозваться маяками: штатный маяк идёт раз в минуты,
-     *  и до него список абонентов пуст — человек считает, что связи нет. */
+    /** Ask the neighbors to respond with beacons: the regular beacon goes out every few minutes,
+     *  and until then the peer list is empty — the person thinks there's no link. */
     fun scanPeers() = send(byteArrayOf(CMD_SCAN_PEERS.toByte()))
 
     fun sendPttStart() = send(byteArrayOf(CMD_PTT_START.toByte()))
     fun sendPttEnd() = send(byteArrayOf(CMD_PTT_END.toByte()))
     fun setChannel(ch: Int) = send(byteArrayOf(CMD_SET_CHANNEL.toByte(), ch.toByte()))
 
-    /** Перевести на другой канал всю группу: рация разошлёт команду в эфир,
-     *  и все, кто её услышит, перейдут одновременно. */
+    /** Move the whole group to another channel: the radio will broadcast the command,
+     *  and everyone who hears it will switch at the same time. */
     fun setChannelForAll(ch: Int) =
         send(byteArrayOf(CMD_SET_CHANNEL_ALL.toByte(), ch.toByte()))
 
-    /** Кодовое слово группы: ключ из него выводит сама рация, телефон фразу не
-     *  хранит и не превращает в ключ. */
+    /** The group passphrase: the radio derives the key from it itself, the phone doesn't
+     *  store the phrase and doesn't turn it into a key. */
     fun setPassphrase(phrase: String) {
         val bytes = phrase.toByteArray(Charsets.UTF_8)
         val pkt = ByteArray(2 + bytes.size)
@@ -239,23 +239,23 @@ class BleManager(private val context: Context) {
         send(pkt)
     }
 
-    /** Спросить версию прошивки. Рация называет её и сама при подключении,
-     *  но старая прошивка этого не умеет — тогда спрашиваем явно. */
+    /** Ask for the firmware version. The radio also reports it on its own when connecting,
+     *  but old firmware can't do this — then we ask explicitly. */
     fun requestFirmwareVersion() = send(byteArrayOf(CMD_GET_FW_VERSION.toByte()))
 
-    /** Спросить, задан ли ключ и какой у него отпечаток. Рация говорит это и
-     *  сама после подключения, но запрос надёжнее: уведомление, посланное до
-     *  того, как телефон подписался, теряется. */
+    /** Ask whether a key is set and what its fingerprint is. The radio says this
+     *  on its own after connecting too, but a request is more reliable: a notification sent before
+     *  the phone subscribed is lost. */
     fun requestKeyState() = send(byteArrayOf(CMD_GET_KEY_STATE.toByte()))
 
-    /** Слушать ли открытый эфир, когда ключ задан. */
+    /** Whether to listen to unencrypted traffic when a key is set. */
     fun setHearPlaintext(on: Boolean) =
         send(byteArrayOf(CMD_HEAR_PLAINTEXT.toByte(), if (on) 1 else 0))
 
-    /** Снять ключ: эфир снова открыт. */
+    /** Clear the key: the air is unencrypted again. */
     fun clearKey() = send(byteArrayOf(CMD_SET_KEY.toByte()))
 
-    /** Попросить рацию прослушать все каналы и вернуть уровень шума по каждому. */
+    /** Ask the radio to listen to all channels and return the noise level on each. */
     fun scanChannels() {
         send(byteArrayOf(CMD_SCAN_CHANNELS.toByte()))
     }
@@ -265,7 +265,7 @@ class BleManager(private val context: Context) {
         val pkt = ByteArray(4 + textBytes.size)
         pkt[0] = CMD_SEND_MESSAGE.toByte()
         pkt[1] = seq.toByte()
-        // dest: 2 байта (0x0000 = broadcast)
+        // dest: 2 bytes (0x0000 = broadcast)
         if (destId != null && destId.length >= 4) {
             pkt[2] = destId.substring(0, 2).toInt(16).toByte()
             pkt[3] = destId.substring(2, 4).toInt(16).toByte()
@@ -303,7 +303,7 @@ class BleManager(private val context: Context) {
         send(pkt)
     }
 
-    /** Отправить PIN для проверки */
+    /** Send the PIN for checking */
     fun sendPinCheck(pin: Int) {
         val pkt = ByteArray(5)
         pkt[0] = CMD_PIN_CHECK.toByte()
@@ -353,20 +353,20 @@ class BleManager(private val context: Context) {
 
     private val gattCallback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
-            // Запоздалый колбэк от прежнего соединения не должен рвать новое.
+            // A late callback from the previous connection must not break the new one.
             if (bluetoothGatt != null && gatt !== bluetoothGatt) {
                 try { gatt.close() } catch (_: Exception) {}
                 return
             }
             if (newState == BluetoothProfile.STATE_CONNECTED && status != BluetoothGatt.GATT_SUCCESS) {
-                // «Подключено» с ошибкой — соединения на деле нет, а дальше
-                // по нему никто не скажет ни слова.
+                // "Connected" with an error — there's actually no connection, and from then on
+                // nobody will say a word about it.
                 Log.w(TAG, "Connected with error status=$status, closing")
                 dropLink("connection failed with error $status")
             } else if (newState == BluetoothProfile.STATE_CONNECTED) {
                 Log.d(TAG, "Connected, discovering services")
-                // Таймаут не снимаем, а продлеваем: соединение установлено, но
-                // характеристик ещё нет — застрять можно и на этом этапе.
+                // We don't clear the timeout, we extend it: the connection is established, but
+                // there are no characteristics yet — you can get stuck at this stage too.
                 handler.removeCallbacks(connectTimeoutRunnable)
                 handler.postDelayed(connectTimeoutRunnable, 15_000)
                 gatt.requestMtu(128)
@@ -383,9 +383,9 @@ class BleManager(private val context: Context) {
         }
 
         override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
-            // Неудачный поиск сервисов раньше просто игнорировался: GATT оставался
-            // открытым без характеристик, разрыв не приходил, и переподключение
-            // не начиналось никогда — связь «пропадала и не восстанавливалась».
+            // A failed service discovery used to be simply ignored: GATT stayed
+            // open without characteristics, no disconnect arrived, and reconnection
+            // never started — the link "disappeared and didn't recover".
             val service = if (status == BluetoothGatt.GATT_SUCCESS)
                 gatt.getService(SERVICE_UUID) else null
             if (service == null) {
@@ -403,7 +403,7 @@ class BleManager(private val context: Context) {
                 return
             }
 
-            handler.removeCallbacks(connectTimeoutRunnable)  // характеристики есть
+            handler.removeCallbacks(connectTimeoutRunnable)  // the characteristics are there
 
             txCharacteristic?.let { tx ->
                 gatt.setCharacteristicNotification(tx, true)
@@ -414,7 +414,7 @@ class BleManager(private val context: Context) {
                 }
             }
             Log.d(TAG, "Services discovered, requesting PIN")
-            // Сообщить приложению что нужно ввести PIN
+            // Tell the app that the PIN needs to be entered
             handler.post { onNeedPin?.invoke() }
         }
 

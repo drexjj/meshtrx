@@ -8,14 +8,14 @@
     android:background="?attr/mtx_bg"
     android:padding="32dp">
 
-    <!-- Тип вызова -->
+    <!-- Call type -->
     <TextView android:id="@+id/tvCallType"
         android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:text="@string/incoming_call" android:textSize="14sp"
         android:textColor="?attr/mtx_text_muted" android:letterSpacing="0.1"
         android:layout_marginBottom="24dp" />
 
-    <!-- Позывной -->
+    <!-- Call sign -->
     <TextView android:id="@+id/tvCallerName"
         android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:text="TX-6770" android:textSize="32sp"
@@ -36,21 +36,21 @@
         android:textColor="?attr/mtx_accent" android:fontFamily="monospace"
         android:layout_marginBottom="16dp" />
 
-    <!-- Координаты (только для SOS) -->
+    <!-- Coordinates (SOS only) -->
     <TextView android:id="@+id/tvCallCoords"
         android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:text="" android:textSize="14sp"
         android:textColor="?attr/mtx_text2" android:visibility="gone"
         android:layout_marginBottom="24dp" />
 
-    <!-- Таймер -->
+    <!-- Timer -->
     <TextView android:id="@+id/tvCallTimer"
         android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:text="30" android:textSize="12sp"
         android:textColor="?attr/mtx_text_dim"
         android:layout_marginBottom="32dp" />
 
-    <!-- Кнопки -->
+    <!-- Buttons -->
     <LinearLayout
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal" android:gravity="center">
@@ -70,7 +70,7 @@
             android:textColor="?attr/mtx_accent" android:backgroundTint="?attr/mtx_secondary_bg" />
     </LinearLayout>
 
-    <!-- Закрыть (для ALL CALL) -->
+    <!-- Close (for ALL CALL) -->
     <Button android:id="@+id/btnClose"
         android:layout_width="match_parent" android:layout_height="48dp"
         android:text="@string/close_call" android:textSize="14sp"

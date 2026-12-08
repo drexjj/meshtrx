@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Палитра приложения: роли цветов. Значения — в темах (themes.xml). -->
+    <!-- The app palette: color roles. The values are in the themes (themes.xml). -->
     <attr name="mtx_bg" format="color" />
     <attr name="mtx_bg_deep" format="color" />
     <attr name="mtx_surface" format="color" />

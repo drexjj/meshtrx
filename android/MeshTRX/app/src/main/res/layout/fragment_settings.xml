@@ -14,7 +14,7 @@
             android:text="@string/settings_title" android:textSize="18sp" android:textStyle="bold"
             android:textColor="?attr/mtx_text" android:layout_marginBottom="16dp" />
 
-        <!-- Подключение -->
+        <!-- Connection -->
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/connection" android:textSize="14sp" android:textStyle="bold"
             android:textColor="?attr/mtx_text" android:layout_marginBottom="4dp" />
@@ -36,7 +36,7 @@
                 android:layout_marginStart="8dp" />
         </LinearLayout>
 
-        <!-- Позывной -->
+        <!-- Call sign -->
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/callsign" android:textSize="14sp" android:textStyle="bold"
             android:textColor="?attr/mtx_text" android:layout_marginBottom="4dp" />
@@ -46,28 +46,28 @@
             android:inputType="text" android:singleLine="true"
             android:layout_marginBottom="16dp" />
 
-        <!-- Радио -->
+        <!-- Radio -->
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/radio" android:textSize="14sp" android:textStyle="bold"
             android:textColor="?attr/mtx_text" android:layout_marginBottom="4dp" />
 
-        <!-- Канал -->
+        <!-- Channel -->
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/channel_label" android:textSize="13sp" android:textColor="?attr/mtx_text2" />
         <Spinner android:id="@+id/spinnerChannel"
             android:layout_width="match_parent" android:layout_height="44dp"
             android:layout_marginBottom="4dp" />
 
-        <!-- Поиск свободного канала: 868 МГц в городе людное место, и занятый
-             канал бьёт прежде всего по голосу — ему нужно провести подряд
-             десяток пакетов, тексту хватает одного удачного окна. -->
+        <!-- Finding a free channel: 868 MHz in a city is a crowded place, and a busy
+             channel hits voice first of all — it needs to get a dozen packets through in a row,
+             while text needs just one good window. -->
         <Button android:id="@+id/btnScanChannels"
             style="?android:attr/borderlessButtonStyle"
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/scan_channels" android:textSize="13sp"
             android:textColor="?attr/mtx_accent" android:paddingStart="0dp" />
-        <!-- Перевод всей группы: канал, выбранный на одной рации, бесполезен,
-             пока остальные слушают старый — а дойти до каждой не всегда можно. -->
+        <!-- Moving the whole group: a channel chosen on one radio is useless
+             while the others listen to the old one — and you can't always get to each of them. -->
         <Button android:id="@+id/btnChannelAll"
             style="?android:attr/borderlessButtonStyle"
             android:layout_width="wrap_content" android:layout_height="wrap_content"
@@ -78,9 +78,9 @@
             android:textSize="12sp" android:textColor="?attr/mtx_text_muted"
             android:layout_marginBottom="8dp" android:visibility="gone" />
 
-        <!-- ШИФРОВАНИЕ. Ключ выводит сама рация из кодового слова: телефон
-             фразу не хранит и в ключ не превращает. Отпечаток нужен, чтобы
-             люди сверили вслух, что ключ у всех один, не диктуя сам ключ. -->
+        <!-- ENCRYPTION. The radio derives the key from the passphrase itself: the phone
+             doesn't store the phrase and doesn't turn it into a key. The fingerprint is needed so that
+             people can check out loud that everyone has the same key, without dictating the key itself. -->
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/encryption" android:textSize="14sp" android:textStyle="bold"
             android:textColor="?attr/mtx_text" android:layout_marginTop="16dp" />
@@ -136,7 +136,7 @@
                 android:layout_marginStart="8dp" />
         </LinearLayout>
 
-        <!-- Громкость приёма -->
+        <!-- Receive volume -->
         <TextView android:id="@+id/tvRxVolume"
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/rx_volume" android:textSize="13sp" android:textColor="?attr/mtx_text2" />
@@ -145,7 +145,7 @@
             android:max="300" android:progress="200"
             android:layout_marginBottom="8dp" />
 
-        <!-- PTT RMS (шумоподавление) -->
+        <!-- PTT RMS (noise suppression) -->
         <TextView android:id="@+id/tvPttRms"
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/ptt_rms" android:textSize="13sp" android:textColor="?attr/mtx_text2" />
@@ -154,7 +154,7 @@
             android:max="1000" android:progress="0"
             android:layout_marginBottom="8dp" />
 
-        <!-- Звук окончания передачи (roger beep) -->
+        <!-- End-of-transmission sound (roger beep) -->
         <LinearLayout
             android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal" android:gravity="center_vertical"
@@ -168,7 +168,7 @@
                 android:layout_marginStart="8dp" android:checked="true" />
         </LinearLayout>
 
-        <!-- Кнопка Bluetooth-гарнитуры как PTT -->
+        <!-- A Bluetooth headset button as PTT -->
         <LinearLayout
             android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal" android:gravity="center_vertical">
@@ -224,7 +224,7 @@
             android:layout_width="match_parent" android:layout_height="44dp"
             android:layout_marginBottom="16dp" />
 
-        <!-- Таймаут peers -->
+        <!-- Peer timeout -->
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/peer_list" android:textSize="14sp" android:textStyle="bold"
             android:textColor="?attr/mtx_text" android:layout_marginBottom="4dp" />
@@ -235,7 +235,7 @@
             android:layout_width="match_parent" android:layout_height="44dp"
             android:layout_marginBottom="16dp" />
 
-        <!-- История файлов -->
+        <!-- File history -->
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/file_history" android:textSize="14sp" android:textStyle="bold"
             android:textColor="?attr/mtx_text" android:layout_marginBottom="4dp" />
@@ -243,7 +243,7 @@
             android:layout_width="match_parent" android:layout_height="44dp"
             android:layout_marginBottom="16dp" />
 
-        <!-- Уведомления о сообщениях -->
+        <!-- Message notifications -->
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/notifications" android:textSize="14sp" android:textStyle="bold"
             android:textColor="?attr/mtx_text" android:layout_marginBottom="4dp" />
@@ -254,7 +254,7 @@
             android:text="@string/notify_hint" android:textSize="12sp" android:textColor="?attr/mtx_text_muted"
             android:layout_marginTop="4dp" android:layout_marginBottom="16dp" />
 
-        <!-- Тема оформления -->
+        <!-- Theme -->
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/ui_theme" android:textSize="14sp" android:textStyle="bold"
             android:textColor="?attr/mtx_text" android:layout_marginBottom="4dp" />
@@ -262,7 +262,7 @@
             android:layout_width="match_parent" android:layout_height="44dp"
             android:layout_marginBottom="16dp" />
 
-        <!-- Язык -->
+        <!-- Language -->
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/language" android:textSize="14sp" android:textStyle="bold"
             android:textColor="?attr/mtx_text" android:layout_marginBottom="4dp" />
@@ -270,13 +270,13 @@
             android:layout_width="match_parent" android:layout_height="44dp"
             android:layout_marginBottom="16dp" />
 
-        <!-- Применить -->
+        <!-- Apply -->
         <Button android:id="@+id/btnApplySettings"
             android:layout_width="match_parent" android:layout_height="48dp"
             android:text="@string/apply_save"
             android:layout_marginBottom="16dp" />
 
-        <!-- Очистка данных -->
+        <!-- Clearing data -->
         <Button android:id="@+id/btnClearPeers"
             android:layout_width="match_parent" android:layout_height="44dp"
             android:text="@string/clear_peers"
@@ -284,7 +284,7 @@
             android:backgroundTint="#2a1a1a"
             android:layout_marginBottom="16dp" />
 
-        <!-- Ретранслятор -->
+        <!-- Repeater -->
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/repeater_title" android:textSize="14sp" android:textStyle="bold"
             android:textColor="?attr/mtx_text" android:layout_marginBottom="4dp" />
@@ -326,12 +326,12 @@
             android:layout_marginBottom="16dp" />
 
         <!-- Info -->
-        <!-- ОБНОВЛЕНИЕ. Из группы: «чтобы не бегать каждый раз на сайт».
-             Приложение само спрашивает у сайта, что вышло, и открывает ссылку;
-             саму установку Android всё равно подтверждает у человека. -->
-        <!-- Две строки, а не одна: человеку нужно понимать отдельно, актуально
-             ли приложение и актуальна ли прошивка на самой рации. Раньше они
-             стояли вместе и читались как одна версия. -->
+        <!-- UPDATE. From the group: "so I don't have to go to the site every time".
+             The app itself asks the site what's out and opens the link;
+             Android asks the person to confirm the install itself anyway. -->
+        <!-- Two lines, not one: the person needs to understand separately whether
+             the app is up to date and whether the firmware on the radio itself is. Previously they
+             stood together and read as one version. -->
         <TextView android:id="@+id/tvUpdateApp"
             android:layout_width="match_parent" android:layout_height="wrap_content"
             android:textSize="12sp" android:textColor="?attr/mtx_text_muted"

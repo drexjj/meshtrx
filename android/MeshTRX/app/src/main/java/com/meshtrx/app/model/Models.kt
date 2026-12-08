@@ -5,33 +5,33 @@ import android.bluetooth.BluetoothDevice
 enum class BleState { DISCONNECTED, SCANNING, CONNECTING, CONNECTED }
 enum class TxMode { PTT, VOX }
 enum class ListenMode { ALL, PRIVATE_ONLY }
-// ACCEPTED — рация адресата приняла, но телефона у неё нет: сообщение ждёт
-// на рации и будет показано, когда человек подключится (с 4.4.32).
+// ACCEPTED — the recipient's radio accepted it, but it has no phone: the message waits
+// on the radio and will be shown when the person connects (since 4.4.32).
 enum class MessageStatus { SENDING, SENT, ACCEPTED, DELIVERED, FAILED }
 
 data class ChatMessage(
     val id: Long,
     val text: String,
     val isOutgoing: Boolean,
-    val senderId: String,      // кто отправил (deviceId или "me")
-    val senderName: String = "",// позывной отправителя
-    val destId: String? = null, // кому (deviceId), null = broadcast
-    val destName: String? = null,// позывной получателя
+    val senderId: String,      // who sent it (deviceId or "me")
+    val senderName: String = "",// sender's call sign
+    val destId: String? = null, // to whom (deviceId), null = broadcast
+    val destName: String? = null,// recipient's call sign
     val rssi: Int?,
     val status: MessageStatus,
     val time: String,
     val timeMs: Long = System.currentTimeMillis(),
-    val voicePath: String? = null,  // путь к .c2 файлу голосового сообщения
-    // Номер, под которым сообщение ушло в эфир. По нему приходит подтверждение
-    // доставки, и без него сопоставить ответ с сообщением нечем: время
-    // отправки к номеру никакого отношения не имеет.
+    val voicePath: String? = null,  // path to the voice message's .c2 file
+    // The number under which the message went on air. The delivery confirmation comes
+    // with it, and without it there's nothing to match the reply to the message with: the send
+    // time has nothing to do with the number.
     val seq: Int? = null,
-    // Было ли сообщение зашифровано. null — прошивка старая и не сказала;
-    // false при заданном ключе означает, что сообщение пришло открытым.
+    // Whether the message was encrypted. null — the firmware is old and didn't say;
+    // false with a key set means the message arrived unencrypted.
     val encrypted: Boolean? = null,
-    // Пришло лично нам, а не в общий чат. У исходящих не заполняется: там
-    // адресат и так есть в destId. Нужен для уведомлений — личное сообщение и
-    // общий разговор стоят разного.
+    // Arrived to us personally, not to the common chat. Not filled in for outgoing ones: there
+    // the recipient is in destId anyway. Needed for notifications — a private message and
+    // a common conversation are worth different things.
     val toMe: Boolean = false
 )
 
@@ -43,15 +43,15 @@ data class Peer(
     val txPower: Int,
     val batteryPct: Int?,
     val lastSeenMs: Long,
-    val lat: Double? = null,  // null если GPS недоступен
+    val lat: Double? = null,  // null if GPS is unavailable
     val lon: Double? = null,
-    // Станция работает ретранслятором — приходит флагом в маяке. Для человека
-    // это главное, что он хочет знать про сеть: дотянется ли его голос дальше
-    // собственной слышимости.
+    // The station works as a repeater — comes as a flag in the beacon. For a person
+    // this is the main thing they want to know about the network: whether their voice will reach beyond
+    // their own hearing range.
     val isRepeater: Boolean = false
 )
 
-/** Haversine — расстояние в км между двумя координатами */
+/** Haversine — distance in km between two coordinates */
 fun distanceKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
     val R = 6371.0
     val dLat = Math.toRadians(lat2 - lat1)
@@ -102,12 +102,12 @@ data class FileTransfer(
     val isOutgoing: Boolean,
     val status: FileStatus,
     val timeMs: Long = System.currentTimeMillis(),
-    val data: ByteArray? = null, // в памяти (при передаче)
-    val localPath: String? = null, // путь к файлу на диске
-    val destMac: ByteArray? = null, // адресат (2 байта MAC), null = broadcast
-    val destName: String? = null // имя адресата для отображения
+    val data: ByteArray? = null, // in memory (during transfer)
+    val localPath: String? = null, // path to the file on disk
+    val destMac: ByteArray? = null, // recipient (2 MAC bytes), null = broadcast
+    val destName: String? = null // recipient name for display
 ) {
-    /** Загрузить данные: из RAM или с диска */
+    /** Load the data: from RAM or from disk */
     fun loadData(): ByteArray? {
         if (data != null) return data
         val path = localPath ?: return null
@@ -120,10 +120,10 @@ data class ScanDevice(
     val rssi: Int
 )
 
-/** Уровень сигнала для человека.
+/** Signal level for a person.
  *
- *  Ноль дБм — не «нет сигнала», а верх шкалы: приёмник считает уровень как
- *  минус половину беззнакового числа, поэтому выше нуля значение не поднимается
- *  и упирается в него, когда рации стоят рядом. Показывать при этом голый ноль
- *  значит вводить в заблуждение ровно наоборот. */
+ *  Zero dBm isn't "no signal" but the top of the scale: the receiver computes the level as
+ *  minus half of an unsigned number, so the value can't go above zero
+ *  and hits it when the radios are next to each other. Showing a bare zero in that case
+ *  would mislead in exactly the opposite way. */
 fun formatRssi(rssi: Int): String = if (rssi >= 0) "≥0dBm" else "${rssi}dBm"

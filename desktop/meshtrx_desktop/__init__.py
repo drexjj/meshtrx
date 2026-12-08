@@ -1,5 +1,5 @@
-"""Настольный клиент MeshTRX."""
+"""MeshTRX desktop client."""
 
-# Версия настольного клиента; номер свой, как у iPhone: сайт сообщает о новой
-# версии через latest.json, раздел "desktop".
+# Desktop client version; it has its own number, like the iPhone: the site announces a new
+# version via latest.json, the "desktop" section.
 __version__ = "1.2.1"

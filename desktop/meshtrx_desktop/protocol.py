@@ -1,9 +1,9 @@
-"""Протокол MeshTRX поверх BLE (Nordic UART Service).
+"""MeshTRX protocol over BLE (Nordic UART Service).
 
-Одно место, где описаны форматы пакетов между клиентом и устройством. Раньше
-они существовали дважды — в прошивке и в Android-приложении, — и любое
-расхождение вылезало уже в эфире. Здесь только разбор и сборка байтов:
-ни ввода-вывода, ни состояния, чтобы форматы можно было проверять тестами.
+The one place where the packet formats between the client and the device are described. Previously
+they existed twice — in the firmware and in the Android app — and any
+mismatch only surfaced on the air. Only parsing and assembling bytes here:
+no I/O, no state, so the formats can be checked by tests.
 """
 
 from __future__ import annotations
@@ -13,8 +13,8 @@ from dataclasses import dataclass, field
 from enum import IntEnum
 
 SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
-RX_CHAR = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"   # клиент → устройство
-TX_CHAR = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"   # устройство → клиент
+RX_CHAR = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"   # client → device
+TX_CHAR = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"   # device → client
 
 
 class Cmd(IntEnum):
@@ -44,7 +44,7 @@ class Cmd(IntEnum):
     CALL_ALL = 0x18
     CALL_PRIVATE = 0x19
     CALL_GROUP = 0x1A
-    CALL_EMERGENCY = 0x1B   # оставлен в таблице ради старых прошивок; не шлём
+    CALL_EMERGENCY = 0x1B   # kept in the table for old firmware; we don't send it
     CALL_ACCEPT = 0x1C
     CALL_REJECT = 0x1D
     CALL_CANCEL = 0x1E
@@ -59,25 +59,25 @@ class Cmd(IntEnum):
     FILE_UPLOAD_DATA = 0x31
     FILE_UPLOAD_STATUS = 0x32
     SCAN_PEERS = 0x33
-    SCAN_CHANNELS = 0x34    # прослушать все каналы и измерить шум
+    SCAN_CHANNELS = 0x34    # listen to all channels and measure the noise
     SCAN_RESULT = 0x35
-    SET_CHANNEL_ALL = 0x36  # перевести на канал всю группу
-    SET_KEY = 0x37          # кодовое слово группы; без него — снять ключ
+    SET_CHANNEL_ALL = 0x36  # move the whole group to a channel
+    SET_KEY = 0x37          # the group passphrase; without it — clear the key
     KEY_STATE = 0x38
     GET_FW_VERSION = 0x39
     FW_VERSION = 0x3A
-    CRYPTO_ALIEN = 0x3B     # рядом говорят чужим ключом
+    CRYPTO_ALIEN = 0x3B     # someone nearby is talking with a different key
     GET_KEY_STATE = 0x3C
-    HEAR_PLAINTEXT = 0x3D   # слышать ли открытый эфир, когда ключ задан
-    BAND_INFO = 0x3E        # сетка частот прошивки (с 4.4.34), идёт за FW_VERSION
-    PTT_BUTTON = 0x3F       # [1/0] нажали/отпустили внешнюю кнопку PTT на ноде (с 4.4.39)
+    HEAR_PLAINTEXT = 0x3D   # whether to hear unencrypted traffic when a key is set
+    BAND_INFO = 0x3E        # the firmware's frequency grid (since 4.4.34), comes after FW_VERSION
+    PTT_BUTTON = 0x3F       # [1/0] the external PTT button on the node was pressed/released (since 4.4.39)
 
 
 class CallType(IntEnum):
     ALL = 0
     PRIVATE = 1
     GROUP = 2
-    EMERGENCY = 3      # приходит только от устройств со старой прошивкой
+    EMERGENCY = 3      # comes only from devices with old firmware
 
 
 class FileType(IntEnum):
@@ -88,16 +88,16 @@ class FileType(IntEnum):
     PTT_VOICE = 5
 
 
-PKT_FLAG_PTT_END = 0x02          # последний кадр голосовой посылки
-AUDIO_PACKET_BYTES = 32          # Codec2 3200: четыре кадра по 8 байт
+PKT_FLAG_PTT_END = 0x02          # the last frame of a voice transmission
+AUDIO_PACKET_BYTES = 32          # Codec2 3200: four frames of 8 bytes
 BROADCAST = "0000"
 
 
-# ---------- разобранные уведомления ----------
+# ---------- parsed notifications ----------
 
 @dataclass
 class Band:
-    """Сетка каналов рации: канал n = base + n*step."""
+    """The radio's channel grid: channel n = base + n*step."""
     base_khz: int = 863150
     step_khz: int = 300
     count: int = 23
@@ -125,31 +125,31 @@ class IncomingMessage:
     text: str
     sender_id: str
     rssi: int
-    # Хвост пакета появлялся в прошивке постепенно; у старых его нет — тогда
-    # пометок просто не ставим, угадывать хуже.
+    # The packet tail appeared in the firmware gradually; old versions don't have it — then
+    # we simply don't set the marks, guessing is worse.
     encrypted: bool | None = None
     to_me: bool = False
-    age_sec: int = 0        # сколько сообщение ждало на рации без телефона (с 4.4.32)
+    age_sec: int = 0        # how long the message waited on the radio without a phone (since 4.4.32)
 
 
 @dataclass
 class MessageAck:
     seq: int
-    # Рация адресата приняла, но телефона у неё нет — сообщение ждёт там (с 4.4.32)
+    # The recipient's radio accepted it, but it has no phone — the message waits there (since 4.4.32)
     stored: bool = False
 
 
 @dataclass
 class KeyState:
     has_key: bool
-    fingerprint: str        # четыре знака: сверяют вслух, у всех группы одинаковые
+    fingerprint: str        # four characters: compared out loud, the same for everyone in the group
     hear_plaintext: bool | None = None
 
 
 @dataclass
 class ChannelScan:
     best: int
-    levels: list[int]       # шум по каждому каналу сетки, дБм
+    levels: list[int]       # noise on each channel of the grid, dBm
 
 
 @dataclass
@@ -204,8 +204,8 @@ UPLOAD_STATUS = {
 
 @dataclass
 class UploadStatus:
-    """Ответ устройства на загрузку файла. Без него отказ выглядел молчанием:
-    клиент отправлял заголовок и ждал у моря погоды."""
+    """The device's reply to a file upload. Without it a refusal looked like silence:
+    the client sent the header and waited forever."""
     code: int
     session: int
 
@@ -223,7 +223,7 @@ class UploadStatus:
 
     @property
     def ok(self) -> bool:
-        """Итог удачный: доставлено адресату или разослано всем."""
+        """Successful outcome: delivered to the recipient or sent to all."""
         return self.code in (3, 6)
 
 
@@ -236,7 +236,7 @@ class IncomingFileHeader:
     name: str
 
 
-# ---------- вспомогательное ----------
+# ---------- helpers ----------
 
 def _hex_id(data: bytes) -> str:
     return "".join(f"{b:02X}" for b in data)
@@ -247,13 +247,13 @@ def _cstr(data: bytes) -> str:
 
 
 def dest_bytes(dest_id: str | None) -> bytes:
-    """Адрес получателя двумя байтами; None или пусто — широковещательно."""
+    """Recipient address as two bytes; None or empty — broadcast."""
     if not dest_id or len(dest_id) < 4:
         return b"\x00\x00"
     return bytes([int(dest_id[0:2], 16), int(dest_id[2:4], 16)])
 
 
-# ---------- сборка команд клиента ----------
+# ---------- building client commands ----------
 
 def ptt(on: bool) -> bytes:
     return bytes([Cmd.PTT_START if on else Cmd.PTT_END])
@@ -298,7 +298,7 @@ def call_all() -> bytes:
 
 
 def call_private(device_id: str) -> bytes:
-    """device_id — восемь hex-символов (полный идентификатор устройства)."""
+    """device_id — eight hex characters (the full device identifier)."""
     raw = bytes.fromhex(device_id[:8].ljust(8, "0"))
     return bytes([Cmd.CALL_PRIVATE]) + raw
 
@@ -320,12 +320,12 @@ def scan_channels() -> bytes:
 
 
 def set_channel_all(ch: int) -> bytes:
-    """Рация разошлёт команду в эфир, и вся группа перейдёт разом."""
+    """The radio will broadcast the command, and the whole group will switch at once."""
     return bytes([Cmd.SET_CHANNEL_ALL, ch & 0xFF])
 
 
 def set_key(phrase: str) -> bytes:
-    """Ключ из фразы выводит сама рация — клиент фразу не хранит."""
+    """The radio derives the key from the phrase itself — the client doesn't store the phrase."""
     return bytes([Cmd.SET_KEY, 0x01]) + phrase.encode()
 
 
@@ -342,10 +342,10 @@ def hear_plaintext(on: bool) -> bytes:
 
 
 def scan_peers() -> bytes:
-    """Попросить соседей отозваться маяками.
+    """Ask the neighbors to respond with beacons.
 
-    Штатный маяк уходит раз в несколько минут, поэтому сразу после запуска
-    список абонентов пуст и человек считает, что связь не работает.
+    The regular beacon goes out every few minutes, so right after launch
+    the peer list is empty and the person thinks the link doesn't work.
     """
     return bytes([Cmd.SCAN_PEERS])
 
@@ -356,11 +356,11 @@ def set_repeater(enabled: bool) -> bytes:
 
 def file_upload_start(name: str, file_type: int, size: int,
                       dest_id: str | None = None) -> bytes:
-    """Заголовок загрузки: cmd + тип + адрес + размер + имя, ровно 28 байт.
+    """Upload header: cmd + type + address + size + name, exactly 28 bytes.
 
-    Порядок полей здесь не произволен — прошивка читает адрес до размера, и
-    перестановка приводит к молчаливому отказу: устройство просто не начинает
-    приём, ничего об этом не сообщая.
+    The field order here isn't arbitrary — the firmware reads the address before the size, and
+    swapping them leads to a silent refusal: the device simply doesn't start
+    receiving, without reporting anything.
     """
     name_b = name.encode()[:19].ljust(20, b"\x00")
     return (bytes([Cmd.FILE_UPLOAD_START, file_type & 0xFF])
@@ -371,10 +371,10 @@ def file_upload_data(chunk: bytes) -> bytes:
     return bytes([Cmd.FILE_UPLOAD_DATA]) + chunk
 
 
-# ---------- разбор уведомлений устройства ----------
+# ---------- parsing device notifications ----------
 
 def parse(data: bytes):
-    """Вернуть разобранное уведомление или (cmd, raw) для того, что не разбираем."""
+    """Return the parsed notification, or (cmd, raw) for what we don't parse."""
     if not data:
         return None
     cmd = data[0]

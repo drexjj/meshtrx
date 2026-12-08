@@ -1,4 +1,4 @@
-"""Точка входа настольного клиента MeshTRX."""
+"""Entry point of the MeshTRX desktop client."""
 
 from __future__ import annotations
 

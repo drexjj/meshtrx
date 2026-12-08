@@ -5,7 +5,7 @@
     android:orientation="vertical"
     android:background="?attr/mtx_bg">
 
-    <!-- Фильтр -->
+    <!-- Filter -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -30,8 +30,8 @@
             android:background="?attr/mtx_surface"
             android:popupBackground="?attr/mtx_surface" />
 
-        <!-- Очистка истории стоит здесь, а не в настройках: её ищут там, где
-             читают переписку. -->
+        <!-- Clearing the history is here, not in settings: people look for it where
+             they read the conversation. -->
         <ImageButton android:id="@+id/btnClearChat"
             android:layout_width="40dp"
             android:layout_height="36dp"
@@ -41,7 +41,7 @@
             android:contentDescription="@string/clear_chat" />
     </LinearLayout>
 
-    <!-- Список сообщений -->
+    <!-- Message list -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rvMessages"
         android:layout_width="match_parent"
@@ -50,7 +50,7 @@
         android:padding="8dp"
         android:clipToPadding="false" />
 
-    <!-- Адресат + ввод -->
+    <!-- Recipient + input -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -93,8 +93,8 @@
                 android:singleLine="true"
                 android:layout_marginHorizontal="4dp" />
 
-            <!-- Сколько байт осталось: рация режет текст по 84 байтам, а русская
-                 буква занимает два — счёт в символах обрезал сообщение молча -->
+            <!-- How many bytes are left: the radio cuts text at 84 bytes, and a Russian
+                 letter takes two — counting in characters cut the message silently -->
             <TextView android:id="@+id/tvBytesLeft"
                 android:layout_width="28dp"
                 android:layout_height="wrap_content"
@@ -124,7 +124,7 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <!-- Панель записи (скрыта по умолчанию) -->
+        <!-- Recording panel (hidden by default) -->
         <LinearLayout android:id="@+id/layoutRecording"
             android:layout_width="match_parent"
             android:layout_height="40dp"

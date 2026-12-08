@@ -11,7 +11,7 @@
         android:text="@string/files_title" android:textSize="11sp" android:textColor="?attr/mtx_text_dim"
         android:letterSpacing="0.06" android:layout_marginBottom="8dp" />
 
-    <!-- Кнопки отправки -->
+    <!-- Send buttons -->
     <LinearLayout
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal" android:layout_marginBottom="12dp">
@@ -27,7 +27,7 @@
             android:enabled="false" android:layout_marginStart="8dp" />
     </LinearLayout>
 
-    <!-- Предпросмотр (для выбранного фото) -->
+    <!-- Preview (for the selected photo) -->
     <LinearLayout android:id="@+id/layoutPreview"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical" android:visibility="gone"
@@ -59,7 +59,7 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- История -->
+    <!-- History -->
     <TextView
         android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:text="HISTORY" android:textSize="11sp" android:textColor="?attr/mtx_text_dim"

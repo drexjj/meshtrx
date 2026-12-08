@@ -1,4 +1,4 @@
-"""Вкладка сообщений: переписка с абонентами и общий эфир, текст и голосовые."""
+"""Messages tab: conversations with peers and the common channel, text and voice."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from .bridge import Bridge
 
 
 class RecordButton(QPushButton):
-    """Голосовое записывается, пока кнопку держат, — как в телефоне."""
+    """A voice message is recorded while the button is held — like on the phone."""
 
     def __init__(self, tab: "MessagesTab"):
         super().__init__("🎤 Hold")
@@ -82,7 +82,7 @@ class MessagesTab(QWidget):
         self.client.send_message(text, self.dest.currentData())
         self.input.clear()
 
-    # --- голосовые ---
+    # --- voice messages ---
     def start_record(self):
         if not self.client.link.connected:
             return
@@ -108,10 +108,10 @@ class MessagesTab(QWidget):
         if msg is not None and msg.voice:
             self.client.play_voice(msg.voice)
 
-    # --- список ---
+    # --- list ---
     def on_message(self, msg: Message):
-        # Уже показанное сообщение могло получить подтверждение — тогда
-        # обновляем строку, а не добавляем вторую.
+        # A message already shown may have received a confirmation — then
+        # we update the row instead of adding a second one.
         for row in range(self.list.count()):
             item = self.list.item(row)
             if item.data(Qt.UserRole) is msg:
@@ -142,14 +142,14 @@ class MessagesTab(QWidget):
             elif msg.delivered:
                 mark = "✓ delivered"
             elif msg.stored:
-                # Текст — ждёт на рации адресата; голосовое всем — разослано
+                # Text — waits on the recipient's radio; voice message to all — sent to all
                 mark = "✓ sent" if msg.voice else "✓ accepted by node"
             else:
                 mark = "…"
             return f"{stamp}  →  {msg.peer_name}: {body}  {mark}"
         rssi = f"  [{msg.rssi} dBm]" if msg.rssi is not None else ""
-        # Открытые сообщения при заданном ключе помечаем словами: их мог
-        # прочитать кто угодно на канале
+        # With a key set, unencrypted messages are marked in words: anyone on the
+        # channel could have read them
         open_mark = ("  [unencrypted]" if msg.encrypted is False and self.client.key_fingerprint
                      else "")
         return f"{stamp}  ←  {msg.peer_name}: {body}{rssi}{open_mark}"

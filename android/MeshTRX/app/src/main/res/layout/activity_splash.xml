@@ -5,7 +5,7 @@
     android:layout_height="match_parent"
     android:background="#0C162C">
 
-    <!-- Знак, название и подпись по центру -->
+    <!-- Mark, name and caption in the center -->
     <LinearLayout
         android:id="@+id/splashCenter"
         android:layout_width="wrap_content"
@@ -41,7 +41,7 @@
             android:textSize="15sp" />
     </LinearLayout>
 
-    <!-- Версия внизу -->
+    <!-- Version at the bottom -->
     <TextView
         android:id="@+id/splashVersion"
         android:layout_width="wrap_content"

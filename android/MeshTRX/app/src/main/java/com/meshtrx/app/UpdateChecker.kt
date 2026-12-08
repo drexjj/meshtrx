@@ -7,7 +7,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Что лежит на сайте прямо сейчас. */
+/** What's on the site right now. */
 data class LatestVersions(
     val appVersion: String,
     val appCode: Int,
@@ -16,22 +16,22 @@ data class LatestVersions(
 )
 
 /**
- * Проверка обновлений.
+ * Update check.
  *
- * Из группы: «добавьте функцию обновления в приложении, чтобы не бегать каждый
- * раз на сайт». Выпуски выходят по нескольку раз в неделю, и человек узнавал о
- * них, только если заходил на сайт сам.
+ * From the group: "add an update function to the app so I don't have to go to the site
+ * every time". Releases come out several times a week, and a person learned about
+ * them only if they visited the site themselves.
  *
- * Установку APK Android всё равно подтверждает у человека — это системное
- * правило, обойти его нельзя. Поэтому приложение делает то, что может: само
- * узнаёт, что вышло новое, и открывает ссылку.
+ * Android asks the person to confirm an APK install anyway — that's a system
+ * rule, it can't be bypassed. So the app does what it can: it finds out
+ * by itself that something new is out, and opens the link.
  */
 object UpdateChecker {
     private const val TAG = "UpdateChecker"
     private const val URL_LATEST = "https://meshtrx.ru/latest.json"
     private const val TIMEOUT_MS = 8000
 
-    /** Раз в сутки: чаще незачем, а без сети проверка молча ничего не делает. */
+    /** Once a day: more often is pointless, and without a network the check silently does nothing. */
     const val CHECK_INTERVAL_MS = 24L * 60 * 60 * 1000
 
     suspend fun fetch(): LatestVersions? = withContext(Dispatchers.IO) {
@@ -53,14 +53,14 @@ object UpdateChecker {
                 firmwareVersion = json.getJSONObject("firmware").getString("version"),
             )
         } catch (e: Exception) {
-            // Нет сети — обычное дело для рации: молчим, а не пугаем ошибкой.
+            // No network is normal for a radio: we stay silent rather than scare with an error.
             Log.d(TAG, "update check failed: ${e.message}")
             null
         }
     }
 
-    /** Версия прошивки приходит строкой вида «4.4.21»; сравниваем по числам,
-     *  иначе «4.4.9» окажется больше «4.4.13». */
+    /** The firmware version comes as a string like "4.4.21"; we compare by numbers,
+     *  otherwise "4.4.9" would turn out greater than "4.4.13". */
     fun firmwareOlder(installed: String?, latest: String): Boolean {
         if (installed.isNullOrBlank()) return false
         val a = installed.trim().removePrefix("v").split(".").mapNotNull { it.toIntOrNull() }

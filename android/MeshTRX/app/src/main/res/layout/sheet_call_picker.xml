@@ -14,7 +14,7 @@
         android:textStyle="bold"
         android:layout_marginBottom="8dp" />
 
-    <!-- Табы: Станции / Группы -->
+    <!-- Tabs: Stations / Groups -->
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/tabsCallType"
         android:layout_width="match_parent"
@@ -23,7 +23,7 @@
         app:tabMode="fixed"
         app:tabGravity="fill" />
 
-    <!-- Сортировка (для станций) -->
+    <!-- Sorting (for stations) -->
     <LinearLayout
         android:id="@+id/layoutSort"
         android:layout_width="match_parent"
@@ -47,14 +47,14 @@
             android:text="@string/sort_distance" android:textSize="11sp" />
     </LinearLayout>
 
-    <!-- Список -->
+    <!-- List -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rvList"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1" />
 
-    <!-- Кнопка создать группу (для вкладки Группы) -->
+    <!-- Create group button (for the Groups tab) -->
     <Button android:id="@+id/btnNewGroup"
         android:layout_width="match_parent"
         android:layout_height="44dp"

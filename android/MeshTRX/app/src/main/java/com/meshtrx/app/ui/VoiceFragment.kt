@@ -20,14 +20,14 @@ class VoiceFragment : Fragment() {
     private var targetName: String? = null
     private val voiceRecorder = VoiceRecorder(maxDurationSec = 10)
 
-    /** Кнопку удерживают после того, как время речи вышло: ждём отпускания. */
+    /** The button is held after the talk time ran out: wait for it to be released. */
     private var pttBlockedUntilRelease = false
     private var updateTargetUiFn: (() -> Unit)? = null
     private var summaryTicker: Runnable? = null
-    // Свой обработчик, а не view.postDelayed: снять отложенную задачу с view,
-    // который уже отсоединён от окна, нельзя — она оставалась в очереди и
-    // срабатывала на уничтоженном экране. Xiaomi выгружает экраны свёрнутого
-    // приложения, и через минуту после сворачивания оно падало.
+    // Our own handler, not view.postDelayed: a delayed task can't be removed from a view
+    // that's already detached from the window — it stayed in the queue and
+    // fired on a destroyed screen. Xiaomi unloads the screens of a minimized
+    // app, and a minute after minimizing it crashed.
     private val summaryHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
     @SuppressLint("ClickableViewAccessibility")
@@ -48,7 +48,7 @@ class VoiceFragment : Fragment() {
         val rvRecent = v.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.rvRecentCalls)
         rvRecent.layoutManager = LinearLayoutManager(requireContext())
 
-        // Громкая связь — по умолчанию включена
+        // Speakerphone — on by default
         val btnSpeaker = v.findViewById<ImageButton>(R.id.btnSpeaker)
         val audioManager = requireContext().getSystemService(Context.AUDIO_SERVICE) as AudioManager
         var speakerOn = true
@@ -84,9 +84,9 @@ class VoiceFragment : Fragment() {
         }
         updateListenButtons(ServiceState.listenMode.value ?: ListenMode.ALL)
 
-        // === Выбор адресата ===
+        // === Recipient choice ===
         fun updateTargetUI() {
-            // VOX только для broadcast — при адресате деактивировать
+            // VOX is only for broadcast — deactivate it when there's a recipient
             if (targetId != null) {
                 if (ServiceState.txMode.value == TxMode.VOX) {
                     service?.setTxMode(TxMode.PTT)
@@ -105,7 +105,7 @@ class VoiceFragment : Fragment() {
             } else {
                 tvTargetName.text = targetName ?: "TX-$targetId"
                 tvTargetName.setTextColor(Colors.greenAccent)
-                // Найти peer и показать сигнал
+                // Find the peer and show the signal
                 val shortTarget = targetId!!.takeLast(4)
                 val peer = ServiceState.peers.value?.find { it.deviceId.endsWith(shortTarget) }
                 if (peer != null) {
@@ -116,7 +116,7 @@ class VoiceFragment : Fragment() {
                         ago < 3600 -> "${ago / 60}m"
                         else -> "${ago / 3600}h"
                     }
-                    val isStale = agoMs > 15 * 60 * 1000 // >15 мин
+                    val isStale = agoMs > 15 * 60 * 1000 // >15 min
                     if (isStale) {
                         tvTargetSignal.text = "✗ ${agoStr}"
                         tvTargetSignal.setTextColor(Colors.redTx)
@@ -143,7 +143,7 @@ class VoiceFragment : Fragment() {
                     targetId = null
                     targetName = null
                 } else {
-                    targetId = deviceId  // полный ID (8 hex символов)
+                    targetId = deviceId  // full ID (8 hex characters)
                     targetName = name
                 }
                 updateTargetUI()
@@ -151,15 +151,15 @@ class VoiceFragment : Fragment() {
             sheet.show(parentFragmentManager, "target_picker")
         }
 
-        // Вызов — адресат уже выбран
+        // Call — the recipient is already chosen
         btnCall.setOnClickListener {
             if (targetId == null) {
-                // Общий вызов
+                // All-call
                 service?.bleManager?.send(byteArrayOf(BleManager.CMD_CALL_ALL.toByte()))
                 service?.addRecentCall(RecentCall("BROADCAST", getString(R.string.general_channel), true, "ALL"))
                 Toast.makeText(requireContext(), getString(R.string.call_general), Toast.LENGTH_SHORT).show()
             } else {
-                // Приватный вызов выбранному адресату
+                // Private call to the chosen recipient
                 val idBytes = targetId!!.padStart(8, '0').chunked(2).map { it.toInt(16).toByte() }.toByteArray()
                 val pkt = ByteArray(1 + 4)
                 pkt[0] = BleManager.CMD_CALL_PRIVATE.toByte()
@@ -171,9 +171,9 @@ class VoiceFragment : Fragment() {
             }
         }
 
-        // Авто-отправка при достижении лимита записи
-        // Волны вокруг кнопки и при личной записи: она идёт мимо AudioEngine,
-        // и раньше уровень никто не показывал — казалось, что запись не идёт
+        // Auto-send when the recording limit is reached
+        // Waves around the button during a private recording too: it bypasses AudioEngine,
+        // and previously nobody showed the level — it seemed that recording wasn't happening
         voiceRecorder.onRmsLevel = { rms -> ServiceState.rmsLevel.postValue(rms) }
         voiceRecorder.onMaxReached = {
             android.os.Handler(android.os.Looper.getMainLooper()).post {
@@ -186,17 +186,17 @@ class VoiceFragment : Fragment() {
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     if (pttBlockedUntilRelease) {
-                        // Время речи вышло, а палец с кнопки не сняли. Пока не
-                        // отпустят — новую передачу не начинаем, иначе канал
-                        // занимался бы бесконечной чередой десятисекундных
-                        // отрезков одного человека.
+                        // The talk time ran out, but the finger wasn't taken off the button. Until it's
+                        // released we don't start a new transmission, otherwise the channel
+                        // would be occupied by an endless series of ten-second
+                        // chunks from one person.
                         return@setOnTouchListener true
                     }
                     if (targetId == null) {
-                        // Broadcast: обычный realtime PTT
+                        // Broadcast: the usual realtime PTT
                         service?.pttDown()
                     } else {
-                        // Addressed: буферизованная запись
+                        // Addressed: a buffered recording
                         voiceRecorder.startRecording()
                         pttButton.state = PttButtonView.State.TX
                         tvStatusLine.text = "● recording..."
@@ -210,7 +210,7 @@ class VoiceFragment : Fragment() {
                     if (targetId == null) {
                         service?.pttUp()
                     } else {
-                        // Остановить запись, отправить
+                        // Stop recording, send
                         sendBufferedVoice(tvStatusLine, tvDeliveryStatus, pttButton)
                     }
                     true
@@ -250,7 +250,7 @@ class VoiceFragment : Fragment() {
             }
         }
 
-        // Приём адресного голосового файла — блокировать PTT, показать RX
+        // Receiving an addressed voice file — lock PTT, show RX
         ServiceState.isReceivingFile.observe(viewLifecycleOwner) { receiving ->
             val connected = ServiceState.connectionState.value == BleState.CONNECTED
             val playing = ServiceState.isPlayingVoice.value == true
@@ -267,17 +267,17 @@ class VoiceFragment : Fragment() {
             }
         }
 
-        // Остаток времени речи: человек должен видеть, что передача сама
-        // прекратится, а не гадать, почему его перестали слышать.
+        // The remaining talk time: the person must see that the transmission will stop
+        // by itself, not guess why they stopped being heard.
         ServiceState.pttSecondsLeft.observe(viewLifecycleOwner) { left ->
             pttButton.secondsLeft = left
             if (left != null && ServiceState.isPttActive.value == true) {
                 tvStatusLine.text = "● transmitting… $left s left"
                 tvStatusLine.setTextColor(if (left <= 3) Colors.amberAccent else Colors.redTx)
                 if (left == 0) {
-                    // Передачу остановил предел, а не человек. В режиме
-                    // удержания ждём, пока отпустят кнопку; в голосовой
-                    // активации ждать нечего — там кнопку не держат.
+                    // The transmission was stopped by the limit, not by the person. In
+                    // hold mode we wait until the button is released; in voice
+                    // activation there's nothing to wait for — the button isn't held there.
                     val isVox = ServiceState.txMode.value == TxMode.VOX
                     pttBlockedUntilRelease = !isVox && pttButton.isPressed
                     tvStatusLine.text = if (isVox)
@@ -327,7 +327,7 @@ class VoiceFragment : Fragment() {
             updateListenButtons(mode)
         }
 
-        // === Инфо входящего broadcast вызова (пузырёк слева) ===
+        // === Info about an incoming broadcast call (bubble on the left) ===
         val layoutRxInfo = v.findViewById<View>(R.id.layoutRxInfo)
         val tvRxCallSign = v.findViewById<TextView>(R.id.tvRxCallSign)
         val tvRxSignal = v.findViewById<TextView>(R.id.tvRxSignal)
@@ -336,7 +336,7 @@ class VoiceFragment : Fragment() {
 
         ServiceState.isReceiving.observe(viewLifecycleOwner) { receiving ->
             if (receiving) {
-                // Показать пузырёк с инфо абонента при любом приёме
+                // Show the bubble with the peer info on any reception
                 layoutRxInfo.visibility = View.VISIBLE
                 rxHideHandler.removeCallbacks(rxHideRunnable)
                 pttButton.state = PttButtonView.State.RX
@@ -349,7 +349,7 @@ class VoiceFragment : Fragment() {
                 pttButton.state = if (isVox) PttButtonView.State.VOX_IDLE else PttButtonView.State.IDLE
                 tvStatusLine.text = "● standby"
                 tvStatusLine.setTextColor(Colors.greenDim)
-                // Скрыть пузырёк через 5 сек
+                // Hide the bubble after 5 s
                 rxHideHandler.removeCallbacks(rxHideRunnable)
                 rxHideHandler.postDelayed(rxHideRunnable, 5000)
             }
@@ -357,17 +357,17 @@ class VoiceFragment : Fragment() {
         ServiceState.lastRxCallSign.observe(viewLifecycleOwner) { name ->
             if (name.isNotEmpty()) tvRxCallSign.text = name
         }
-        // Здесь был пустой подписчик на lastRxDeviceId. Пустая лямбда — один
-        // общий объект на всё приложение, и когда экранов голоса становилось два
-        // (приложение открыли повторно поверх открытого), LiveData падала:
+        // There used to be an empty subscriber to lastRxDeviceId here. An empty lambda is one
+        // shared object for the whole app, and when there became two voice screens
+        // (the app was opened again on top of an open one), LiveData crashed:
         // «Cannot add the same observer with different lifecycles».
 
-        // Пункт 2: авто-выбор адресата только при входящем PRIVATE вызове
+        // Item 2: auto-select the recipient only on an incoming PRIVATE call
         ServiceState.incomingCall.observe(viewLifecycleOwner) { call ->
             if (call != null && call.callType == CallType.PRIVATE) {
                 val senderId = call.senderId
                 if (senderId.isNotEmpty() && senderId != "00000000" && senderId != "0000") {
-                    targetId = senderId  // полный deviceId
+                    targetId = senderId  // full deviceId
                     targetName = call.callSign
                     updateTargetUI()
                 }
@@ -383,7 +383,7 @@ class VoiceFragment : Fragment() {
             val calls = ServiceState.recentCalls.value ?: emptyList()
             val peers = ServiceState.peers.value ?: emptyList()
             val now = System.currentTimeMillis()
-            // Обновить RSSI из peers, сортировать по времени
+            // Update RSSI from peers, sort by time
             val updated = calls.take(20).map { call ->
                 val peer = peers.find { it.deviceId.endsWith(call.deviceId.takeLast(4)) }
                 if (peer != null) call.copy(rssi = peer.rssi, callSign = peer.callSign) else call
@@ -393,14 +393,14 @@ class VoiceFragment : Fragment() {
         ServiceState.recentCalls.observe(viewLifecycleOwner) { refreshRecentList() }
         ServiceState.peers.observe(viewLifecycleOwner) { refreshRecentList() }
 
-        // === Сводка о сети вверху экрана ===
+        // === Network summary at the top of the screen ===
         val tvSummaryNetwork = v.findViewById<TextView>(R.id.tvSummaryNetwork)
         val tvSummaryLast = v.findViewById<TextView>(R.id.tvSummaryLast)
 
         fun refreshSummary() {
             if (!isAdded || view == null) return
-            // Слышимые станции считаем по тому же сроку, что и список абонентов:
-            // станция, замолчавшая час назад, в сети уже не участвует.
+            // Stations heard are counted by the same period as the peer list:
+            // a station that went silent an hour ago no longer takes part in the network.
             val timeoutMs = (ServiceState.peerTimeoutMin.value ?: 60) * 60_000L
             val now = System.currentTimeMillis()
             val live = ServiceState.peers.value.orEmpty().filter { now - it.lastSeenMs < timeoutMs }
@@ -413,8 +413,8 @@ class VoiceFragment : Fragment() {
                 else getString(R.string.no_repeater))
             }
 
-            // Последнее движение в эфире: кто, когда и с каким уровнем. Уровень
-            // здесь важнее имени — по нему видно, дотянется ли ответ.
+            // The last activity on air: who, when and at what level. The level
+            // matters more than the name here — it shows whether a reply will reach.
             val last = live.maxByOrNull { it.lastSeenMs }
             tvSummaryLast.text = if (last == null) getString(R.string.air_quiet)
             else {
@@ -430,8 +430,8 @@ class VoiceFragment : Fragment() {
 
         refreshSummary()
         ServiceState.peers.observe(viewLifecycleOwner) { refreshSummary() }
-        // «Минуту назад» стареет само по себе, без новых событий, поэтому строку
-        // пересчитываем по тому же таймеру, что и список последних вызовов.
+        // "A minute ago" ages by itself, without new events, so the line
+        // is recalculated on the same timer as the list of recent calls.
         summaryTicker = object : Runnable {
             override fun run() {
                 if (!isAdded || view == null) return
@@ -441,10 +441,10 @@ class VoiceFragment : Fragment() {
         }
         summaryHandler.postDelayed(summaryTicker!!, 15_000)
 
-        // Обновлять target info и позывной при изменении peers
+        // Update target info and the call sign when peers change
         ServiceState.peers.observe(viewLifecycleOwner) { peers ->
             if (targetId != null) {
-                // Обновить позывной из peers (мог прийти из beacon)
+                // Update the call sign from peers (it may have come from a beacon)
                 val shortTarget = targetId!!.takeLast(4)
                 val peer = peers?.find { it.deviceId.endsWith(shortTarget) }
                 if (peer != null && !peer.callSign.startsWith("TX-")) {
@@ -458,8 +458,8 @@ class VoiceFragment : Fragment() {
     }
 
     override fun onDestroyView() {
-        // Таймер держит ссылку на view: не снять его — и он будет дёргать
-        // разметку уже уничтоженного экрана.
+        // The timer holds a reference to the view: if it's not removed, it will poke
+        // the layout of an already destroyed screen.
         summaryTicker?.let { summaryHandler.removeCallbacks(it) }
         summaryTicker = null
         super.onDestroyView()
@@ -475,7 +475,7 @@ class VoiceFragment : Fragment() {
             return
         }
 
-        // Кнопка серая + "ОТПРАВКА"
+        // Gray button + "SENDING"
         pttButton.isEnabled = false
         pttButton.state = PttButtonView.State.SENDING
         tvStatusLine.text = "● sending..."
@@ -492,11 +492,11 @@ class VoiceFragment : Fragment() {
 
         val handler = android.os.Handler(android.os.Looper.getMainLooper())
         Thread {
-            // Ждём итога от рации: «доставлено» или «не дошло». Раньше ждали
-            // ровно 15 с и писали «не доставлено», хотя через стену с
-            // переспросами доставка идёт дольше — собеседник всё слышал, а у
-            // отправителя висел красный статус. Служба сама ждёт до таймаута
-            // файла и тогда помечает передачу неудачной; здесь — до 2 минут.
+            // We wait for the result from the radio: "delivered" or "didn't arrive". Previously we waited
+            // exactly 15 s and wrote "not delivered", although through a wall with
+            // re-requests delivery takes longer — the other person heard everything, but
+            // the sender had a red status hanging. The service itself waits until the file
+            // timeout and then marks the transfer as failed; here — up to 2 minutes.
             var delivered = false
             for (i in 0 until 240) {
                 Thread.sleep(500)
@@ -504,8 +504,8 @@ class VoiceFragment : Fragment() {
                 val last = transfers?.firstOrNull { it.isOutgoing && it.fileName == fileName }
                 if (last?.status == com.meshtrx.app.model.FileStatus.DONE) { delivered = true; break }
                 if (last?.status == com.meshtrx.app.model.FileStatus.FAILED) break
-                // Через 15 с кнопку возвращаем — говорить можно, итог доставки
-                // покажем, когда придёт
+                // After 15 s we give the button back — you can talk, the delivery result
+                // will be shown when it arrives
                 if (i == 30) handler.post {
                     pttButton.isEnabled = true
                     pttButton.state = PttButtonView.State.IDLE
@@ -513,8 +513,8 @@ class VoiceFragment : Fragment() {
                 }
             }
             handler.post {
-                // Если за это время человек уже снова говорит или слушает —
-                // кнопку и строку состояния не трогаем
+                // If during this time the person is already talking or listening again —
+                // we don't touch the button and the status line
                 val st = pttButton.state
                 if (st != PttButtonView.State.IDLE && st != PttButtonView.State.SENDING) return@post
                 pttButton.isEnabled = true
@@ -543,12 +543,12 @@ class VoiceFragment : Fragment() {
             "ALL" -> {
                 service?.bleManager?.send(byteArrayOf(BleManager.CMD_CALL_ALL.toByte()))
                 service?.addRecentCall(call.copy(timeMs = System.currentTimeMillis()))
-                // Сбросить адресат на общий канал
+                // Reset the recipient to the common channel
                 targetId = null
                 targetName = null
             }
             "PRIVATE" -> {
-                // Полный deviceId (8 hex = 4 байта) для LoRa пакета
+                // Full deviceId (8 hex = 4 bytes) for the LoRa packet
                 val fullId = call.deviceId.padStart(8, '0')
                 val idBytes = fullId.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
                 val pkt = ByteArray(1 + 4)
@@ -556,7 +556,7 @@ class VoiceFragment : Fragment() {
                 System.arraycopy(idBytes, 0, pkt, 1, 4.coerceAtMost(idBytes.size))
                 service?.bleManager?.send(pkt)
                 service?.addRecentCall(call.copy(timeMs = System.currentTimeMillis()))
-                // Установить как адресат для диалога (полный ID)
+                // Set as the recipient for the dialog (full ID)
                 targetId = call.deviceId
                 targetName = call.callSign
             }
@@ -610,7 +610,7 @@ class VoiceFragment : Fragment() {
             }
             val rssiStr = call.rssi?.let { " · ${formatRssi(it)}" } ?: ""
 
-            // Проверить актуальность peer (>15 мин = связь утрачена)
+            // Check whether the peer is current (>15 min = link lost)
             val peer = ServiceState.peers.value?.find { it.deviceId.endsWith(call.deviceId.takeLast(4)) }
             val isStale = peer != null && (now - peer.lastSeenMs > 15 * 60 * 1000)
             val staleStr = if (isStale && call.callType != "ALL") " · ✗" else ""

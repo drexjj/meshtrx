@@ -19,32 +19,32 @@ class AudioEngine {
     private var audioRecord: AudioRecord? = null
     private var audioTrack: AudioTrack? = null
     private var recording = false
-    private var monitoring = false // VOX мониторинг (микрофон слушает, но не кодирует)
+    private var monitoring = false // VOX monitoring (the microphone listens but doesn't encode)
     private var playing = false
-    @Volatile var sendAudio = false // true = кодировать и отправлять (PTT/VOX active)
+    @Volatile var sendAudio = false // true = encode and send (PTT/VOX active)
     private var recordThread: Thread? = null
     private var playThread: Thread? = null
     private val playbackQueue = LinkedBlockingQueue<ShortArray>(10)
 
     var onAudioEncoded: ((ByteArray) -> Unit)? = null
     var onRmsLevel: ((Int) -> Unit)? = null
-    var volumeBoost = 2.0f // усиление приёма (1.0 = норма, 3.0 = макс)
-    var squelchThreshold = 0 // порог шумоподавления RMS (0 = отключён)
-    @Volatile var agcEnabled = true // автоматическая подстройка уровня микрофона
+    var volumeBoost = 2.0f // receive gain (1.0 = normal, 3.0 = max)
+    var squelchThreshold = 0 // RMS noise gate threshold (0 = off)
+    @Volatile var agcEnabled = true // automatic microphone level adjustment
 
     // AGC state
     private var agcGain = 1.0f
-    // 4000, а не 8000: у речи пики в 4–5 раз выше среднего, и при 8000 громкие
-    // звуки обрезались о потолок ещё до кодека — на приёме это слышно как хрип.
-    // Громкость на той стороне добирает мягкое насыщение приёма.
+    // 4000, not 8000: speech peaks are 4–5 times above the average, and at 8000 loud
+    // sounds were clipped at the ceiling before the codec — on receive this is heard as wheezing.
+    // The volume on the other side is made up by soft saturation on receive.
     private val agcTargetRms = 4000f
     private val agcMinGain = 0.5f
     private val agcMaxGain = 10.0f
-    private val agcAttackRate = 0.05f  // быстрая атака
-    private val agcReleaseRate = 0.01f // медленный отпуск
-    // Короткий сигнал в конце чужой передачи. Кому-то он нужен — иначе не
-    // понять, договорил собеседник или связь оборвалась; кого-то раздражает,
-    // особенно в помещении. Поэтому выключаемый, а не зашитый.
+    private val agcAttackRate = 0.05f  // fast attack
+    private val agcReleaseRate = 0.01f // slow release
+    // A short signal at the end of someone else's transmission. Some people need it — otherwise you can't
+    // tell whether the other person finished talking or the link dropped; it annoys others,
+    // especially indoors. That's why it can be turned off rather than being hardcoded.
     @Volatile var rogerBeep = true
 
     fun init() {
@@ -86,9 +86,9 @@ class AudioEngine {
     }
 
     /**
-     * Запуск записи для PTT — кодирует и отправляет сразу.
+     * Start recording for PTT — encodes and sends right away.
      */
-    /** Микрофон, с которого писать: гарнитура на время передачи с её кнопки. null — как решит система. */
+    /** The microphone to record from: the headset during a transmission from its button. null — let the system decide. */
     var preferredInput: android.media.AudioDeviceInfo? = null
 
     fun startRecording() {
@@ -116,7 +116,7 @@ class AudioEngine {
     }
 
     /**
-     * Запуск мониторинга микрофона для VOX — слушает RMS, но кодирует только когда sendAudio=true.
+     * Start microphone monitoring for VOX — listens to RMS, but encodes only when sendAudio=true.
      */
     fun startVoxMonitoring() {
         if (monitoring || recording) return
@@ -150,13 +150,13 @@ class AudioEngine {
                 val frameBuf = ShortArray(FRAME_SAMPLES)
                 val read = audioRecord?.read(frameBuf, 0, FRAME_SAMPLES) ?: 0
                 if (read > 0) {
-                    // RMS — всегда считаем (для VOX и VU-meter)
+                    // RMS — always computed (for VOX and the VU meter)
                     var sum = 0L
                     for (s in frameBuf) sum += s.toLong() * s
                     val rms = sqrt(sum.toDouble() / read).toInt()
                     onRmsLevel?.invoke(rms)
 
-                    // AGC — подстройка уровня микрофона
+                    // AGC — microphone level adjustment
                     if (agcEnabled && rms > 100) {
                         val desiredGain = agcTargetRms / rms
                         val clampedTarget = desiredGain.coerceIn(agcMinGain, agcMaxGain)
@@ -168,7 +168,7 @@ class AudioEngine {
                         }
                     }
 
-                    // Кодировать только если sendAudio=true и есть реальный звук
+                    // Encode only if sendAudio=true and there's real sound
                     if (sendAudio) {
                         if (squelchThreshold == 0 || rms > squelchThreshold) {
                             System.arraycopy(frameBuf, 0, packetBuf, offset, read)
@@ -179,11 +179,11 @@ class AudioEngine {
                                 offset = 0
                             }
                         } else {
-                            // Тишина — не отправлять, сбросить буфер
+                            // Silence — don't send, reset the buffer
                             offset = 0
                         }
                     } else {
-                        offset = 0 // сброс буфера если TX выключен
+                        offset = 0 // reset the buffer if TX is off
                     }
                 }
             }
@@ -220,7 +220,7 @@ class AudioEngine {
 
     fun playEncodedPacket(codec2Data: ByteArray, isLastPacket: Boolean = false) {
         if (isLastPacket) {
-            // PTT_END — payload нулевой, не декодировать (иначе Codec2 выдаёт шум)
+            // PTT_END — zero payload, don't decode (otherwise Codec2 outputs noise)
             if (rogerBeep) playRogerBeep()
             return
         }
@@ -230,17 +230,17 @@ class AudioEngine {
     }
 
     /**
-     * Громкость приёма: мягкое насыщение вместо умножения. Раньше отсчёты
-     * умножались на усиление и обрезались о потолок — громче почти не
-     * становилось, зато появлялся хрип. tanh поднимает тихие места и плавно
-     * сжимает громкие, пик остаётся ниже потолка: на слух громче и без треска.
+     * Receive volume: soft saturation instead of multiplication. Previously the samples
+     * were multiplied by the gain and clipped at the ceiling — it barely got louder,
+     * but wheezing appeared. tanh raises quiet parts and smoothly
+     * compresses loud ones, the peak stays below the ceiling: louder to the ear and without crackle.
      */
     private fun loudness(pcm: ShortArray, boost: Float) {
         if (boost <= 1.0f) {
             if (boost < 1.0f) for (i in pcm.indices) pcm[i] = (pcm[i] * boost).toInt().toShort()
             return
         }
-        val k = boost * 0.8f    // мягче: при 1.5 сжатие само звучало как перегруз
+        val k = boost * 0.8f    // softer: at 1.5 the compression itself sounded like overload
         val norm = 0.95f / kotlin.math.tanh(k)
         for (i in pcm.indices) {
             val x = pcm[i] / 32768f
@@ -253,7 +253,7 @@ class AudioEngine {
     }
 
     private fun rogerBeepSamples(): ShortArray {
-        val duration = 0.08 // 80мс
+        val duration = 0.08 // 80 ms
         val samples = (SAMPLE_RATE * duration).toInt()
         val beep = ShortArray(samples)
         val freq1 = 1200.0
@@ -270,11 +270,11 @@ class AudioEngine {
         return beep
     }
 
-    /** Воспроизвести PCM напрямую (голосовые сообщения, личные PTT-записи).
-     *  withBeep — дописать сигнал конца передачи, как у живой речи (личная PTT-запись). */
+    /** Play PCM directly (voice messages, private PTT recordings).
+     *  withBeep — append the end-of-transmission signal, like live speech (private PTT recording). */
     fun playPcmDirect(pcm: ShortArray, withBeep: Boolean = false) {
-        // Та же мягкая громкость, что у живого приёма: умножение с обрезанием
-        // давало хрип и в голосовых, и в личных записях
+        // The same soft volume as live receive: multiplication with clipping
+        // caused wheezing in both voice messages and private recordings
         val loud = pcm.copyOf()
         loudness(loud, volumeBoost)
         val full = if (withBeep && rogerBeep) loud + rogerBeepSamples() else loud
@@ -293,7 +293,7 @@ class AudioEngine {
             .build()
         at.write(full, 0, full.size)
         at.play()
-        // Освободить после воспроизведения
+        // Release after playback
         Thread {
             Thread.sleep((pcm.size * 1000L / SAMPLE_RATE) + 100)
             at.stop()

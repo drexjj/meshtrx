@@ -36,11 +36,11 @@ android {
         }
     }
 
-    // Два установочных файла из одного кода: для сайта и для RuStore. Отличие
-    // одно — куда ведёт «Скачать» при новой версии. RuStore требует, чтобы
-    // установленное из магазина обновлялось через магазин; с сайта — с сайта.
-    // Версия, код и ключ подписи общие: люди переходят между ними без
-    // переустановки.
+    // Two install files from the same code: for the website and for RuStore. There's only
+    // one difference — where "Download" leads when there's a new version. RuStore requires that
+    // what was installed from the store is updated through the store; from the site — from the site.
+    // The version, code and signing key are shared: people move between them without
+    // reinstalling.
     flavorDimensions "store"
     productFlavors {
         site {
@@ -79,7 +79,7 @@ android {
 
     buildFeatures {
         viewBinding true
-        buildConfig true   // нужен для показа настоящей версии приложения
+        buildConfig true   // needed to show the real app version
     }
 }
 

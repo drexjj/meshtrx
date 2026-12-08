@@ -36,14 +36,14 @@ class LocationHelper(private val context: Context) {
     fun start() {
         if (listening) return
 
-        // GPS провайдер
+        // GPS provider
         if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
             locationManager.requestLocationUpdates(
                 LocationManager.GPS_PROVIDER, 15_000L, 5f, listener)
             Log.d(TAG, "GPS provider started")
         }
 
-        // Network провайдер (Wi-Fi/Cell) — как fallback
+        // Network provider (Wi-Fi/Cell) — as a fallback
         if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
             locationManager.requestLocationUpdates(
                 LocationManager.NETWORK_PROVIDER, 15_000L, 5f, listener)
@@ -52,7 +52,7 @@ class LocationHelper(private val context: Context) {
 
         listening = true
 
-        // Последнее известное
+        // Last known
         val lastGps = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
         val lastNet = locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
         val best = when {

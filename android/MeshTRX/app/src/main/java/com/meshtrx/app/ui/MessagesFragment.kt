@@ -12,7 +12,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.meshtrx.app.*
 import com.meshtrx.app.model.*
 
-/** С этой версии рация рассылает голосовое всем (файл с адресом 0000). */
+/** Since this version the radio broadcasts a voice message to all (a file with address 0000). */
 private const val VOICE_ALL_MIN_FW = "4.4.35"
 
 class MessagesFragment : Fragment() {
@@ -23,7 +23,7 @@ class MessagesFragment : Fragment() {
     private var destName: String? = null
     private lateinit var tvDest: TextView
     private lateinit var rvMessages: RecyclerView
-    private var currentFilter: String? = null // null = все
+    private var currentFilter: String? = null // null = all
     private val voiceRecorder = VoiceRecorder()
     private val handler = Handler(Looper.getMainLooper())
 
@@ -42,8 +42,8 @@ class MessagesFragment : Fragment() {
             stackFromEnd = true
         }
 
-        // Предел — 84 байта UTF-8, как режет прошивка, а не 84 символа: иначе
-        // русский текст длиннее 42 букв обрезался на рации молча
+        // The limit is 84 bytes of UTF-8, as the firmware cuts it, not 84 characters: otherwise
+        // Russian text longer than 42 letters was silently cut off on the radio
         val tvBytesLeft = v.findViewById<TextView>(R.id.tvBytesLeft)
         etMessage.filters = arrayOf(Utf8LimitFilter(MAX_TEXT_BYTES))
         etMessage.addTextChangedListener(object : android.text.TextWatcher {
@@ -56,7 +56,7 @@ class MessagesFragment : Fragment() {
             }
         })
 
-        // Отправка
+        // Sending
         btnSend.setOnClickListener {
             val text = etMessage.text.toString().trim()
             if (text.isNotEmpty() && text.toByteArray(Charsets.UTF_8).size <= MAX_TEXT_BYTES) {
@@ -65,7 +65,7 @@ class MessagesFragment : Fragment() {
             }
         }
 
-        // Голосовое сообщение
+        // Voice message
         val btnVoice = v.findViewById<ImageButton>(R.id.btnVoice)
         val layoutRecording = v.findViewById<LinearLayout>(R.id.layoutRecording)
         val tvRecTime = v.findViewById<TextView>(R.id.tvRecTime)
@@ -73,9 +73,9 @@ class MessagesFragment : Fragment() {
         val tvRecCancel = v.findViewById<TextView>(R.id.tvRecCancel)
 
         fun updateVoiceButtonVisibility() {
-            // Кнопка 🎤 — и в личном чате, и в общем канале (с прошивки 4.4.35
-            // рация умеет рассылать голосовое всем). Раньше была только в личном,
-            // и её просто не находили: чаще всего пишут в общий канал.
+            // The 🎤 button — both in the private chat and in the common channel (since firmware 4.4.35
+            // the radio can broadcast a voice message to all). Previously it was only in the private one,
+            // and people simply couldn't find it: they write to the common channel most often.
             val connected = ServiceState.connectionState.value == BleState.CONNECTED
             btnVoice.visibility = if (connected) View.VISIBLE else View.GONE
         }
@@ -93,7 +93,7 @@ class MessagesFragment : Fragment() {
         btnVoice.setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    // Старая прошивка голосовое «всем» не разошлёт — рации его отбросят
+                    // Old firmware won't broadcast a voice message "to all" — the radios will drop it
                     if (destId == null && UpdateChecker.firmwareOlder(
                             ServiceState.firmwareVersion.value, VOICE_ALL_MIN_FW)) {
                         Toast.makeText(requireContext(),
@@ -101,7 +101,7 @@ class MessagesFragment : Fragment() {
                             Toast.LENGTH_LONG).show()
                         return@setOnTouchListener true
                     }
-                    // Начать запись
+                    // Start recording
                     voiceRecorder.startRecording()
                     layoutRecording.visibility = View.VISIBLE
                     etMessage.visibility = View.GONE
@@ -125,7 +125,7 @@ class MessagesFragment : Fragment() {
             btnSend.visibility = View.VISIBLE
         }
 
-        // Выбор адресата
+        // Recipient choice
         btnDest.setOnClickListener {
             val sheet = FileDestPickerSheet()
             sheet.onSelected = { mac, name ->
@@ -143,7 +143,7 @@ class MessagesFragment : Fragment() {
             sheet.show(parentFragmentManager, "msg_dest")
         }
 
-        // Фильтр
+        // Filter
         v.findViewById<ImageButton>(R.id.btnClearChat).setOnClickListener {
             val count = ServiceState.messages.value?.size ?: 0
             if (count == 0) {
@@ -151,8 +151,8 @@ class MessagesFragment : Fragment() {
                     Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            // Спрашиваем обязательно: переписку не вернуть, а хранится она
-            // только на этом телефоне — у собеседников своя копия останется.
+            // We always ask: the conversation can't be restored, and it's stored
+            // only on this phone — the other parties will keep their own copy.
             androidx.appcompat.app.AlertDialog.Builder(requireContext())
                 .setMessage(getString(R.string.clear_chat_confirm))
                 .setPositiveButton(getString(R.string.clear_chat)) { _, _ ->
@@ -192,20 +192,20 @@ class MessagesFragment : Fragment() {
         btnSend.visibility = View.VISIBLE
 
         if (data != null) {
-            // Отправить через файловый протокол; без адресата — всем (0000)
+            // Send through the file protocol; without a recipient — to all (0000)
             val destMac = destId?.let { id -> byteArrayOf(
                 id.substring(0, 2).toInt(16).toByte(),
                 id.substring(2, 4).toInt(16).toByte()
             ) }
             val fileName = "voice_${java.text.SimpleDateFormat("HHmm", java.util.Locale.getDefault())
                 .format(java.util.Date())}.c2"
-            // Сохранить .c2 на диск для воспроизведения
+            // Save the .c2 to disk for playback
             val now = System.currentTimeMillis()
             val localPath = service?.saveVoiceData(fileName, now, data)
 
             service?.sendFile(fileName, 0x04, data, destMac, destName) // FILE_TYPE_VOICE = 0x04
 
-            // Добавить в чат как голосовое сообщение
+            // Add to the chat as a voice message
             val msg = ChatMessage(
                 id = now, text = "\uD83C\uDFA4 ${duration}s",
                 isOutgoing = true, senderId = "me",
@@ -257,7 +257,7 @@ class MessagesFragment : Fragment() {
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         spinner.adapter = adapter
 
-        // Восстановить выбор
+        // Restore the selection
         val idx = items.indexOf(currentFilter ?: getString(R.string.all))
         if (idx >= 0) spinner.setSelection(idx)
     }
@@ -304,14 +304,14 @@ class MessagesFragment : Fragment() {
             val params = holder.bubbleLayout.layoutParams as FrameLayout.LayoutParams
 
             if (msg.isOutgoing) {
-                // Исходящие — справа, синий пузырь
+                // Outgoing — on the right, blue bubble
                 params.gravity = Gravity.END
                 params.marginStart = 48.dp()
                 params.marginEnd = 0
                 holder.bubbleLayout.setBackgroundResource(R.drawable.bubble_outgoing)
                 holder.tvSender.visibility = View.GONE
             } else {
-                // Входящие — слева, серый пузырь
+                // Incoming — on the left, gray bubble
                 params.gravity = Gravity.START
                 params.marginStart = 0
                 params.marginEnd = 48.dp()
@@ -323,7 +323,7 @@ class MessagesFragment : Fragment() {
 
             holder.tvText.text = msg.text
 
-            // Голосовое сообщение — кнопка воспроизведения
+            // Voice message — a play button
             if (msg.voicePath != null) {
                 holder.tvText.setCompoundDrawablesWithIntrinsicBounds(
                     android.R.drawable.ic_media_play, 0, 0, 0)
@@ -336,30 +336,30 @@ class MessagesFragment : Fragment() {
                 holder.bubbleLayout.setOnClickListener(null)
             }
 
-            // Мета-строка: время + адресат + RSSI + статус доставки
+            // Meta line: time + recipient + RSSI + delivery status
             val rssiStr = msg.rssi?.let { " " + formatRssi(it) } ?: ""
-            // Когда рация слушает и открытый эфир, человек должен видеть, что
-            // именно пришло без шифра — иначе защищённое и нет выглядят одинаково.
+            // When the radio also listens to unencrypted traffic, the person must see what
+            // exactly arrived unencrypted — otherwise protected and unprotected look the same.
             val openMark = if (msg.encrypted == false &&
                     !ServiceState.keyFingerprint.value.isNullOrEmpty())
                 " " + getString(R.string.msg_open) else ""
             val destStr = if (msg.isOutgoing && msg.destName != null) " → ${msg.destName}" else ""
             val statusStr = if (msg.isOutgoing && msg.destId != null) {
                 when (msg.status) {
-                    MessageStatus.SENDING -> " \u23F3"    // ⏳ ждём подтверждения
-                    MessageStatus.DELIVERED -> " \u2713"  // ✓ адресат подтвердил
-                    // Рация адресата приняла, а человек ещё не видел: телефон
-                    // у неё не подключён. Словами, а не значком — галочка тут
-                    // обещала бы больше, чем случилось.
+                    MessageStatus.SENDING -> " \u23F3"    // ⏳ waiting for confirmation
+                    MessageStatus.DELIVERED -> " \u2713"  // ✓ the recipient confirmed
+                    // The recipient's radio accepted it, but the person hasn't seen it yet: their phone
+                    // isn't connected to it. In words, not an icon — a check mark here
+                    // would promise more than what happened.
                     MessageStatus.ACCEPTED -> " " + getString(R.string.msg_accepted)
-                    // ↑ — ушло в эфир, подтверждения нет. Не то же самое, что
-                    // «не доставлено»: потеряться мог и сам ответ.
+                    // ↑ — went out on air, no confirmation. Not the same as
+                    // "not delivered": the reply itself may have been lost.
                     MessageStatus.SENT -> " \u2191"       // ↑
                     MessageStatus.FAILED -> " \u2717"     // ✗
                     else -> ""
                 }
             } else if (msg.isOutgoing && msg.status == MessageStatus.FAILED) {
-                " \u2717"   // общее сообщение не ушло даже на свою рацию
+                " \u2717"   // a common message didn't even reach our own radio
             } else ""
             val metaBase = "${msg.time}$destStr$rssiStr"
             if (openMark.isNotEmpty()) {
@@ -374,7 +374,7 @@ class MessagesFragment : Fragment() {
                 holder.tvMeta.text = "$metaBase$statusStr"
             }
 
-            // Цвет статуса
+            // Status color
             if (msg.isOutgoing && msg.status == MessageStatus.FAILED) {
                 holder.tvMeta.setTextColor(Colors.redTx)
             } else if (msg.isOutgoing && msg.status == MessageStatus.DELIVERED) {
@@ -385,15 +385,15 @@ class MessagesFragment : Fragment() {
                 holder.tvMeta.setTextColor(Colors.textDim)
             }
 
-            // Retry при нажатии на FAILED сообщение
+            // Retry on tapping a FAILED message
             if (msg.isOutgoing && msg.status == MessageStatus.FAILED && msg.voicePath == null) {
-                // Текстовое — повторная отправка
+                // Text — resend
                 holder.bubbleLayout.setOnClickListener {
                     service?.sendTextMessage(msg.text, msg.destId, msg.destName)
                     Toast.makeText(requireContext(), "Retry...", Toast.LENGTH_SHORT).show()
                 }
             } else if (msg.isOutgoing && msg.status == MessageStatus.FAILED && msg.voicePath != null) {
-                // Голосовое — повторная отправка файла
+                // Voice message — resend the file
                 holder.bubbleLayout.setOnClickListener {
                     val file = java.io.File(msg.voicePath)
                     if (file.exists() && msg.destId != null) {
@@ -415,12 +415,12 @@ class MessagesFragment : Fragment() {
     }
 }
 
-/** Сколько байт текста помещается в пакет: столько берёт прошивка (main.cpp, SEND_MESSAGE) */
+/** How many bytes of text fit into a packet: as many as the firmware takes (main.cpp, SEND_MESSAGE) */
 private const val MAX_TEXT_BYTES = 84
 
 /**
- * Не даёт набрать больше maxBytes в UTF-8. Вставку, которая не влезает,
- * обрезает по целым символам — половина русской буквы в эфир не уйдёт.
+ * Doesn't allow typing more than maxBytes in UTF-8. A paste that doesn't fit
+ * is trimmed at whole characters — half of a Russian letter won't go on air.
  */
 private class Utf8LimitFilter(private val maxBytes: Int) : android.text.InputFilter {
     override fun filter(source: CharSequence, start: Int, end: Int,
@@ -428,7 +428,7 @@ private class Utf8LimitFilter(private val maxBytes: Int) : android.text.InputFil
         val kept = dest.subSequence(0, dstart).toString() + dest.subSequence(dend, dest.length)
         val room = maxBytes - kept.toByteArray(Charsets.UTF_8).size
         val insert = source.subSequence(start, end).toString()
-        if (insert.toByteArray(Charsets.UTF_8).size <= room) return null   // влезает целиком
+        if (insert.toByteArray(Charsets.UTF_8).size <= room) return null   // fits entirely
         val sb = StringBuilder()
         var used = 0
         var i = 0

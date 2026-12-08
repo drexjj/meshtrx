@@ -1,12 +1,12 @@
-"""Связь с устройством по BLE: подключение, переподключение, обмен пакетами.
+"""BLE link with the device: connection, reconnection, packet exchange.
 
-Живёт в своём потоке с собственным циклом asyncio — интерфейс не должен ждать
-радиоэфир. Наружу отдаёт разобранные события через колбэк.
+Lives in its own thread with its own asyncio loop — the interface shouldn't wait
+for the radio. It hands parsed events out through a callback.
 
-Переподключение здесь бесконечное и с повторным сканированием. Это не
-перестраховка: на Android ровно эти две вещи и были сломаны — лимит в десять
-попыток заставлял приложение замолчать навсегда, а connect по одному лишь
-адресу падал, потому что система забывает устройство после разрыва.
+Reconnection here is endless and rescans. This isn't
+overcaution: on Android exactly these two things were broken — the limit of ten
+attempts made the app go silent forever, and connecting by address alone
+failed because the system forgets the device after a disconnect.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from . import usb_link
 
 USB_PREFIX = "usb:"
 
-RECONNECT_DELAYS = (3, 5, 7, 10, 20, 30, 60)   # секунды, дальше — по последней
+RECONNECT_DELAYS = (3, 5, 7, 10, 20, 30, 60)   # seconds, after that — the last value
 
 
 @dataclass
@@ -49,7 +49,7 @@ class Link:
         self._usb: usb_link.UsbTransport | None = None
         self.authorized = False
 
-    # ---------- жизненный цикл потока ----------
+    # ---------- thread lifecycle ----------
     def start(self):
         if self._thread:
             return
@@ -72,9 +72,9 @@ class Link:
             try:
                 asyncio.run_coroutine_threadsafe(self._disconnect(), self._loop).result(5)
             except Exception:                                     # noqa: BLE001
-                # Windows не всегда успевает разорвать Bluetooth за 5 с, и
-                # программа падала на выходе с окном TimeoutError. Ждать дольше
-                # незачем: процесс всё равно закрывается, связь отпустит система.
+                # Windows doesn't always manage to drop Bluetooth within 5 s, and
+                # the program crashed on exit with a TimeoutError window. There's no reason
+                # to wait longer: the process is closing anyway, the system will release the link.
                 pass
             self._loop.call_soon_threadsafe(self._loop.stop)
         if self._thread:
@@ -86,7 +86,7 @@ class Link:
             raise RuntimeError("Link.start() was not called")
         return asyncio.run_coroutine_threadsafe(coro, self._loop)
 
-    # ---------- поиск ----------
+    # ---------- scanning ----------
     def scan(self, timeout: float = 6.0) -> list[Device]:
         return self._submit(self._scan(timeout)).result(timeout + 5)
 
@@ -99,16 +99,16 @@ class Link:
                 if dev.name and "MeshTRX" in dev.name:
                     found.append(Device(dev.name, dev.address, adv.rssi))
         except Exception as e:                                    # noqa: BLE001
-            # Без Bluetooth рацию всё равно можно подключить кабелем
+            # Without Bluetooth the radio can still be connected by cable
             self._on_state("scan_error", str(e))
         found.sort(key=lambda d: -(d.rssi or -999))
-        # Рации на кабеле — первыми: раз подключили провод, его и хотят
+        # Radios on a cable first: if a wire was plugged in, that's what's wanted
         found[:0] = [Device(f"MeshTRX via USB ({desc})", USB_PREFIX + dev)
                      for dev, desc in usb_link.find_ports()]
         self._on_state("scan_done", f"{len(found)}")
         return found
 
-    # ---------- подключение ----------
+    # ---------- connection ----------
     def connect(self, address: str):
         self._address = address
         self._want_connection = True
@@ -147,7 +147,7 @@ class Link:
     def _on_usb_state(self, state: str, detail: str):
         if state == "connected":
             self._connected_at = time.time()
-            # По кабелю PIN не нужен: доступ к проводу и так означает доступ к рации
+            # No PIN needed over the cable: access to the wire already means access to the radio
             self.authorized = True
             detail = USB_PREFIX + detail
         elif state == "disconnected":
@@ -178,8 +178,8 @@ class Link:
         self._on_state("connecting", self._address or "")
         target: object = self._address
         if self._attempt > 1:
-            # Свежий скан: после разрыва система забывает устройство, и
-            # подключение по одному лишь адресу не находит его.
+            # A fresh scan: after a disconnect the system forgets the device, and
+            # connecting by address alone doesn't find it.
             found = await BleakScanner.find_device_by_address(self._address, timeout=10)
             if found is None:
                 raise RuntimeError("device not found during scan")
@@ -210,7 +210,7 @@ class Link:
             except Exception:                                     # noqa: BLE001
                 pass
 
-    # ---------- обмен ----------
+    # ---------- exchange ----------
     def _on_notify(self, _sender, data: bytearray):
         try:
             self._on_event(proto.parse(bytes(data)))
@@ -218,7 +218,7 @@ class Link:
             self._on_state("parse_error", str(e))
 
     def send(self, payload: bytes):
-        """Отправить команду. Не блокирует вызывающий поток."""
+        """Send a command. Doesn't block the calling thread."""
         if self._usb:
             return self._usb.send(payload)
         if not self.connected:
@@ -233,8 +233,8 @@ class Link:
             self._on_state("send_error", str(e))
 
     def send_sync(self, payload: bytes, timeout: float = 5.0) -> bool:
-        """Отправить и дождаться подтверждения записи — для команд, порядок
-        которых важен (PIN, настройки, начало файла)."""
+        """Send and wait for the write confirmation — for commands whose order
+        matters (PIN, settings, file start)."""
         if self._usb:
             return self._usb.send(payload)
         if not self.connected:

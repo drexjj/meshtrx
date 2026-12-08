@@ -1,8 +1,8 @@
-"""Ядро клиента: связь, голос и состояние сети в одном месте.
+"""Client core: link, voice and network state in one place.
 
-Интерфейс (Qt или консоль) только подписывается на события и дёргает методы.
-Такое разделение позволяет проверять всю логику на живом устройстве без окна
-и не тащить Qt в тесты.
+The interface (Qt or console) only subscribes to events and calls methods.
+This separation makes it possible to test all the logic on a live device without a window
+and not drag Qt into the tests.
 """
 
 from __future__ import annotations
@@ -20,14 +20,14 @@ from . import protocol as proto
 from .audio import Capture, Playback
 from .link import Device, Link
 
-PEER_STALE_SEC = 15 * 60      # старше — абонент считается пропавшим
-# Предел одной передачи. Столько же стоит в прошивке и в записи голосовых
-# сообщений: в полудуплексе говорящий занимает канал целиком, и без предела
-# один человек затыкает всю сеть.
+PEER_STALE_SEC = 15 * 60      # older than this — the peer is considered gone
+# Limit of a single transmission. The same value is used in the firmware and in voice message
+# recording: in half-duplex the speaker occupies the whole channel, and without a limit
+# one person shuts up the whole network.
 PTT_MAX_SECONDS = 10
-# Сколько ждём ответа на входящий вызов, как экран вызова в телефоне. Рация
-# сама об окончании общего вызова не сообщает — без своего отсчёта вызов
-# висел бы вечно и не считался пропущенным.
+# How long we wait for an answer to an incoming call, like the call screen on the phone. The radio
+# doesn't report the end of an all-call itself — without our own countdown the call
+# would hang forever and wouldn't count as missed.
 CALL_RING_SECONDS = 30
 
 
@@ -41,10 +41,10 @@ class Message:
     delivered: bool = False
     seq: int | None = None
     time: float = field(default_factory=time.time)
-    stored: bool = False          # «принято нодой»: ждёт на рации адресата без телефона
+    stored: bool = False          # "accepted by node": waiting on the recipient's radio without a phone
     failed: bool = False
     encrypted: bool | None = None
-    voice: bytes | None = None    # голосовое сообщение: кадры Codec2 3200
+    voice: bytes | None = None    # voice message: Codec2 3200 frames
     file_name: str = ""
 
     @property
@@ -66,7 +66,7 @@ class FileTransfer:
 
 
 class Client:
-    """Всё состояние клиента. События наружу — через subscribe()."""
+    """All of the client's state. Events go out through subscribe()."""
 
     def __init__(self):
         self.link = Link(self._on_link_event, self._on_link_state)
@@ -96,15 +96,15 @@ class Client:
         self.ptt_active = False
         self.listen_all = True
 
-        # Шифрование эфира: ключ хранит рация, здесь только его отпечаток
+        # Air encryption: the radio stores the key, here we only have its fingerprint
         self.key_fingerprint = ""
         self.hear_plaintext: bool | None = None
         self.alien_packets = 0
         self.channel_scan: proto.ChannelScan | None = None
         self.firmware = ""
 
-        # Счётчики на вкладках, как в телефоне: непрочитанные сообщения и
-        # пропущенные вызовы. Обнуляет интерфейс, когда вкладку открывают.
+        # Counters on the tabs, like on the phone: unread messages and
+        # missed calls. The interface resets them when the tab is opened.
         self.unread_messages = 0
         self.missed_calls = 0
         self.chat_open = False
@@ -121,7 +121,7 @@ class Client:
         self._subscribers: list[Callable[[str, object], None]] = []
         self._lock = threading.Lock()
 
-    # ---------- подписка ----------
+    # ---------- subscription ----------
     def subscribe(self, callback: Callable[[str, object], None]):
         self._subscribers.append(callback)
 
@@ -132,25 +132,25 @@ class Client:
             except Exception:                                    # noqa: BLE001
                 pass
 
-    # ---------- подключение ----------
+    # ---------- connection ----------
     def start(self):
         self.link.start()
         self.playback.start()
-        # Соединение, брошенное без разрыва, устройство держит до супервизорного
-        # таймаута и всё это время не объявляет о себе — снаружи выглядит как
-        # «рация пропала». Поэтому закрываемся при любом выходе, включая Ctrl+C.
+        # A connection abandoned without a disconnect is held by the device until the supervision
+        # timeout, and all that time it doesn't advertise itself — from outside it looks like
+        # "the radio vanished". So we close on any exit, including Ctrl+C.
         atexit.register(self._emergency_stop)
         for sig in (signal.SIGINT, signal.SIGTERM):
             try:
                 previous = signal.getsignal(sig)
                 signal.signal(sig, lambda s, f, prev=previous: self._on_signal(s, f, prev))
             except (ValueError, OSError):
-                pass       # не главный поток — обработчик поставить нельзя
+                pass       # not the main thread — can't install the handler
 
     def _on_signal(self, sig, frame, previous):
-        """Закрыть соединение и завершиться так, как завершились бы без нас.
-        Раньше при стандартном обработчике сигнал просто глотался, и
-        программа не закрывалась по SIGTERM."""
+        """Close the connection and exit the way we would have exited without us.
+        Previously, with the default handler the signal was simply swallowed, and
+        the program didn't close on SIGTERM."""
         self._emergency_stop()
         if callable(previous):
             previous(sig, frame)
@@ -187,27 +187,27 @@ class Client:
     def submit_pin(self, pin: int):
         self.link.send_sync(proto.pin_check(pin))
 
-    # ---------- команды ----------
+    # ---------- commands ----------
     def request_settings(self):
         self.link.send(proto.get_settings())
 
     def keepalive(self):
-        """Напомнить устройству, что на другом конце кто-то есть.
+        """Remind the device that someone is on the other end.
 
-        Устройство освобождает канал, если клиент долго молчит: иначе
-        брошенное соединение делает рацию невидимой для всех остальных.
-        Клиент, который просто слушает эфир, обязан подавать признаки жизни.
+        The device frees the slot if the client stays silent for long: otherwise
+        an abandoned connection makes the radio invisible to everyone else.
+        A client that just listens to the air must show signs of life.
         """
         if self.link.connected:
             self.link.send(proto.get_settings())
 
     def apply_settings(self, **values):
-        """Настройки уходят одним JSON — устройство так их и ждёт."""
+        """Settings go as a single JSON — that's how the device expects them."""
         self.link.send_sync(proto.set_settings(json.dumps(values)))
         self.settings.update(values)
 
     def scan_peers(self):
-        """Обновить список абонентов, не дожидаясь их очередных маяков."""
+        """Refresh the peer list without waiting for their next beacons."""
         self.link.send(proto.scan_peers())
 
     def set_channel(self, ch: int):
@@ -285,8 +285,8 @@ class Client:
 
     def send_file(self, name: str, data: bytes, file_type: int = proto.FileType.BINARY,
                   dest_id: str | None = None, chunk: int = 96):
-        """Файл сначала целиком загружается в память устройства, и только потом
-        уходит в эфир — так же, как это делает телефон."""
+        """The file is first loaded entirely into the device's memory, and only then
+        goes out on the air — the same way the phone does it."""
         transfer = FileTransfer(name=name, size=len(data), incoming=False,
                                 peer_id=dest_id or "")
         self.transfers.append(transfer)
@@ -294,8 +294,8 @@ class Client:
 
         self.upload_status = None
         self.link.send_sync(proto.file_upload_start(name, file_type, len(data), dest_id))
-        # Ждём ответа устройства: молча слать содержимое в занятое или
-        # переполненное устройство бессмысленно — оно всё равно его выбросит.
+        # Wait for the device's reply: silently sending content to a busy or
+        # full device is pointless — it will throw it away anyway.
         deadline = time.time() + 3
         while time.time() < deadline and self.upload_status is None:
             time.sleep(0.05)
@@ -308,13 +308,13 @@ class Client:
             self.link.send_sync(proto.file_upload_data(data[off:off + chunk]))
             transfer.done = min(off + chunk, len(data))
             self._emit("transfer", transfer)
-            time.sleep(0.02)          # устройство пишет в свою память, не спешим
+            time.sleep(0.02)          # the device is writing to its memory, don't rush
         return transfer
 
-    # ---------- голосовые сообщения ----------
+    # ---------- voice messages ----------
     def start_voice_record(self):
-        """Запись голосового сообщения: тот же захват, что у передачи, но
-        кадры копятся в памяти, а не уходят в эфир."""
+        """Recording a voice message: the same capture as for transmission, but
+        the frames accumulate in memory instead of going on the air."""
         if self.recording or self.ptt_active:
             return
         self.recording = True
@@ -336,9 +336,9 @@ class Client:
         return bytes(self._rec)
 
     def send_voice(self, data: bytes, dest_id: str | None = None) -> Message | None:
-        """Голосовое уходит файлом. Всем — с прошивки 4.4.35, без подтверждений:
-        итог «разослано», а не «доставлено»."""
-        if len(data) < 8 * 50:            # меньше секунды — случайное нажатие
+        """A voice message goes as a file. To all — since firmware 4.4.35, without confirmations:
+        the result is "sent to all", not "delivered"."""
+        if len(data) < 8 * 50:            # less than a second — an accidental press
             return None
         msg = Message(text="", outgoing=True, peer_id=dest_id or proto.BROADCAST,
                       peer_name=self.peer_name(dest_id), voice=data)
@@ -351,12 +351,12 @@ class Client:
         return msg
 
     def play_voice(self, data: bytes):
-        """Проиграть запись: кадры уходят в тот же буфер, что и живой эфир."""
+        """Play a recording: the frames go into the same buffer as the live air."""
         step = proto.AUDIO_PACKET_BYTES
         for off in range(0, len(data) - step + 1, step):
             self.playback.push(data[off:off + step], off + 2 * step > len(data))
 
-    # ---------- голос ----------
+    # ---------- voice ----------
     def start_ptt(self):
         if self.ptt_active or not self.link.connected:
             return
@@ -386,8 +386,8 @@ class Client:
                 return
             self._rec.extend(packet)
             return
-        # Предел речи проверяем здесь: кадры приходят каждые 80 мс, отдельный
-        # таймер ради этого заводить незачем.
+        # We check the speech limit here: frames arrive every 80 ms, there's no need
+        # to set up a separate timer for this.
         if time.time() - self._ptt_started >= PTT_MAX_SECONDS:
             self._emit("ptt_limit", PTT_MAX_SECONDS)
             self.stop_ptt()
@@ -403,7 +403,7 @@ class Client:
         self.mic_level = level
         self._emit("mic_level", level)
 
-    # ---------- абоненты ----------
+    # ---------- peers ----------
     def peer_name(self, peer_id: str | None) -> str:
         if not peer_id or peer_id == proto.BROADCAST:
             return "all"
@@ -416,14 +416,14 @@ class Client:
         return [p for pid, p in self.peers.items()
                 if now - self.peer_seen.get(pid, 0) < PEER_STALE_SEC]
 
-    # ---------- события связи ----------
+    # ---------- link events ----------
     def _on_link_state(self, state: str, detail: str):
         self.state, self.state_detail = state, detail
         if state == "connected":
-            # По кабелю PIN не спрашиваем: провод в руках — доступ к рации и так есть
+            # We don't ask for a PIN over the cable: whoever holds the wire already has access to the radio
             if self.link.via_usb:
                 self.authorized = True
-            # Рация могла смениться: сетку сбрасываем на 868 до её ответа.
+            # The radio may have changed: reset the grid to 868 until it replies.
             self.band = proto.Band()
             self._emit("band", self.band)
             self.link.send(proto.get_fw_version())
@@ -500,7 +500,7 @@ class Client:
             self.upload_status = event
             if self._voice_out and event.final:
                 self._voice_out.delivered = event.code == 3
-                self._voice_out.stored = event.code == 6   # разослано всем
+                self._voice_out.stored = event.code == 6   # sent to all
                 self._voice_out.failed = not event.ok
                 self._emit("message", self._voice_out)
                 self._voice_out = None
@@ -521,7 +521,7 @@ class Client:
             self._handle_named(event[0], event[1])
 
     def _call_unanswered(self, call: proto.IncomingCall):
-        """Вызов так и не приняли и не отклонили — пропущенный."""
+        """The call was neither accepted nor declined — missed."""
         with self._lock:
             if self.incoming_call is call:
                 self.incoming_call = None
@@ -535,7 +535,7 @@ class Client:
             self._emit("counters", None)
 
     def _file_received(self, tr: FileTransfer):
-        """Голос — в чат или сразу в динамик, остальное — пользователю на диск."""
+        """Voice goes to the chat or straight to the speaker, everything else to the user's disk."""
         ftype = getattr(tr, "file_type", None)
         if ftype == proto.FileType.VOICE:
             msg = Message(text="", outgoing=False, peer_id=tr.peer_id,
@@ -545,7 +545,7 @@ class Client:
             self._count_unread()
             self._emit("message", msg)
         elif ftype == proto.FileType.PTT_VOICE:
-            # Адресная передача кнопкой «Говорить» — играем сразу, как эфир
+            # Addressed transmission with the "Talk" button — play right away, like the air
             self.play_voice(bytes(tr.data))
             self._emit("audio_rx", proto.AudioFrame(tr.peer_id, b"", True))
         else:
@@ -553,7 +553,7 @@ class Client:
 
     def _handle_named(self, kind: str, payload):
         if kind == "ptt_button":
-            # Кнопка на ноде говорит в общий канал, как кнопка «Говорить»
+            # The button on the node talks to the common channel, like the "Talk" button
             if payload:
                 self.start_ptt()
             else:
@@ -589,8 +589,8 @@ class Client:
             self._emit("key", None)
 
         elif kind == "call_status":
-            # 3 — время вышло, 4 — вызов отменён. Если окно вызова ещё ждало
-            # ответа, вызов пропущен.
+            # 3 — time ran out, 4 — the call was cancelled. If the call window was still waiting
+            # for an answer, the call is missed.
             if payload and payload[0] >= 3:
                 if self.incoming_call is not None:
                     self.missed_calls += 1
@@ -600,9 +600,9 @@ class Client:
                 self._emit("call", None)
 
         elif kind == "location_request":
-            # Своих координат у настольного клиента нет: отвечаем тем, что
-            # задал пользователь в настройках, иначе нулями — устройство ждёт
-            # ответа и без него держит запрос.
+            # The desktop client has no coordinates of its own: we reply with what
+            # the user set in settings, otherwise zeros — the device waits for
+            # a reply and holds the request without it.
             lat = self.settings.get("my_lat")
             lon = self.settings.get("my_lon")
             self.link.send(proto.location_update(lat, lon))

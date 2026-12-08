@@ -10,11 +10,11 @@ import androidx.appcompat.app.AlertDialog
 import java.io.File
 
 /**
- * Запись сбоев: при падении приложения текст ошибки сохраняется в файл, а при
- * следующем запуске человеку предлагается его скопировать или отправить.
+ * Crash recording: when the app crashes, the error text is saved to a file, and on
+ * the next launch the person is offered to copy or send it.
  *
- * Без этого о падении у человека на руках было только «снова схлопнулось»:
- * логов с чужого телефона не достать, и место ошибки приходилось угадывать.
+ * Without this, all the person knew about a crash was "it closed again":
+ * you can't get logs from someone else's phone, and the error location had to be guessed.
  */
 object CrashLog {
     private const val FILE = "last_crash.txt"
@@ -43,7 +43,7 @@ object CrashLog {
         }
     }
 
-    /** Если в прошлый раз приложение упало — показать текст ошибки один раз. */
+    /** If the app crashed last time — show the error text once. */
     fun offerReport(activity: Activity) {
         val f = File(activity.filesDir, FILE)
         if (!f.exists()) return

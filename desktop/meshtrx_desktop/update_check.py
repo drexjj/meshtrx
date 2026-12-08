@@ -1,4 +1,4 @@
-"""Проверка новой версии: тот же latest.json, что спрашивают телефоны."""
+"""New version check: the same latest.json that the phones ask for."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ def _ver(v: str) -> tuple[int, ...]:
 
 
 def check(timeout: float = 8.0) -> dict:
-    """Вернуть {'current', 'latest', 'newer', 'url', 'firmware'}; при ошибке — 'error'."""
+    """Return {'current', 'latest', 'newer', 'url', 'firmware'}; on error — 'error'."""
     last_error = ""
     for url in LATEST_URLS:
         try:

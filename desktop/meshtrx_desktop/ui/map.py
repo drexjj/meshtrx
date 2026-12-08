@@ -1,8 +1,8 @@
-"""Карта: абоненты по координатам из маяков.
+"""Map: peers by the coordinates from beacons.
 
-Тайлов не грузим — клиент должен работать там, где интернета нет по условию
-задачи. Рисуем простую проекцию: свои координаты в центре, остальные вокруг
-с масштабом в метрах.
+We don't load tiles — the client must work where there's no internet by the nature of
+the task. We draw a simple projection: our coordinates in the center, the others around
+with a scale in meters.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ class MapView(QWidget):
         super().__init__()
         self.client = client
         self.setMinimumSize(420, 420)
-        self.scale_m = 2000.0        # половина стороны экрана в метрах
+        self.scale_m = 2000.0        # half of the screen side in meters
 
     def paintEvent(self, _event):
         p = QPainter(self)

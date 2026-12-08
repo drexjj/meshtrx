@@ -23,9 +23,9 @@ class CallPickerSheet : BottomSheetDialogFragment() {
     enum class SortMode { RSSI, NAME, DISTANCE }
     private var sortMode = SortMode.RSSI
 
-    // Группы (сохраняются локально)
+    // Groups (saved locally)
     data class Group(val name: String, val memberIds: List<String>)
-    private val groups = mutableListOf<Group>() // TODO: загружать из SharedPreferences
+    private val groups = mutableListOf<Group>() // TODO: load from SharedPreferences
 
     override fun onCreateView(inflater: LayoutInflater, c: ViewGroup?, s: Bundle?): View {
         val v = inflater.inflate(R.layout.sheet_call_picker, c, false)
@@ -40,7 +40,7 @@ class CallPickerSheet : BottomSheetDialogFragment() {
 
         rvList.layoutManager = LinearLayoutManager(requireContext())
 
-        // Табы
+        // Tabs
         tabs.addTab(tabs.newTab().setText(getString(R.string.stations)))
         tabs.addTab(tabs.newTab().setText(getString(R.string.groups)))
         tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
@@ -54,17 +54,17 @@ class CallPickerSheet : BottomSheetDialogFragment() {
             override fun onTabReselected(tab: TabLayout.Tab) {}
         })
 
-        // Сортировка
+        // Sorting
         btnSortRssi.setOnClickListener { sortMode = SortMode.RSSI; updateList() }
         btnSortName.setOnClickListener { sortMode = SortMode.NAME; updateList() }
         btnSortDist.setOnClickListener { sortMode = SortMode.DISTANCE; updateList() }
 
         btnNewGroup.setOnClickListener {
-            // TODO: диалог создания группы
+            // TODO: group creation dialog
             Toast.makeText(requireContext(), getString(R.string.groups_coming_soon), Toast.LENGTH_SHORT).show()
         }
 
-        // Обновлять при изменении peers
+        // Update when peers change
         ServiceState.peers.observe(viewLifecycleOwner) { updateList() }
 
         updateList()
@@ -121,7 +121,7 @@ class CallPickerSheet : BottomSheetDialogFragment() {
         dismiss()
     }
 
-    // === Адаптеры ===
+    // === Adapters ===
 
     inner class PeerAdapter(
         private val peers: List<Peer>,
@@ -150,7 +150,7 @@ class CallPickerSheet : BottomSheetDialogFragment() {
             holder.tvDetails.text = "${formatRssi(peer.rssi)}  ${peer.txPower}dBm" +
                     (peer.batteryPct?.let { "  $it%" } ?: "") + distStr
 
-            // Время с последнего пинга
+            // Time since the last ping
             val ago = (System.currentTimeMillis() - peer.lastSeenMs) / 1000
             holder.tvLastSeen.text = when {
                 ago < 60 -> "${ago}s ago"
@@ -158,15 +158,15 @@ class CallPickerSheet : BottomSheetDialogFragment() {
                 else -> "${ago / 3600}h ago"
             }
 
-            // Статус цвет
+            // Status color
             val statusColor = when {
-                ago < 300 -> android.graphics.Color.parseColor("#4CAF50")   // зелёный
-                ago < 600 -> android.graphics.Color.parseColor("#FFC107")   // жёлтый
-                else -> android.graphics.Color.parseColor("#F44336")         // красный
+                ago < 300 -> android.graphics.Color.parseColor("#4CAF50")   // green
+                ago < 600 -> android.graphics.Color.parseColor("#FFC107")   // yellow
+                else -> android.graphics.Color.parseColor("#F44336")         // red
             }
             holder.viewStatus.setBackgroundColor(statusColor)
 
-            // RSSI бар: -120..-30
+            // RSSI bar: -120..-30
             holder.progressSignal.progress = ((peer.rssi + 120) * 100 / 90).coerceIn(0, 100)
 
             holder.btnCall.setOnClickListener { onCall(peer) }

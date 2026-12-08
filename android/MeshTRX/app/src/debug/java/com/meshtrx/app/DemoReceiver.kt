@@ -10,13 +10,14 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 /**
- * Демо-данные для снимков экрана и роликов: подключённая рация, станции
- * вокруг (одна — ретранслятор), переписка, файлы, шум каналов. Только в
- * отладочной сборке; трогает лишь ServiceState, в эфир ничего не уходит.
+ * Demo data for screenshots and videos: a connected radio, stations
+ * around (one is a repeater), conversations, files, channel noise. Only in the
+ * debug build; touches only ServiceState, nothing goes out on the air.
+ * The Russian strings below are the demo content for lang=ru screenshots.
  */
 class DemoReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
-        val lang = intent.getStringExtra("lang") ?: "ru"
+        val lang = intent.getStringExtra("lang") ?: "en"
         Handler(Looper.getMainLooper()).post { fill(ctx, lang == "en") }
     }
 
@@ -74,7 +75,7 @@ class DemoReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        // Окрестности условного полигона; координаты выдуманы для ролика
+        // Around a notional test area; the coordinates are made up for the video
         var intent0Lat = 55.7512
         var intent0Lon = 37.6184
     }

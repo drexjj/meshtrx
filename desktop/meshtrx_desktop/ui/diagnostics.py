@@ -1,4 +1,4 @@
-"""Вкладка диагностики: журнал событий и счётчики — то, чего нет в телефоне."""
+"""Diagnostics tab: event log and counters — something the phone doesn't have."""
 
 from __future__ import annotations
 

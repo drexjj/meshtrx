@@ -22,17 +22,17 @@ class RadarView @JvmOverloads constructor(
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private var azimuth = 0f
 
-    // Масштаб
+    // Scale
     private val ranges = doubleArrayOf(0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0)
-    private var rangeIndex = 5 // 5.0 км по умолчанию
+    private var rangeIndex = 5 // 5.0 km by default
     private var autoScale = true
 
-    // Режим контраста: false = обычный (тёмный), true = высокий (для улицы)
+    // Contrast mode: false = normal (dark), true = high (for outdoors)
     private var highContrast = false
 
     private val dp = context.resources.displayMetrics.density
 
-    // ---- Цвета: обычный режим ----
+    // ---- Colors: normal mode ----
     private object NormalColors {
         val bg get() = Colors.bgDeep
         val grid get() = Colors.secondaryBorder
@@ -52,7 +52,7 @@ class RadarView @JvmOverloads constructor(
         val cardinal get() = Colors.textFaint
     }
 
-    // ---- Цвета: высококонтрастный режим (улица) ----
+    // ---- Colors: high-contrast mode (outdoors) ----
     private object HiColors {
         val bg = Color.BLACK
         val grid = Color.parseColor("#3E6BC4")
@@ -72,7 +72,7 @@ class RadarView @JvmOverloads constructor(
         val cardinal = Color.parseColor("#9DB8F0")
     }
 
-    // Текущие цвета (переключаются)
+    // Current colors (switchable)
     private var C = NormalColors
 
     // Paints
@@ -91,10 +91,10 @@ class RadarView @JvmOverloads constructor(
     private val paintButtonStroke = Paint(Paint.ANTI_ALIAS_FLAG)
     private val paintPeerRing = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    // Пульсация центра
+    // Center pulsing
     private var pulsePhase = 0f
 
-    // Кнопки (rect для hit testing)
+    // Buttons (rect for hit testing)
     private val btnPlusRect = RectF()
     private val btnMinusRect = RectF()
     private val btnContrastRect = RectF()
@@ -250,7 +250,7 @@ class RadarView @JvmOverloads constructor(
         val myLat = ServiceState.myLat.value
         val myLon = ServiceState.myLon.value
 
-        // Вычислить peers
+        // Compute peers
         val peerPoints = mutableListOf<PeerPoint>()
         val now = System.currentTimeMillis()
         ServiceState.peers.value?.forEach { peer ->
@@ -262,7 +262,7 @@ class RadarView @JvmOverloads constructor(
             }
         }
 
-        // Автомасштаб по дальней станции с ненулевым RSSI
+        // Auto-scale by the farthest station with a nonzero RSSI
         if (autoScale) {
             val maxDist = peerPoints
                 .filter { it.rssi != 0 }
@@ -270,21 +270,21 @@ class RadarView @JvmOverloads constructor(
             rangeIndex = if (maxDist != null) {
                 pickRangeIndex(maxDist)
             } else {
-                5 // 5 км по умолчанию
+                5 // 5 km by default
             }
         }
 
         val rangeKm = ranges[rangeIndex]
 
-        // Перекрестие
+        // Crosshair
         canvas.drawLine(cx, cy - radius, cx, cy + radius, paintCross)
         canvas.drawLine(cx - radius, cy, cx + radius, cy, paintCross)
 
-        // Вращение по компасу (север сверху)
+        // Rotation by compass (north up)
         canvas.save()
         canvas.rotate(-azimuth, cx, cy)
 
-        // Кольца дистанции (4 кольца)
+        // Distance rings (4 rings)
         for (i in 1..4) {
             val ringKm = rangeKm * i / 4.0
             val r = (ringKm / rangeKm * radius).toFloat()
@@ -296,12 +296,12 @@ class RadarView @JvmOverloads constructor(
             }
         }
 
-        // Расстояние у внешнего кольца
+        // Distance at the outer ring
         val outerLabel = formatDist(rangeKm)
         paintGridText.textAlign = Paint.Align.LEFT
         canvas.drawText(outerLabel, cx + 5 * dp, cy - radius + 15 * dp, paintGridText)
 
-        // Метки сторон света
+        // Cardinal direction marks
         val cardinalOffset = 8f * dp
         canvas.drawText(resources.getString(R.string.north), cx, cy - radius - cardinalOffset, paintNorth)
         paintCardinal.textAlign = Paint.Align.CENTER
@@ -318,27 +318,27 @@ class RadarView @JvmOverloads constructor(
             val px = cx + r * cos(angleRad).toFloat()
             val py = cy + r * sin(angleRad).toFloat()
 
-            // Цвет по давности
+            // Color by age
             val baseColor = when {
                 pp.ageSec < 300 -> if (highContrast) HiColors.peer else NormalColors.peer
                 pp.ageSec < 600 -> if (highContrast) HiColors.peerYellow else NormalColors.peerYellow
                 else -> if (highContrast) HiColors.peerRed else NormalColors.peerRed
             }
 
-            // Яркость по RSSI: сильный сигнал = ярче, слабый = тусклее
+            // Brightness by RSSI: strong signal = brighter, weak = dimmer
             val rssiAlpha = ((pp.rssi + 120).coerceIn(10, 100) * 255 / 100).coerceIn(80, 255)
             paintPeer.color = baseColor
             paintPeer.alpha = rssiAlpha
 
-            // Размер точки
+            // Dot size
             val dotRadius = 4f * dp
             canvas.drawCircle(px, py, dotRadius, paintPeer)
 
-            // Позывной на точке
+            // Call sign on the dot
             paintPeerText.alpha = rssiAlpha
             canvas.drawText(pp.callSign, px, py - dotRadius - 5 * dp, paintPeerText)
 
-            // Расстояние + RSSI под точкой
+            // Distance + RSSI under the dot
             val distLabel = formatDist(pp.distKm)
             val infoLabel = "$distLabel " + formatRssi(pp.rssi)
             paintPeerDist.alpha = rssiAlpha
@@ -347,7 +347,7 @@ class RadarView @JvmOverloads constructor(
 
         canvas.restore()
 
-        // Центр — своя позиция с пульсацией
+        // Center — own position with pulsing
         pulsePhase = (pulsePhase + 0.05f) % (2f * PI.toFloat())
         val pulseR = 4f * dp + 3f * dp * sin(pulsePhase)
         val centerColor = if (highContrast) HiColors.center else NormalColors.center
@@ -358,12 +358,12 @@ class RadarView @JvmOverloads constructor(
         canvas.drawCircle(cx, cy, pulseR * 2.5f, paintCenter)
         paintCenter.alpha = 255
 
-        // --- Кнопки (не вращаются) ---
+        // --- Buttons (don't rotate) ---
         val btnSize = 40f * dp
         val btnMargin = 12f * dp
         val btnRight = width - btnMargin
 
-        // Кнопки +/− внизу справа
+        // +/− buttons at the bottom right
         val btnBottomMinus = height - btnMargin
         btnMinusRect.set(btnRight - btnSize, btnBottomMinus - btnSize, btnRight, btnBottomMinus)
         canvas.drawRoundRect(btnMinusRect, 8f * dp, 8f * dp, paintButton)
@@ -376,20 +376,20 @@ class RadarView @JvmOverloads constructor(
         canvas.drawRoundRect(btnPlusRect, 8f * dp, 8f * dp, paintButtonStroke)
         canvas.drawText("+", btnPlusRect.centerX(), btnPlusRect.centerY() + 7f * dp, paintButtonText)
 
-        // Кнопка контраста (левый нижний угол)
+        // Contrast button (bottom left corner)
         val cBtnSize = 40f * dp
         val cBtnLeft = btnMargin
         val cBtnTop = height - btnMargin - cBtnSize
         btnContrastRect.set(cBtnLeft, cBtnTop, cBtnLeft + cBtnSize, cBtnTop + cBtnSize)
         canvas.drawRoundRect(btnContrastRect, 8f * dp, 8f * dp, paintButton)
         canvas.drawRoundRect(btnContrastRect, 8f * dp, 8f * dp, paintButtonStroke)
-        // Иконка: солнце (☀) для высокого контраста, луна (☾) для обычного
+        // Icon: sun (☀) for high contrast, moon (☾) for normal
         val contrastIcon = if (highContrast) "☀" else "☾"
         paintButtonText.textSize = 22f * dp
         canvas.drawText(contrastIcon, btnContrastRect.centerX(), btnContrastRect.centerY() + 8f * dp, paintButtonText)
         paintButtonText.textSize = 20f * dp
 
-        // Обновлять для анимации
+        // Update for the animation
         postInvalidateDelayed(50)
     }
 

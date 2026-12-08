@@ -3,7 +3,7 @@ package com.meshtrx.app
 import android.util.Log
 
 /**
- * VOX (Voice Operated Exchange) — автоматическое управление TX по голосу.
+ * VOX (Voice Operated Exchange) — automatic voice-controlled TX.
  * State machine: IDLE → ATTACK → ACTIVE → HANGTIME → IDLE
  */
 class VoxEngine {
@@ -44,7 +44,7 @@ class VoxEngine {
             }
             State.ATTACK -> {
                 if (rms < threshold) {
-                    // Щелчок / помеха — вернуться
+                    // A click / interference — go back
                     state = State.IDLE
                     onStateChanged?.invoke(state)
                 } else if (now - timerStart >= attackMs) {
@@ -62,7 +62,7 @@ class VoxEngine {
             }
             State.HANGTIME -> {
                 if (rms > threshold) {
-                    // Продолжение речи
+                    // Speech continues
                     state = State.ACTIVE
                     onStateChanged?.invoke(state)
                 } else if (now - timerStart >= hangtimeMs) {
@@ -73,7 +73,7 @@ class VoxEngine {
             }
         }
 
-        // Callbacks на переходах
+        // Callbacks on transitions
         if (!prevActive && isActive) {
             onTxActivated?.invoke()
         } else if (prevActive && !isActive) {

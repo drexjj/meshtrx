@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Проверка настольного клиента на живой паре: клиент ↔ устройство ↔ устройство.
+"""Testing the desktop client on a live pair: client ↔ device ↔ device.
 
-Слева — компьютер с клиентом, подключённый по BLE к своей плате. Справа —
-вторая плата с тестовой консолью, она играет роль корреспондента в эфире.
-Так проверяется весь путь целиком: интерфейсное ядро, BLE, радио и обратно.
+On the left, a computer with the client, connected over BLE to its own board. On the right,
+a second board with the test console, which plays the correspondent on the air.
+This checks the whole path: the client core, BLE, radio and back.
 
-Запуск (из корня репозитория):
+Run (from the repository root):
     PYTHONPATH=firmware/test/harness/vendor \
         .venv-desktop/bin/python desktop/tests/test_live.py [--only text,voice]
 
-Блоки: link, text, voice, calls, beacon, files, settings, reconnect, load.
+Blocks: link, text, voice, calls, beacon, files, settings, reconnect, load.
 """
 
 from __future__ import annotations
@@ -30,8 +30,8 @@ from meshtrx_desktop.client import Client                   # noqa: E402
 from meshtrx_desktop.codec2 import Codec2, PACKET_SAMPLES   # noqa: E402
 
 CHANNEL = 22
-BOARD_POWER = 9          # плата-корреспондент: платы стоят на столе
-CLIENT_POWER = 14        # мощность устройства клиента задаём через сам клиент
+BOARD_POWER = 9          # the correspondent board: the boards sit on the desk
+CLIENT_POWER = 14        # the client device power is set through the client itself
 
 results: list[tuple[str, bool, str]] = []
 
@@ -52,7 +52,7 @@ def wait_until(predicate, timeout: float, step: float = 0.2) -> bool:
 
 
 class Collector:
-    """Считает события клиента — тесту нужен не факт «что-то пришло», а сколько."""
+    """Counts client events — the test needs not just "something arrived", but how many."""
 
     def __init__(self, client: Client):
         self.counts: dict[str, int] = {}
@@ -73,56 +73,57 @@ class Collector:
             self.counts.clear()
 
 
-# ---------------------------------------------------------------- блоки
+# ---------------------------------------------------------------- blocks
 
 def test_link(client: Client, board: Board, col: Collector, peer_addr: str):
-    print("\n[1] Связь клиента с устройством")
-    check("устройство подключено", client.link.connected)
-    check("настройки прочитаны", bool(client.settings),
+    print("\n[1] Client link with the device")
+    check("device connected", client.link.connected)
+    check("settings read", bool(client.settings),
           ", ".join(f"{k}={v}" for k, v in list(client.settings.items())[:3]))
     ok = wait_until(lambda: col.count("status") > 0, 20)
-    check("устройство шлёт статус", ok,
-          f"канал {client.channel}, сигнал {client.rssi} дБм" if ok else "нет статуса за 20 с")
+    check("device sends status", ok,
+          f"channel {client.channel}, signal {client.rssi} dBm" if ok else "no status in 20 s")
 
 
 def test_text(client: Client, board: Board, col: Collector, peer_addr: str):
-    print("\n[2] Текстовые сообщения")
+    print("\n[2] Text messages")
     board.drain()
     client.send_message("desktop-to-air", peer_addr)
     ev = board.wait("TEXT_RX", 12.0)
-    check("адресное сообщение клиента дошло до платы", ev is not None,
-          f"len={ev.get('len')} crc={ev.get('crc')}" if ev else "не принято")
+    check("client's addressed message reached the board", ev is not None,
+          f"len={ev.get('len')} crc={ev.get('crc')}" if ev else "not received")
 
-    # У платы-корреспондента нет телефона: с прошивки 4.4.32 она отвечает
-    # «принято нодой» — сообщение ждёт на рации, — а не «доставлено»
+    # The correspondent board has no phone: since firmware 4.4.32 it replies
+    # "accepted by node" — the message waits on the radio — not "delivered"
     ack = wait_until(lambda: any(m.outgoing and (m.delivered or m.stored)
                                  for m in client.messages), 8)
-    check("подтверждение доставки вернулось клиенту", ack,
-          "принято нодой" if ack and any(m.stored for m in client.messages) else "")
+    check("delivery confirmation came back to the client", ack,
+          "accepted by node" if ack and any(m.stored for m in client.messages) else "")
 
     before = len(client.messages)
     board.send_text(client.own_id, "air-to-desktop")
     got = wait_until(lambda: len(client.messages) > before, 12)
-    check("сообщение из эфира дошло до клиента", got,
-          client.messages[-1].text if got else "не принято")
+    check("message from the air reached the client", got,
+          client.messages[-1].text if got else "not received")
 
     before = len(client.messages)
     board.send_text("BCAST", "broadcast-check")
     got = wait_until(lambda: len(client.messages) > before, 12)
-    check("широковещательное сообщение принято", got)
+    check("broadcast message received", got)
 
     board.drain()
+    # Cyrillic and special characters on purpose: checks that UTF-8 survives the air
     client.send_message("Кириллица и знаки: №«»—", peer_addr)
     ev = board.wait("TEXT_RX", 12.0)
     if ev:
         text = bytes.fromhex(ev.get("hex", "")).decode("utf-8", "replace")
-        check("текст не искажается", text == "Кириллица и знаки: №«»—", f"{text} (len={ev.get('len')}, hex={ev.get('hex')})")
+        check("text is not corrupted", text == "Кириллица и знаки: №«»—", f"{text} (len={ev.get('len')}, hex={ev.get('hex')})")
     else:
-        check("текст не искажается", False, "сообщение не дошло")
+        check("text is not corrupted", False, "message did not arrive")
 
 
 def test_voice(client: Client, board: Board, col: Collector, peer_addr: str):
-    print("\n[3] Голос")
+    print("\n[3] Voice")
     codec = Codec2()
     tone = (7000 * np.sin(2 * np.pi * 440 * np.arange(PACKET_SAMPLES) / 8000)).astype("<i2")
     packet = codec.encode_packet(tone.tobytes())
@@ -137,131 +138,131 @@ def test_voice(client: Client, board: Board, col: Collector, peer_addr: str):
     time.sleep(3)
     _stats, types = board.rx_stats()
     got = types.get("A0", 0)
-    check("голос клиента дошёл до платы", got >= 24, f"{got} из 30 пакетов")
+    check("client voice reached the board", got >= 24, f"{got} of 30 packets")
 
     col.reset("audio_rx")
     board.send_audio(30, 80)
     time.sleep(6)
     received = col.count("audio_rx")
-    check("голос из эфира дошёл до клиента", received >= 27, f"{received} из 30 пакетов")
+    check("voice from the air reached the client", received >= 27, f"{received} of 30 packets")
     codec.close()
 
 
 def test_calls(client: Client, board: Board, col: Collector, peer_addr: str):
-    print("\n[4] Вызовы")
+    print("\n[4] Calls")
     col.reset("call")
     board.call("all")
     got = wait_until(lambda: client.incoming_call is not None, 12)
-    check("входящий вызов виден клиенту", got,
-          f"от {client.incoming_call.call_sign or client.incoming_call.sender_id}"
-          if got else "вызов не пришёл")
+    check("incoming call visible to the client", got,
+          f"from {client.incoming_call.call_sign or client.incoming_call.sender_id}"
+          if got else "call did not arrive")
     if got:
         board.drain()
         client.accept_call()
         ev = board.wait("LORA_RX", 10.0, type="E4")
-        check("принятие вызова дошло до платы", ev is not None)
+        check("call accept reached the board", ev is not None)
         client.call_active = False
 
-    # Прошивка не начинает новый вызов, пока не закрыт предыдущий, поэтому
-    # сперва снимаем принятый выше.
+    # The firmware doesn't start a new call until the previous one is closed, so
+    # first we end the one accepted above.
     client.cancel_call()
     time.sleep(2)
     board.drain()
     client.call("all")
     ev = board.wait("LORA_RX", 12.0, type="E0")
-    check("вызов клиента ушёл в эфир", ev is not None)
+    check("client call went out on air", ev is not None)
     time.sleep(1)
     client.cancel_call()
     time.sleep(1.5)
 
-    # Тревожный вызов убран из проекта; проверяем отклонение обычного
+    # The alarm call was removed from the project; we check declining a regular one
     board.call("all")
     wait_until(lambda: client.incoming_call is not None, 12)
     if client.incoming_call:
         board.drain()
         client.reject_call()
         ev = board.wait("LORA_RX", 10.0, type="E5")
-        check("отклонение вызова дошло до платы", ev is not None)
+        check("call decline reached the board", ev is not None)
 
 
 def test_beacon(client: Client, board: Board, col: Collector, peer_addr: str):
-    print("\n[5] Маяки и список абонентов")
+    print("\n[5] Beacons and the peer list")
     client.peers.clear(); client.peer_seen.clear()
     board.send_beacon()
     got = wait_until(lambda: len(client.active_peers()) > 0, 15)
-    check("абонент появился в списке", got,
-          ", ".join(f"{p.call_sign or p.device_id} {p.rssi} дБм"
-                    for p in client.active_peers()) if got else "маяк не принят")
+    check("peer appeared in the list", got,
+          ", ".join(f"{p.call_sign or p.device_id} {p.rssi} dBm"
+                    for p in client.active_peers()) if got else "beacon not received")
     if got:
         peer = client.active_peers()[0]
-        check("адрес абонента пригоден для отправки",
+        check("peer address is usable for sending",
               peer.device_id[-4:].upper() == peer_addr.upper(),
-              f"из маяка {peer.device_id[-4:]}, ожидали {peer_addr}")
+              f"from beacon {peer.device_id[-4:]}, expected {peer_addr}")
 
 
 def test_files(client: Client, board: Board, col: Collector, peer_addr: str):
-    print("\n[6] Файлы")
+    print("\n[6] Files")
     payload = bytes((i * 31 + 7) & 0xFF for i in range(1024))
-    # Устройство могло остаться занятым после предыдущего блока — дадим ему
-    # закончить, иначе проверяли бы не файлы, а чужой таймаут.
+    # The device may still be busy after the previous block — let it
+    # finish, otherwise we'd be testing someone else's timeout rather than files.
     wait_until(lambda: client.settings is not None, 1)
     time.sleep(3)
     board.drain()
     client.send_file("probe.bin", payload, proto.FileType.BINARY, peer_addr)
     status = client.upload_status
-    check("устройство приняло файл на загрузку",
+    check("device accepted the file for upload",
           status is not None and status.accepted,
-          status.text if status else "устройство не ответило на заголовок")
+          status.text if status else "device did not reply to the header")
     ev = board.wait("FILE_RX_START", 40.0)
-    check("плата начала приём файла от клиента", ev is not None,
-          f"размер {ev.get('size')} Б, чанков {ev.get('chunks')}" if ev else "заголовок не пришёл")
+    check("board started receiving the file from the client", ev is not None,
+          f"size {ev.get('size')} B, chunks {ev.get('chunks')}" if ev else "header did not arrive")
     if ev:
         done = board.wait("FILE_RX", 90.0)
-        check("файл дошёл целиком",
+        check("file arrived intact",
               done is not None and done.get("pattern_ok") != "0",
-              f"{done.get('size')} Б, чанков {done.get('chunks')}, "
-              f"расхождений {done.get('bad')}" if done else "не завершился")
+              f"{done.get('size')} B, chunks {done.get('chunks')}, "
+              f"mismatches {done.get('bad')}" if done else "did not complete")
 
 
 def test_settings(client: Client, board: Board, col: Collector, peer_addr: str):
-    print("\n[7] Настройки устройства через клиента")
+    print("\n[7] Device settings through the client")
     base_channel = client.channel
     target = 5 if base_channel != 5 else 7
     client.set_channel(target)
     time.sleep(2)
     ok = wait_until(lambda: client.channel == target, 10)
-    check("канал сменился", ok, f"{base_channel} → {client.channel}")
+    check("channel changed", ok, f"{base_channel} → {client.channel}")
 
-    # На другом канале плата не должна нас слышать — это и подтверждает смену
+    # On another channel the board must not hear us — that confirms the change
     board.drain()
     client.send_message("wrong-channel", peer_addr)
     ev = board.wait("TEXT_RX", 6.0)
-    check("на другом канале плата не слышит", ev is None,
-          "приняла, хотя не должна" if ev else "тишина, как и ожидалось")
+    check("board does not hear on another channel", ev is None,
+          "received, although it should not have" if ev else "silence, as expected")
 
     client.set_channel(base_channel)
     time.sleep(2)
     board.drain()
     client.send_message("back-on-channel", peer_addr)
     ev = board.wait("TEXT_RX", 12.0)
-    check("после возврата канала связь восстановилась", ev is not None)
+    check("link restored after returning to the channel", ev is not None)
 
     client.apply_settings(tx_power=CLIENT_POWER)
     time.sleep(1.5)
     client.request_settings()
     ok = wait_until(lambda: client.settings.get("tx_power") == CLIENT_POWER, 8)
-    check("мощность применилась", ok, f"tx_power={client.settings.get('tx_power')}")
+    check("power applied", ok, f"tx_power={client.settings.get('tx_power')}")
 
 
 def test_reconnect(client: Client, board: Board, col: Collector, peer_addr: str):
-    print("\n[8] Переподключение")
+    print("\n[8] Reconnection")
     address = client.device.address
     times = []
     for i in range(3):
         client.disconnect()
         ok = wait_until(lambda: not client.link.connected, 10)
         if not ok:
-            check(f"цикл {i + 1}: отключение", False, "устройство не отпустило соединение")
+            check(f"cycle {i + 1}: disconnect", False, "device did not release the connection")
             continue
         time.sleep(1.0)
         t0 = time.time()
@@ -269,23 +270,23 @@ def test_reconnect(client: Client, board: Board, col: Collector, peer_addr: str)
         ok = wait_until(lambda: client.link.connected, 40)
         times.append(time.time() - t0)
         if not ok:
-            check(f"цикл {i + 1}: подключение", False, "не подключились за 40 с")
+            check(f"cycle {i + 1}: connect", False, "did not connect within 40 s")
             return
-    check("три цикла переподключения", len(times) == 3,
-          f"время: {', '.join(f'{t:.1f} с' for t in times)}" if times else "нет успешных")
+    check("three reconnection cycles", len(times) == 3,
+          f"time: {', '.join(f'{t:.1f} s' for t in times)}" if times else "none succeeded")
 
     time.sleep(2)
     board.drain()
     client.send_message("after-reconnect", peer_addr)
     ev = board.wait("TEXT_RX", 12.0)
-    check("после переподключения связь работает", ev is not None)
+    check("link works after reconnecting", ev is not None)
 
 
 def test_load(client: Client, board: Board, col: Collector, peer_addr: str):
-    print("\n[9] Клиент под встречным трафиком")
-    # Интервал выбран так, чтобы эфир был занят, но не забит наглухо: при
-    # полудуплексе плата, которая непрерывно передаёт, физически не может
-    # ничего принять, и тест проверял бы законы природы, а не клиента.
+    print("\n[9] Client under opposing traffic")
+    # The interval is chosen so the air is busy but not completely jammed: in
+    # half-duplex a board that transmits continuously physically can't
+    # receive anything, and the test would be checking the laws of nature, not the client.
     board.load_start("mixed", 1500)
     time.sleep(1)
     col.reset("message"); col.reset("audio_rx")
@@ -297,65 +298,65 @@ def test_load(client: Client, board: Board, col: Collector, peer_addr: str):
             delivered += 1
         time.sleep(0.8)
     board.load_stop()
-    check("сообщения проходят под нагрузкой", delivered >= 3, f"{delivered} из 5")
-    check("клиент принимал встречный трафик", col.count("message") > 0,
-          f"принято {col.count('message')} сообщений")
+    check("messages get through under load", delivered >= 3, f"{delivered} of 5")
+    check("client received opposing traffic", col.count("message") > 0,
+          f"received {col.count('message')} messages")
 
 
 def test_new(client: Client, board: Board, col: Collector, peer_addr: str):
-    print("\n[10] Догоняем телефон: ключ, поиск канала, голосовые, счётчики")
+    print("\n[10] Catching up with the phone: key, channel scan, voice messages, counters")
     phrase = "desktop-key-check"
     client.set_passphrase(phrase)
     got = wait_until(lambda: bool(client.key_fingerprint), 8)
     board.drain()
     board.send(f"KEY PASS {phrase}")
     ev = board.wait("KEY", 5.0)
-    check("ключ задан, отпечаток виден клиенту", got, client.key_fingerprint or "нет KEY_STATE")
-    check("отпечаток совпадает с платой", bool(ev) and ev.get("fp") == client.key_fingerprint,
-          f"клиент {client.key_fingerprint}, плата {ev.get('fp') if ev else '—'}")
+    check("key set, fingerprint visible to the client", got, client.key_fingerprint or "no KEY_STATE")
+    check("fingerprint matches the board", bool(ev) and ev.get("fp") == client.key_fingerprint,
+          f"client {client.key_fingerprint}, board {ev.get('fp') if ev else '—'}")
     board.drain()
     client.send_message("encrypted-check", peer_addr)
     rx = board.wait("TEXT_RX", 12.0)
-    check("сообщение с ключом дошло", rx is not None)
+    check("message with a key arrived", rx is not None)
     client.clear_key()
     board.send("KEY OFF")
     gone = wait_until(lambda: not client.key_fingerprint, 8)
-    check("ключ снят", gone)
+    check("key cleared", gone)
 
     col.reset("channel_scan")
     client.scan_channels()
     got = wait_until(lambda: col.count("channel_scan") > 0, 30)
     scan = client.channel_scan
-    check("поиск свободного канала вернул уровни", got and scan is not None
+    check("free channel scan returned levels", got and scan is not None
           and len(scan.levels) == client.band.count,
-          f"тише всего канал {scan.best}, каналов {len(scan.levels)}" if got and scan else "нет ответа")
+          f"quietest channel {scan.best}, channels {len(scan.levels)}" if got and scan else "no reply")
     client.set_channel(CHANNEL)
     time.sleep(2)
 
     codec = Codec2()
     tone = (7000 * np.sin(2 * np.pi * 440 * np.arange(PACKET_SAMPLES) / 8000)).astype("<i2")
-    voice = codec.encode_packet(tone.tobytes()) * 100          # 8 с
+    voice = codec.encode_packet(tone.tobytes()) * 100          # 8 s
     board.drain()
     msg = client.send_voice(voice, None)
     rx = board.wait("FILE_RX", 40.0)
-    check("голосовое клиента всем дошло до платы", rx is not None,
-          f"приём {rx.get('chunks')}" if rx else "не принято")
+    check("client voice message to all reached the board", rx is not None,
+          f"received {rx.get('chunks')}" if rx else "not received")
     done = wait_until(lambda: msg is not None and (msg.stored or msg.failed), 20)
-    check("клиент показал «разослано»", done and msg.stored and not msg.failed)
+    check("client showed \"sent to all\"", done and msg.stored and not msg.failed)
 
     client.chat_open = False
     before = client.unread_messages
     board.send_file("voice", 2000, "BCAST", timeout=60)
     got = wait_until(lambda: any(m.voice and not m.outgoing for m in client.messages), 20)
-    check("голосовое из эфира пришло в чат", got)
-    check("непрочитанные посчитаны", client.unread_messages > before,
+    check("voice message from the air arrived in the chat", got)
+    check("unread messages counted", client.unread_messages > before,
           f"{before} → {client.unread_messages}")
 
     before = client.missed_calls
     board.call("all")
     wait_until(lambda: client.incoming_call is not None, 12)
     missed = wait_until(lambda: client.missed_calls > before, 45)
-    check("неотвеченный вызов посчитан пропущенным", missed,
+    check("unanswered call counted as missed", missed,
           f"{before} → {client.missed_calls}")
 
 
@@ -368,15 +369,15 @@ BLOCKS = {
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--board", default="", help="порт платы-корреспондента")
-    ap.add_argument("--device", default="", help="имя BLE-устройства клиента")
+    ap.add_argument("--board", default="", help="correspondent board port")
+    ap.add_argument("--device", default="", help="client BLE device name")
     ap.add_argument("--only", default="", help=",".join(BLOCKS))
     args = ap.parse_args()
 
     from device import discover_ports
     port = args.board or (discover_ports(2)[-1] if discover_ports(2) else None)
     if not port:
-        print("не найден порт платы-корреспондента")
+        print("correspondent board port not found")
         return 1
 
     board = Board(port, name="board")
@@ -386,9 +387,9 @@ def main() -> int:
     board.set_power(BOARD_POWER)
     time.sleep(1)
     info = board.info()
-    print(f"плата-корреспондент: {info.get('name')} канал {info.get('ch')} "
-          f"мощность {info.get('pwr')} дБм на {port}")
-    # Адрес платы в том порядке байтов, в каком его ждёт эфир
+    print(f"correspondent board: {info.get('name')} channel {info.get('ch')} "
+          f"power {info.get('pwr')} dBm on {port}")
+    # The board address in the byte order the air expects
     board_id = info.get("id")
     peer_addr = board_id[2:4] + board_id[0:2]
 
@@ -399,19 +400,19 @@ def main() -> int:
     target = next((d for d in found if args.device in d.name), None) if args.device \
         else (found[0] if found else None)
     if target is None:
-        print("устройство клиента не найдено по BLE")
+        print("client device not found over BLE")
         board.close(); client.stop()
         return 1
-    print(f"клиент подключается к {target.name}")
+    print(f"client connecting to {target.name}")
     client.connect(target)
     if not wait_until(lambda: client.link.connected, 40):
-        print("не удалось подключиться")
+        print("failed to connect")
         board.close(); client.stop()
         return 1
     time.sleep(2.5)
 
-    # Свой адрес для платы: в имени устройства байты идут в обратном порядке
-    # относительно того, как их читает консольная команда TX TEXT.
+    # Our own address for the board: in the device name the bytes are in reverse order
+    # relative to how the console command TX TEXT reads them.
     name_tail = target.name[-4:]
     client.own_id = name_tail[2:4] + name_tail[0:2]
     client.set_channel(CHANNEL)
@@ -436,7 +437,7 @@ def main() -> int:
 
     passed = sum(1 for _, ok, _ in results if ok)
     print("\n" + "=" * 60)
-    print(f"ИТОГО: {passed}/{len(results)} проверок за {time.time() - t0:.0f} с")
+    print(f"TOTAL: {passed}/{len(results)} checks in {time.time() - t0:.0f} s")
     for name, ok, detail in results:
         if not ok:
             print(f"  ✗ {name} — {detail}")

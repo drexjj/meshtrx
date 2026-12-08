@@ -6,11 +6,11 @@
     android:orientation="vertical"
     android:background="?attr/mtx_bg">
 
-    <!-- СВОДКА О СЕТИ. Место вверху экрана человек всё равно не достаёт пальцем,
-         и держать там главную кнопку незачем: наверх смотрят, а нажимают внизу.
-         Позывной и канал сюда не дублируем — они строкой выше, в шапке; здесь
-         то, чего там нет: кого слышно, есть ли ретранслятор и когда в эфире
-         в последний раз было движение. -->
+    <!-- NETWORK SUMMARY. A person can't reach the top of the screen with their thumb anyway,
+         and there's no point keeping the main button there: people look at the top and press at the bottom.
+         We don't duplicate the call sign and channel here — they're one line above, in the header; here
+         is what's not there: who can be heard, whether there's a repeater and when there was
+         last activity on air. -->
     <LinearLayout
         android:id="@+id/layoutNodeSummary"
         android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -31,7 +31,7 @@
             android:maxLines="1" android:ellipsize="end" />
     </LinearLayout>
 
-    <!-- КОНТРОЛЬНАЯ ПОЛОСА: Listen mode + PTT/VOX -->
+    <!-- CONTROL STRIP: Listen mode + PTT/VOX -->
     <LinearLayout
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal" android:gravity="center_vertical"
@@ -64,7 +64,7 @@
                 app:autoSizeMaxTextSize="12sp" />
         </LinearLayout>
 
-        <!-- PTT/VOX переключатель -->
+        <!-- PTT/VOX toggle -->
         <LinearLayout
             android:layout_width="wrap_content" android:layout_height="40dp"
             android:orientation="horizontal" android:gravity="center_vertical"
@@ -82,7 +82,7 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- ПОСЛЕДНИЕ ВЫЗОВЫ (скроллируемый список) -->
+    <!-- RECENT CALLS (scrollable list) -->
     <TextView
         android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:text="@string/recent" android:textSize="11sp" android:textColor="?attr/mtx_text_dim"
@@ -97,7 +97,7 @@
         android:paddingStart="16dp" android:paddingEnd="16dp"
         android:clipToPadding="false" />
 
-    <!-- ПАНЕЛЬ АДРЕСАТА + ВЫЗОВ -->
+    <!-- RECIPIENT PANEL + CALL -->
     <LinearLayout
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal"
@@ -105,7 +105,7 @@
         android:paddingStart="12dp" android:paddingEnd="12dp"
         android:layout_marginBottom="8dp">
 
-        <!-- @ кнопка выбора адресата -->
+        <!-- @ recipient picker button -->
         <ImageButton android:id="@+id/btnSelectTarget"
             android:layout_width="40dp" android:layout_height="40dp"
             android:src="@drawable/ic_at"
@@ -114,7 +114,7 @@
             android:contentDescription="@string/callsign"
             android:enabled="false" />
 
-        <!-- Инфо адресата -->
+        <!-- Recipient info -->
         <LinearLayout android:id="@+id/layoutTargetInfo"
             android:layout_width="0dp" android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -130,14 +130,14 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <!-- Статус доставки (для буферизованного PTT) -->
+        <!-- Delivery status (for buffered PTT) -->
         <TextView android:id="@+id/tvDeliveryStatus"
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:textSize="11sp" android:textColor="?attr/mtx_text_dim"
             android:visibility="gone"
             android:layout_marginEnd="8dp" />
 
-        <!-- Кнопка вызова -->
+        <!-- Call button -->
         <ImageButton android:id="@+id/btnCall"
             android:layout_width="40dp" android:layout_height="40dp"
             android:src="@drawable/ic_call"
@@ -146,14 +146,14 @@
             android:contentDescription="Call"
             android:enabled="false" />
     </LinearLayout>
-    <!-- VOX индикатор -->
+    <!-- VOX indicator -->
     <TextView android:id="@+id/tvVoxState"
         android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
         android:textSize="12sp" android:textColor="#ff6b6b"
         android:visibility="gone" />
 
-    <!-- Строка статуса -->
+    <!-- Status line -->
     <TextView android:id="@+id/tvStatusLine"
         android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
@@ -162,14 +162,14 @@
         android:paddingTop="4dp" android:paddingBottom="4dp"
         android:layout_marginBottom="4dp" />
 
-    <!-- PTT КНОПКА + ИНФО АБОНЕНТА -->
+    <!-- PTT BUTTON + PEER INFO -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
         android:layout_marginBottom="12dp">
 
-        <!-- Инфо входящего broadcast вызова — пузырёк слева вверху -->
+        <!-- Info about an incoming broadcast call — a bubble at the top left -->
         <LinearLayout
             android:id="@+id/layoutRxInfo"
             android:layout_width="wrap_content"

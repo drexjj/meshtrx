@@ -1,8 +1,8 @@
-"""Codec2 3200 через ctypes — тот же кодек, что в прошивке и Android-клиенте.
+"""Codec2 3200 via ctypes — the same codec as in the firmware and the Android client.
 
-Кодек нативный, и переписывать его на Python бессмысленно: голос идёт кадрами
-по 20 мс, и любая интерпретируемая реализация не уложится в реальное время.
-Ищем системную библиотеку, а на Windows — DLL, положенную рядом с программой.
+The codec is native, and rewriting it in Python is pointless: voice comes in
+20 ms frames, and no interpreted implementation would keep up in real time.
+We look for the system library, and on Windows — a DLL placed next to the program.
 """
 
 from __future__ import annotations
@@ -13,10 +13,10 @@ import os
 import platform
 import sys
 
-MODE_3200 = 0          # нумерация самой libcodec2, не JNI-обёртки Android
-FRAME_SAMPLES = 160    # 20 мс при 8 кГц
-FRAME_BYTES = 8        # 3200 бит/с → 64 бита на кадр
-FRAMES_PER_PACKET = 4  # столько кадров прошивка кладёт в один LoRa-пакет
+MODE_3200 = 0          # numbering of libcodec2 itself, not of the Android JNI wrapper
+FRAME_SAMPLES = 160    # 20 ms at 8 kHz
+FRAME_BYTES = 8        # 3200 bit/s → 64 bits per frame
+FRAMES_PER_PACKET = 4  # this many frames the firmware puts into one LoRa packet
 PACKET_SAMPLES = FRAME_SAMPLES * FRAMES_PER_PACKET   # 640
 PACKET_BYTES = FRAME_BYTES * FRAMES_PER_PACKET       # 32
 SAMPLE_RATE = 8000
@@ -27,8 +27,8 @@ class Codec2Error(RuntimeError):
 
 
 def _bundled() -> list[str]:
-    """Кодек, упакованный внутрь собранной программы (PyInstaller кладёт
-    его во временный каталог _MEIPASS или рядом с исполняемым файлом)."""
+    """The codec bundled inside the built program (PyInstaller puts
+    it into the temporary _MEIPASS directory or next to the executable)."""
     import glob
     roots = [getattr(sys, "_MEIPASS", ""), os.path.dirname(sys.executable)]
     pattern = {"Windows": "*codec2*.dll", "Darwin": "libcodec2*.dylib"}.get(
@@ -62,8 +62,8 @@ def _load() -> ctypes.CDLL:
 
 
 class Codec2:
-    """Обёртка одного экземпляра кодека. Не потокобезопасна — держите свой
-    экземпляр для передачи и свой для приёма, как это делает прошивка."""
+    """Wrapper for a single codec instance. Not thread-safe — keep one
+    instance for transmitting and one for receiving, as the firmware does."""
 
     def __init__(self, mode: int = MODE_3200):
         self._lib = _load()
@@ -95,7 +95,7 @@ class Codec2:
                 f"{self.bytes_per_frame} bytes, but the firmware expects "
                 f"{FRAME_SAMPLES}/{FRAME_BYTES} — this is a different codec mode")
 
-    # --- один кадр 20 мс ---
+    # --- one 20 ms frame ---
     def encode_frame(self, pcm: bytes) -> bytes:
         buf = (ctypes.c_ubyte * FRAME_BYTES)()
         samples = (ctypes.c_short * FRAME_SAMPLES).from_buffer_copy(pcm)
@@ -108,7 +108,7 @@ class Codec2:
         self._lib.codec2_decode(self._c2, out, buf)
         return bytes(out)
 
-    # --- пакет из четырёх кадров, как его ждёт устройство ---
+    # --- a packet of four frames, as the device expects it ---
     def encode_packet(self, pcm: bytes) -> bytes:
         if len(pcm) != PACKET_SAMPLES * 2:
             raise ValueError(f"need {PACKET_SAMPLES} samples, got {len(pcm) // 2}")

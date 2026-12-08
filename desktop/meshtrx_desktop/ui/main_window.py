@@ -1,4 +1,4 @@
-"""Главное окно: шапка со связью и вкладки по функциям."""
+"""Main window: a header with the link and tabs by function."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from .voice import VoiceTab
 
 
 class ScanWorker(QThread):
-    """Сканирование занимает секунды, а окно за это время не должно замирать."""
+    """Scanning takes seconds, and the window shouldn't freeze during that time."""
 
     done = Signal(list)
 
@@ -61,11 +61,11 @@ class MainWindow(QMainWindow):
                                      current_theme=self.config.get("ui_theme", "main")),
                          "Settings")
         self.tabs.addTab(DiagnosticsTab(client, self.bridge), "Diagnostics")
-        # Счётчики на вкладках, как в телефоне: пропущенные вызовы — на
-        # «Голосе», непрочитанные — на «Сообщениях». Открыл вкладку — сбросил.
+        # Counters on the tabs, like on the phone: missed calls — on
+        # "Voice", unread — on "Messages". Opened the tab — reset it.
         self.tabs.currentChanged.connect(self.on_tab)
-        # Вкладки переключаются всегда — настройки, тема и проверка обновлений
-        # нужны и без рации. Без связи гасим только то, что говорит с рацией.
+        # Tabs always switch — settings, the theme and the update check
+        # are needed without a radio too. Without a link we disable only what talks to the radio.
         self._set_connected(False)
         root.addWidget(self.tabs, 1)
         self.setCentralWidget(central)
@@ -79,11 +79,11 @@ class MainWindow(QMainWindow):
         self.bridge.call_changed.connect(self.on_call)
         self.bridge.counters.connect(self.on_counters)
 
-        # Устройство, с которым уже работали, подключаем сами: пользователю
-        # не нужно каждый раз искать его в списке.
+        # A device we've already worked with is connected automatically: the user
+        # doesn't need to look for it in the list every time.
         QTimer.singleShot(300, self.start_up)
-        # Устройство освобождает канал от молчащего клиента, поэтому
-        # напоминаем о себе, даже когда пользователь просто слушает эфир.
+        # The device frees the slot from a silent client, so
+        # we remind it about ourselves even when the user is just listening to the air.
         self._keepalive = QTimer(self)
         self._keepalive.timeout.connect(self.client.keepalive)
         self._keepalive.start(20000)
@@ -102,7 +102,7 @@ class MainWindow(QMainWindow):
         if not self.client.link.connected:
             self.scan()
 
-    # ---------- шапка ----------
+    # ---------- header ----------
     def _build_header(self) -> QWidget:
         header = QWidget()
         row = QHBoxLayout(header)
@@ -126,7 +126,7 @@ class MainWindow(QMainWindow):
         row.addWidget(self.battery_label)
         return header
 
-    # ---------- действия ----------
+    # ---------- actions ----------
     def scan(self):
         if getattr(self, "_scanner", None) and self._scanner.isRunning():
             return
@@ -175,10 +175,10 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(800, self.authorize)
 
     def authorize(self):
-        """PIN спрашиваем только у незнакомого устройства.
+        """We ask for the PIN only for an unfamiliar device.
 
-        Телефон ведёт себя так же: один раз при первом подключении. Иначе
-        каждое переподключение — а их бывает много — упиралось бы в диалог.
+        The phone behaves the same way: once on the first connection. Otherwise
+        every reconnection — and there can be many — would run into a dialog.
         """
         if self.client.authorized or not self.client.link.connected:
             return
@@ -208,7 +208,7 @@ class MainWindow(QMainWindow):
                 self._pending_pin = None
         else:
             if dev:
-                self.config.forget_device(dev.address)   # сохранённый не подошёл
+                self.config.forget_device(dev.address)   # the saved one didn't work
             QMessageBox.warning(self, "PIN", "The device rejected the PIN")
             QTimer.singleShot(300, self.ask_pin)
 
@@ -232,7 +232,7 @@ class MainWindow(QMainWindow):
             elif not isinstance(page, DiagnosticsTab):
                 page.setEnabled(connected)
 
-    # ---------- счётчики и оформление ----------
+    # ---------- counters and appearance ----------
     def on_tab(self, index: int):
         self.client.chat_open = index == 1
         if index == 1:
@@ -245,7 +245,7 @@ class MainWindow(QMainWindow):
         missed, unread = self.client.missed_calls, self.client.unread_messages
         self.tabs.setTabText(0, f"Voice  ({missed})" if missed else "Voice")
         self.tabs.setTabText(1, f"Messages  ({unread})" if unread else "Messages")
-        # Пришло, пока окно свёрнуто или открыта другая вкладка, — мигнуть в панели задач
+        # Arrived while the window was minimized or another tab was open — flash in the taskbar
         if (missed or unread) and not self.isActiveWindow():
             QApplication.alert(self)
 
@@ -257,7 +257,7 @@ class MainWindow(QMainWindow):
         self.update()
 
     def changeEvent(self, event):
-        # Вернулись к окну с открытым чатом — пришедшее уже перед глазами
+        # Came back to the window with the chat open — what arrived is already in front of the user
         super().changeEvent(event)
         if self.isActiveWindow() and self.tabs.currentIndex() == 1 and self.client.unread_messages:
             self.client.mark_chat_read()

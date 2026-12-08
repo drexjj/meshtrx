@@ -1,8 +1,8 @@
-"""Мост между ядром клиента и Qt.
+"""Bridge between the client core and Qt.
 
-События приходят из потока BLE, а трогать виджеты можно только из потока
-интерфейса. Сигналы Qt делают этот переход сами — поэтому всё, что приходит
-из ядра, проходит через один объект.
+Events come from the BLE thread, but widgets may only be touched from the
+interface thread. Qt signals make this transition by themselves — so everything that comes
+from the core passes through a single object.
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ class Bridge(QObject):
     record_limit = Signal(int)
     firmware = Signal(str)
     upload_status = Signal(object)
-    any_event = Signal(str, object)      # для журнала диагностики
+    any_event = Signal(str, object)      # for the diagnostics log
 
     def __init__(self, client: Client):
         super().__init__()
@@ -42,9 +42,9 @@ class Bridge(QObject):
         client.subscribe(self._dispatch)
 
     def _dispatch(self, event: str, payload: object):
-        # Всё, что приходит из потока BLE, обязано попасть в интерфейс через
-        # сигналы: прямой вызов трогал бы виджеты из чужого потока и рано или
-        # поздно вешал окно.
+        # Everything that comes from the BLE thread must reach the interface through
+        # signals: a direct call would touch widgets from a foreign thread and sooner or
+        # later hang the window.
         self.any_event.emit(event, payload)
         match event:
             case "state":

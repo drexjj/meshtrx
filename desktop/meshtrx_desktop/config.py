@@ -1,7 +1,7 @@
-"""Настройки клиента на диске: устройства, PIN-коды, выбранные звуковые входы.
+"""Client settings on disk: devices, PIN codes, selected audio inputs.
 
-Хранится в домашнем каталоге, а не рядом с программой: клиент может лежать
-где угодно, в том числе в каталоге только для чтения.
+Stored in the home directory, not next to the program: the client may live
+anywhere, including a read-only directory.
 """
 
 from __future__ import annotations
@@ -37,10 +37,10 @@ class Config:
         except OSError:
             pass
 
-    # --- устройства ---
+    # --- devices ---
     def known_pin(self, address: str) -> int | None:
-        """PIN устройства, если его уже вводили. Телефон ведёт себя так же:
-        спрашивает один раз, дальше подключается молча."""
+        """The device PIN, if it was already entered. The phone behaves the same way:
+        it asks once, then connects silently."""
         value = self.data.get("device_pins", {}).get(address)
         return int(value) if value is not None else None
 

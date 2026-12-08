@@ -23,7 +23,7 @@ class FilesFragment : Fragment() {
     private val photoPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         uri ?: return@registerForActivityResult
         val ctx = requireContext()
-        // Получить имя файла из URI
+        // Get the file name from the URI
         var name = "photo.jpg"
         val cursor = ctx.contentResolver.query(uri, null, null, null, null)
         cursor?.use {
@@ -51,7 +51,7 @@ class FilesFragment : Fragment() {
             val bytes = input.readBytes()
             input.close()
 
-            // Получить имя файла из URI
+            // Get the file name from the URI
             var name = "file"
             val cursor = ctx.contentResolver.query(uri, null, null, null, null)
             cursor?.use {
@@ -123,7 +123,7 @@ class FilesFragment : Fragment() {
         }
 
         ServiceState.fileTransfers.observe(viewLifecycleOwner) { transfers ->
-            // Не показывать голосовые (0x04=voice msg, 0x05=PTT voice)
+            // Don't show voice messages (0x04=voice msg, 0x05=PTT voice)
             val filtered = transfers.filter { it.fileType != 0x04 && it.fileType != 0x05 }
             rvFiles.adapter = FileAdapter(filtered)
         }
@@ -161,13 +161,13 @@ class FilesFragment : Fragment() {
 
         val fileData = transfer.loadData()
 
-        // Custom view: превью + инфо + кнопки
+        // Custom view: preview + info + buttons
         val layout = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(48, 24, 48, 16)
         }
 
-        // Превью фото (по типу или расширению)
+        // Photo preview (by type or extension)
         val isImage = transfer.fileType == 0x01 ||
             transfer.fileName.lowercase().let { it.endsWith(".jpg") || it.endsWith(".jpeg") || it.endsWith(".png") || it.endsWith(".webp") || it.endsWith(".bmp") }
         if (isImage && fileData != null) {
@@ -188,7 +188,7 @@ class FilesFragment : Fragment() {
             }
         }
 
-        // Инфо
+        // Info
         val typeStr = when (transfer.fileType) {
             0x01 -> getString(R.string.photo); 0x02 -> getString(R.string.text); else -> getString(R.string.file)
         }
@@ -213,7 +213,7 @@ class FilesFragment : Fragment() {
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { bottomMargin = 24 })
 
-        // Кнопка "Повторить" внутри layout (только исходящие)
+        // "Retry" button inside the layout (outgoing only)
         var dialog: androidx.appcompat.app.AlertDialog? = null
         if (transfer.isOutgoing) {
             val btnRetry = Button(ctx).apply {
@@ -268,10 +268,10 @@ class FilesFragment : Fragment() {
         }
     }
 
-    /** Показать выбор получателя, затем отправить */
+    /** Show the recipient picker, then send */
     private fun showDestPicker(fileName: String, fileType: Int, data: ByteArray) {
         val sheet = FileDestPickerSheet()
-        sheet.showBroadcast = false // файлы — только адресная передача
+        sheet.showBroadcast = false // files — addressed transfer only
         sheet.onSelected = { destMac, destName ->
             service?.sendFile(fileName, fileType, data, destMac, destName)
             Toast.makeText(requireContext(), getString(R.string.sending, fileName, destName), Toast.LENGTH_SHORT).show()
@@ -346,7 +346,7 @@ class FilesFragment : Fragment() {
                 }
             }
 
-            // Нажатие на строку — детали
+            // Tapping a row — details
             holder.itemView.setOnClickListener {
                 showFileDetails(t, position)
             }

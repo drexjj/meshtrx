@@ -16,13 +16,13 @@ import android.util.Log
 import java.io.ByteArrayOutputStream
 
 /**
- * Связь с рацией по кабелю (OTG). По проводу идут те же пакеты, что по
- * Bluetooth, в рамках `0xC1 SLIP(пакет + CRC-16) 0xC0` — так их не спутать со
- * служебным журналом, который прошивка пишет в тот же порт.
+ * Link with the radio over a cable (OTG). The same packets as over
+ * Bluetooth go over the wire, in `0xC1 SLIP(packet + CRC-16) 0xC0` frames — so they aren't confused with
+ * the service log that the firmware writes to the same port.
  *
- * Драйверы свои и маленькие: на платах стоит всего два вида USB — мост CP2102
- * на V3 и встроенный в ESP32-S3 порт (CDC-ACM) на V4. Сторонняя библиотека
- * ради двух случаев не нужна.
+ * The drivers are our own and small: the boards have only two kinds of USB — the CP2102 bridge
+ * on the V3 and the port built into the ESP32-S3 (CDC-ACM) on the V4. A third-party library
+ * isn't needed for two cases.
  */
 class UsbLink(private val context: Context) {
     companion object {
@@ -114,7 +114,7 @@ class UsbLink(private val context: Context) {
         if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, f, Context.RECEIVER_NOT_EXPORTED)
         else context.registerReceiver(receiver, f)
         Log.i(TAG, "start: USB devices " + manager.deviceList.values.joinToString { "%04x:%04x".format(it.vendorId, it.productId) })
-        // Рация могла быть подключена ещё до запуска приложения
+        // The radio may have been connected before the app was launched
         manager.deviceList.values.firstOrNull { isRadio(it) }?.let { request(it) }
     }
 
@@ -123,8 +123,8 @@ class UsbLink(private val context: Context) {
         close()
     }
 
-    /** Открыть рацию, если её подключили: окно приложения зовёт это при
-     *  запуске по USB_DEVICE_ATTACHED — система тогда уже дала разрешение. */
+    /** Open the radio if it's connected: the app window calls this when
+     *  launched via USB_DEVICE_ATTACHED — the system has already given permission then. */
     fun probe() {
         if (isOpen) return
         manager.deviceList.values.firstOrNull { isRadio(it) }?.let { request(it) }
@@ -165,9 +165,9 @@ class UsbLink(private val context: Context) {
         return epIn != null && epOut != null
     }
 
-    // CP2102: включить порт, 115200 8N1, и поднять DTR и RTS одним запросом.
-    // Поднимать по очереди нельзя: эти линии подключены к сбросу платы, и
-    // промежуточное сочетание её перезагружает.
+    // CP2102: enable the port, 115200 8N1, and raise DTR and RTS with a single request.
+    // Raising them one at a time isn't allowed: these lines are wired to the board's reset, and
+    // the intermediate combination reboots it.
     private fun setupCp210x(c: UsbDeviceConnection, d: UsbDevice): Boolean {
         val i = d.getInterface(0)
         if (!claimBulk(c, i)) return false
@@ -181,7 +181,7 @@ class UsbLink(private val context: Context) {
         return true
     }
 
-    // CDC-ACM (встроенный USB ESP32-S3): интерфейс управления и интерфейс данных
+    // CDC-ACM (the ESP32-S3's built-in USB): the control interface and the data interface
     private fun setupCdcAcm(c: UsbDeviceConnection, d: UsbDevice): Boolean {
         var comm: UsbInterface? = null
         var data: UsbInterface? = null
@@ -218,8 +218,8 @@ class UsbLink(private val context: Context) {
     }
 
     private fun keepAliveLoop() {
-        // Кабель не сообщает рации, слушают ли её: без пустой рамки раз в
-        // несколько секунд она через 15 с решит, что хоста нет
+        // The cable doesn't tell the radio whether anyone is listening: without an empty frame every
+        // few seconds it will decide after 15 s that there's no host
         while (running) {
             try { Thread.sleep(KEEPALIVE_MS) } catch (_: InterruptedException) { return }
             if (running) send(ByteArray(0))

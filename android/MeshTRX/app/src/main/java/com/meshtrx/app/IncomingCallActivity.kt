@@ -50,7 +50,7 @@ class IncomingCallActivity : AppCompatActivity() {
         if (com.meshtrx.app.ui.Colors.isKhaki(this)) setTheme(R.style.Theme_MeshTRX_IncomingCall_Khaki)
         super.onCreate(savedInstanceState)
 
-        // Показать поверх экрана блокировки
+        // Show over the lock screen
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
@@ -66,7 +66,7 @@ class IncomingCallActivity : AppCompatActivity() {
         setContentView(R.layout.activity_incoming_call)
         bindService(Intent(this, MeshTRXService::class.java), connection, Context.BIND_AUTO_CREATE)
 
-        // Парсинг intent
+        // Parse the intent
         callType = CallType.fromCode(intent.getIntExtra(EXTRA_CALL_TYPE, 0))
         senderId = intent.getStringExtra(EXTRA_SENDER_ID) ?: "????"
         callSign = intent.getStringExtra(EXTRA_CALL_SIGN) ?: "???"
@@ -83,13 +83,13 @@ class IncomingCallActivity : AppCompatActivity() {
         val tvCallCoords = findViewById<TextView>(R.id.tvCallCoords)
         val tvCallTimer = findViewById<TextView>(R.id.tvCallTimer)
         val btnOk = findViewById<Button>(R.id.btnClose)
-        // Скрыть Accept/Reject, показать только OK
+        // Hide Accept/Reject, show only OK
         findViewById<Button>(R.id.btnAccept).visibility = View.GONE
         findViewById<Button>(R.id.btnReject).visibility = View.GONE
         btnOk.visibility = View.VISIBLE
         btnOk.text = "OK"
 
-        // UI по типу вызова
+        // UI by call type
         tvCallerName.text = callSign
         tvCallerId.text = "ID: $senderId"
         tvCallRssi.text = "${rssi} dBm"
@@ -120,22 +120,22 @@ class IncomingCallActivity : AppCompatActivity() {
             }
         }
 
-        // Кнопка OK — закрыть экран, остановить зумер
+        // OK button — close the screen, stop the buzzer
         btnOk.setOnClickListener {
             dismissCall()
         }
 
-        // Зумер/вибрация
+        // Buzzer/vibration
         ringer = CallRinger(this)
         ringer.start(callType)
 
-        // Таймер 30 сек
+        // 30 s timer
         handler.post(object : Runnable {
             override fun run() {
                 timeoutSec--
                 tvCallTimer.text = "${timeoutSec}s"
                 if (timeoutSec <= 0) {
-                    // Никто не ответил за 30 секунд — пропущенный вызов
+                    // Nobody answered within 30 seconds — a missed call
                     ServiceState.incomingCall.value?.let { ServiceState.addMissedCall(it) }
                     dismissCall()
                 } else {
@@ -144,7 +144,7 @@ class IncomingCallActivity : AppCompatActivity() {
             }
         })
 
-        // Наблюдать отмену вызова
+        // Watch for the call being cancelled
         ServiceState.incomingCall.observe(this) { call ->
             if (call == null) {
                 ringer.stop()
@@ -168,7 +168,7 @@ class IncomingCallActivity : AppCompatActivity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        // Запретить закрытие кнопкой назад для EMERGENCY
+        // Forbid closing with the back button for EMERGENCY
         if (callType != CallType.EMERGENCY) {
             dismissCall()
         }

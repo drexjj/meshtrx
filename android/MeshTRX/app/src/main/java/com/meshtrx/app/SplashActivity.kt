@@ -28,17 +28,17 @@ class SplashActivity : AppCompatActivity() {
             findViewById<android.view.View>(R.id.splashRoot).setBackgroundColor(0xFF24281C.toInt())
             logo.setImageResource(R.drawable.splash_mark_khaki)
         }
-        // «Mesh» — цветом текста, «TRX» — фирменным жёлтым (в «Хаки» — охрой)
+        // "Mesh" in the text color, "TRX" in the brand yellow (ochre in "Khaki")
         val title = SpannableString("MeshTRX")
         title.setSpan(ForegroundColorSpan(Colors.accent), 4, 7, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         findViewById<TextView>(R.id.splashTitle).text = title
         val center = findViewById<android.view.View>(R.id.splashCenter)
         val version = findViewById<TextView>(R.id.splashVersion)
-        // Номер берём из самого приложения: в разметке стояло «v4.3.1», и
-        // заставка показывала его при любой версии.
+        // We take the number from the app itself: the layout had "v4.3.1", and
+        // the splash screen showed it for any version.
         version.text = "v" + packageManager.getPackageInfo(packageName, 0).versionName
 
-        // Fade in через animate()
+        // Fade in via animate()
         center.alpha = 0f
         center.scaleX = 0.92f; center.scaleY = 0.92f
         center.animate().alpha(1f).scaleX(1f).scaleY(1f)
@@ -47,7 +47,7 @@ class SplashActivity : AppCompatActivity() {
         version.alpha = 0f
         version.animate().alpha(1f).setStartDelay(400).setDuration(600).start()
 
-        // Переход на главный экран
+        // Go to the main screen
         Handler(Looper.getMainLooper()).postDelayed({
             startActivity(Intent(this, MainActivity::class.java))
             finish()
