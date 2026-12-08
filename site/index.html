@@ -27,6 +27,7 @@
     --mono: ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html { scroll-behavior: smooth; }
   body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
   a { color: var(--sky); text-decoration: none; }
@@ -435,6 +436,8 @@
             <span slot="unsupported" class="warn">This browser can't flash devices. Use Chrome or Edge on a desktop computer.</span>
             <span slot="not-allowed" class="warn">Flashing needs a secure (https) page.</span>
           </esp-web-install-button>
+          <div id="nofw" class="warn" hidden>The firmware hasn't been published yet: the first release puts it here.
+            Until then, build it in VS Code (PlatformIO → Upload).</div>
           <div class="version" id="fwver">loading version…</div>
           <ul class="tips">
             <li>Use <b>Chrome</b> or <b>Edge</b> on a computer. Phones and Safari can't flash.</li>
@@ -602,6 +605,12 @@
     return "";
   }
   const mine = platform();
+  // No firmware on the site yet (no release made by release.yml): hide the Install
+  // button, which would only fail with "Failed to download manifest".
+  function noFirmware() {
+    installer.hidden = true;
+    document.getElementById("nofw").hidden = false;
+  }
   fetch("release.json", { cache: "no-store" }).then(r => r.json()).then(rel => {
     const v = rel.versions || {};
     const ver = { android: v.android && v.android.version, windows: v.desktop, "macos-arm64": v.desktop, "macos-intel": v.desktop, linux: v.desktop };
@@ -625,7 +634,8 @@
     const fw = rel.firmware;
     document.getElementById("fwver").textContent = fw
       ? "Firmware " + fw.version + " · US 902–928 MHz · " + (rel.tag || "")
-      : "Firmware not published yet. Check back after the first release.";
+      : "";
+    if (!fw) noFirmware();
     if (fw) {
       const man = document.getElementById("manual");
       man.innerHTML = "Prefer esptool? Full images, flashed at <code>0x0</code>: ";
@@ -637,6 +647,7 @@
       });
     }
   }).catch(() => {
+    noFirmware();
     document.getElementById("fwver").textContent = "Firmware not published yet. Check back after the first release.";
     document.querySelectorAll(".app").forEach(card => {
       const a = card.querySelector(".btn"); a.href = REPO + "/releases"; a.removeAttribute("aria-disabled"); a.textContent = "See releases";
