@@ -48,7 +48,7 @@ def main():
             "| Part | Version |\n|---|---|\n"
             "| Radio firmware (Heltec V3, V4, V4.3) | %s |\n"
             "| Android app | %s |\n"
-            "| Desktop client (Windows, macOS, Linux) | %s |\n\n"
+            "| Desktop client (Windows, macOS, Linux, Raspberry Pi) | %s |\n\n"
             "Band: US 902–928 MHz (104 channels, 250 kHz).\n\n"
             "Firmware files: `-full.bin` flashes at `0x0` on a fresh board (it wipes saved "
             "settings); the plain `.bin` is the app alone, for `0x10000`.\n"

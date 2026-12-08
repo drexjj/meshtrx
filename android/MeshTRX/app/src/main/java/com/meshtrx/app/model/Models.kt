@@ -51,6 +51,14 @@ data class Peer(
     val isRepeater: Boolean = false
 )
 
+const val KM_PER_MILE = 1.609344
+
+/** A distance for display in US units: feet under a tenth of a mile, otherwise miles */
+fun formatDistance(km: Double): String {
+    val mi = km / KM_PER_MILE
+    return if (mi < 0.1) "${Math.round(mi * 5280)} ft" else "%.1f mi".format(mi)
+}
+
 /** Haversine — distance in km between two coordinates */
 fun distanceKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
     val R = 6371.0

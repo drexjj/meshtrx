@@ -2,7 +2,7 @@
 
 We don't load tiles — the client must work where there's no internet by the nature of
 the task. We draw a simple projection: our coordinates in the center, the others around
-with a scale in meters.
+with a scale in meters, shown to the user in miles and feet.
 """
 
 from __future__ import annotations
@@ -18,13 +18,21 @@ from ..client import Client
 from . import theme
 from .bridge import Bridge
 
+M_PER_MILE = 1609.344
+
+
+def fmt_dist(meters: float) -> str:
+    """US units: feet under a tenth of a mile, otherwise miles."""
+    mi = meters / M_PER_MILE
+    return f"{mi * 5280:.0f} ft" if mi < 0.1 else f"{mi:.2f} mi"
+
 
 class MapView(QWidget):
     def __init__(self, client: Client):
         super().__init__()
         self.client = client
         self.setMinimumSize(420, 420)
-        self.scale_m = 2000.0        # half of the screen side in meters
+        self.scale_m = M_PER_MILE    # half of the screen side in meters (1 mile)
 
     def paintEvent(self, _event):
         p = QPainter(self)
@@ -39,7 +47,7 @@ class MapView(QWidget):
             r = half * i / 4
             p.drawEllipse(QPointF(cx, cy), r, r)
             p.setPen(QPen(QColor(theme.TEXT_DIM)))
-            p.drawText(QPointF(cx + r - 46, cy - 4), f"{self.scale_m * i / 4:.0f} m")
+            p.drawText(QPointF(cx + r - 52, cy - 4), fmt_dist(self.scale_m * i / 4))
             p.setPen(QPen(QColor(theme.BORDER), 1))
 
         my_lat = self.client.settings.get("my_lat")
@@ -75,7 +83,7 @@ class MapView(QWidget):
             p.setFont(QFont(self.font().family(), 9))
             label = peer.call_sign or f"TX-{peer.device_id[-4:]}"
             p.drawText(QPointF(min(w - 90, x + 11), max(12, min(h - 4, y + 3))),
-                       f"{label}  {dist / 1000:.2f} km")
+                       f"{label}  {fmt_dist(dist)}")
 
 
 class MapTab(QWidget):
@@ -92,7 +100,7 @@ class MapTab(QWidget):
         save = QPushButton("Set"); save.clicked.connect(self.save_coords)
         row.addWidget(save)
         row.addWidget(QLabel("Scale:"))
-        for label, meters in (("1 km", 1000.0), ("2 km", 2000.0), ("10 km", 10000.0)):
+        for label, meters in (("½ mi", M_PER_MILE / 2), ("1 mi", M_PER_MILE), ("5 mi", 5 * M_PER_MILE)):
             btn = QPushButton(label)
             btn.clicked.connect(lambda _c=False, m=meters: self.set_scale(m))
             row.addWidget(btn)

@@ -10,6 +10,7 @@ import com.google.android.material.tabs.TabLayout
 import com.meshtrx.app.*
 import com.meshtrx.app.model.*
 import com.meshtrx.app.model.distanceKm
+import com.meshtrx.app.model.formatDistance
 
 class CallPickerSheet : BottomSheetDialogFragment() {
 
@@ -146,7 +147,7 @@ class CallPickerSheet : BottomSheetDialogFragment() {
             val peer = peers[position]
             holder.tvCallSign.text = peer.callSign
             val dist = peerDistance(peer)
-            val distStr = dist?.let { "  %.1f km".format(it) } ?: ""
+            val distStr = dist?.let { "  " + formatDistance(it) } ?: ""
             holder.tvDetails.text = "${formatRssi(peer.rssi)}  ${peer.txPower}dBm" +
                     (peer.batteryPct?.let { "  $it%" } ?: "") + distStr
 

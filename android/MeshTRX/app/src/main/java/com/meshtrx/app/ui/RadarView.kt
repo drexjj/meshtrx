@@ -12,7 +12,9 @@ import android.util.AttributeSet
 import android.view.View
 import com.meshtrx.app.ServiceState
 import com.meshtrx.app.model.Peer
+import com.meshtrx.app.model.KM_PER_MILE
 import com.meshtrx.app.model.distanceKm
+import com.meshtrx.app.model.formatDistance
 import kotlin.math.*
 
 class RadarView @JvmOverloads constructor(
@@ -23,8 +25,10 @@ class RadarView @JvmOverloads constructor(
     private var azimuth = 0f
 
     // Scale
-    private val ranges = doubleArrayOf(0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0)
-    private var rangeIndex = 5 // 5.0 km by default
+    // Zoom steps in miles (0.1 mi to 100 mi), kept in km for the maths
+    private val ranges = doubleArrayOf(0.1, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0)
+        .map { it * KM_PER_MILE }.toDoubleArray()
+    private var rangeIndex = 5 // 5 miles by default
     private var autoScale = true
 
     // Contrast mode: false = normal (dark), true = high (for outdoors)
@@ -270,7 +274,7 @@ class RadarView @JvmOverloads constructor(
             rangeIndex = if (maxDist != null) {
                 pickRangeIndex(maxDist)
             } else {
-                5 // 5 km by default
+                5 // 5 miles by default
             }
         }
 
@@ -394,7 +398,7 @@ class RadarView @JvmOverloads constructor(
     }
 
     private fun formatDist(km: Double): String {
-        return if (km < 1) "${(km * 1000).toInt()}m" else "%.1fkm".format(km)
+        return formatDistance(km)
     }
 
     private fun bearingDeg(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {

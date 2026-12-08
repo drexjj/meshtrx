@@ -10,6 +10,7 @@ import androidx.fragment.app.Fragment
 import com.meshtrx.app.R
 import com.meshtrx.app.ServiceState
 import com.meshtrx.app.model.distanceKm
+import com.meshtrx.app.model.formatDistance
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.BoundingBox
@@ -214,7 +215,7 @@ class MapFragment : Fragment() {
                 title = peer.callSign
                 val dist = if (myLat != null && myLon != null) {
                     val d = distanceKm(myLat, myLon, peer.lat, peer.lon)
-                    if (d < 1) "${(d * 1000).toInt()}m" else "%.1fkm".format(d)
+                    formatDistance(d)
                 } else "?"
                 snippet = "${formatRssi(peer.rssi)} · $dist · ${formatAge(ageSec)}"
             }

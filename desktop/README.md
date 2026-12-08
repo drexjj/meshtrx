@@ -4,7 +4,7 @@ The MeshTRX desktop client: the same thing the Android app does, but on a
 computer. The link to the device is Bluetooth LE, voice is Codec2 3200,
 the same as in the firmware.
 
-Linux, Windows and macOS. Developed and tested on Linux.
+Linux (x86-64 and 64-bit Raspberry Pi), Windows and macOS. Developed and tested on Linux.
 
 ## Features
 

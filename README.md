@@ -36,15 +36,16 @@ MeshTRX is an open-source communication system that provides PTT voice, text mes
   (KCT8103L). They need different firmware builds — see the table in the
   [User Guide](docs/USER_GUIDE.md#hardware)
 - **Client**: Android 5.0+ with BLE, or a desktop running the Python client
-- **Range**: measured in the field, not on paper. Solid voice up to ~2 km, text
-  further out; in dense city blocks voice starts dropping at around 1 km. The
-  5+ km figure holds for true line of sight. Voice gives up before text does:
+- **Range**: measured in the field, not on paper. Solid voice up to ~1.2 miles, text
+  further out; in dense city blocks voice starts dropping at around 0.6 mile. The
+  3+ mile figure holds for true line of sight. Voice gives up before text does:
   speech needs a dozen packets in a row, a message needs one lucky gap
 
 ## Download and flash
 
 **https://drexjj.github.io/meshtrx/** — flash the Heltec V3, V4 or V4.3 straight from
-the browser (Chrome or Edge) and download the Android, Windows, macOS and Linux apps.
+the browser (Chrome or Edge) and download the Android, Windows, macOS, Linux and
+Raspberry Pi (64-bit) apps.
 
 Releases are built by GitHub Actions: bump the versions, then push a tag such as
 `v4.4.42`. `.github/workflows/release.yml` builds the firmware, the APK and the

@@ -5,7 +5,8 @@ struct RadarView: View {
     let heading: Double  // degrees from north
 
     @State private var rangeIndex: Int = 5
-    private let ranges: [Double] = [0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0]
+    // Zoom steps in miles (0.1 mi to 100 mi), kept in km for the maths
+    private let ranges: [Double] = [0.1, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0].map { $0 * 1.609344 }
     // Как в Android: масштаб сам подбирается по самому дальнему абоненту, пока
     // человек не нажал + или −; ☾/☀ — яркая палитра для солнца
     @State private var autoScale = true
@@ -187,7 +188,9 @@ struct RadarView: View {
     // MARK: - Helpers
 
     private func formatDist(_ km: Double) -> String {
-        km < 1 ? "\(Int(km * 1000))м" : String(format: "%.1fкм", km)
+        // US units: feet under a tenth of a mile, otherwise miles
+        let mi = km / 1.609344
+        return mi < 0.1 ? "\(Int((mi * 5280).rounded())) ft" : String(format: "%.1f mi", mi)
     }
 
     private func bearingDeg(_ lat1: Double, _ lon1: Double, _ lat2: Double, _ lon2: Double) -> Double {

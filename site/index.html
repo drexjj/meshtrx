@@ -145,8 +145,7 @@
   .explain b { display: block; color: var(--text); margin-bottom: 2px; }
 
   /* downloads */
-  .dl { display: grid; grid-template-columns: repeat(5,1fr); gap: 14px; margin-top: 32px; }
-  @media (max-width: 1080px) { .dl { grid-template-columns: repeat(3,1fr); } }
+  .dl { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; margin-top: 32px; }
   @media (max-width: 700px) { .dl { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 460px) { .dl { grid-template-columns: 1fr; } }
   .app { position: relative; display: flex; flex-direction: column; gap: 10px; background: linear-gradient(180deg,var(--panel),var(--panel2)); border: 1px solid var(--edge); border-radius: 16px; padding: 22px 18px 18px; transition: border-color .2s, transform .2s, box-shadow .2s; }
@@ -372,7 +371,7 @@
     </div>
     <div class="explain">
       <div class="reveal"><b>1 · Pair your handset</b>Phones connect over Bluetooth (or an OTG cable); computers over Bluetooth or USB. A 4-digit PIN on the board's screen keeps strangers out.</div>
-      <div class="reveal"><b>2 · Radios carry it</b>LoRa trades speed for reach: solid voice to about 2 km on the ground, text further, and much more with line of sight.</div>
+      <div class="reveal"><b>2 · Radios carry it</b>LoRa trades speed for reach: solid voice to about a mile on the ground, text further, and much more with line of sight.</div>
       <div class="reveal"><b>3 · Extend with a repeater</b>Any board can be a repeater. Put it high up and it relays the whole group, and shows up in everyone's network summary.</div>
     </div>
   </div>
@@ -402,7 +401,11 @@
         <a class="btn primary" aria-disabled="true" href="#">Download .zip</a><div class="meta">loading…</div></div>
       <div class="app reveal" data-key="linux">
         <div class="os"><svg viewBox="0 0 24 24"><path d="M12.5 2c-2.6 0-3.7 2.2-3.6 4.6.1 1.6-.3 2.6-1.3 4C6.4 12.2 5 14.3 5.4 16.6c-.5.3-1 .9-.9 1.6.1.8.9 1 1.5 1.3.7.4 1.2 1.3 2.2 1.4 1 .2 1.7-.4 2.3-.6.6-.1 1.8.3 2.9.2 1-.1 1.4.7 2.4.8 1.2.1 2-.8 2.7-1.4.7-.7 1.8-.9 1.9-1.8.1-.7-.4-1.1-.6-1.6.5-2-1-3.9-2-5.3-1-1.5-1.6-2.3-1.6-4.2 0-1.9-1.1-4.6-3.7-4.6m-1.4 3.2c.5 0 .8.6.8 1.2 0 .3-.1.5-.2.7l-.7-.3c.1-.1.1-.2.1-.4 0-.3-.1-.5-.3-.5-.2 0-.3.3-.3.6l.1.3-.6.2c-.1-.2-.2-.5-.2-.8 0-.6.5-1 1.3-1m2.6 0c.6 0 1.1.5 1.1 1.2 0 .4-.1.6-.3.9l-.6-.2c.2-.2.3-.4.3-.6 0-.4-.2-.7-.5-.7s-.5.3-.5.7v.2l-.6-.2c-.1-.1-.1-.3-.1-.5 0-.6.5-1 1.2-.8"/></svg></div>
-        <h3>Linux</h3><p>64-bit x86 desktops with BlueZ. Unpack, <code>chmod +x MeshTRX</code>, run it.</p>
+        <h3>Linux</h3><p>64-bit x86 PCs with BlueZ. Unpack, <code>chmod +x MeshTRX</code>, run it.</p>
+        <a class="btn primary" aria-disabled="true" href="#">Download .tar.gz</a><div class="meta">loading…</div></div>
+      <div class="app reveal" data-key="linux-arm64">
+        <div class="os"><svg viewBox="0 0 24 24"><path d="M8.2 1.6c-.7 0-1.6.5-1.3 1.3.6 1.4 2.2 2.4 3.5 2.5-1-1.3-1.2-3.7-2.2-3.8m7.6 0c-1 .1-1.2 2.5-2.2 3.8 1.3-.1 2.9-1.1 3.5-2.5.3-.8-.6-1.3-1.3-1.3M12 5.9c-1.3 0-2.6.6-3.2 1.4 1 .7 2 1 3.2 1s2.2-.3 3.2-1c-.6-.8-1.9-1.4-3.2-1.4M7.4 8.2c-1.6-.3-3.4 1.2-3.3 3 .1 1.2 1 1.4 1.7 1.2 1.3-.4 2.4-1.8 2.4-3 0-.7-.3-1.1-.8-1.2m9.2 0c-.5.1-.8.5-.8 1.2 0 1.2 1.1 2.6 2.4 3 .7.2 1.6 0 1.7-1.2.1-1.8-1.7-3.3-3.3-3M12 9.6c-1.6 0-2.9 1.1-2.9 2.6S10.4 15 12 15s2.9-1.3 2.9-2.8-1.3-2.6-2.9-2.6m-6.5 3.9c-1.2 0-1.9 1.4-1.7 2.9.2 1.3 1 2.6 2.2 2.6 1.1 0 1.7-1.1 1.6-2.4-.1-1.6-1-3.1-2.1-3.1m13 0c-1.1 0-2 1.5-2.1 3.1-.1 1.3.5 2.4 1.6 2.4 1.2 0 2-1.3 2.2-2.6.2-1.5-.5-2.9-1.7-2.9M12 16.3c-1.5 0-2.8 1.2-2.8 2.7 0 1.6 1.3 3.4 2.8 3.4s2.8-1.8 2.8-3.4c0-1.5-1.3-2.7-2.8-2.7"/></svg></div>
+        <h3>Raspberry Pi</h3><p>Pi 3, 4 or 5 running 64-bit Raspberry Pi OS (Bookworm or newer). Unpack, <code>chmod +x MeshTRX</code>, run it.</p>
         <a class="btn primary" aria-disabled="true" href="#">Download .tar.gz</a><div class="meta">loading…</div></div>
     </div>
     <div class="notes">
@@ -601,7 +604,7 @@
     if (/iphone|ipad/i.test(ua)) return "ios";
     if (/win/i.test(p)) return "windows";
     if (/mac/i.test(p)) return "macos-arm64";
-    if (/linux/i.test(p)) return "linux";
+    if (/linux/i.test(p)) return /aarch64|arm/i.test(p + " " + ua) ? "linux-arm64" : "linux";
     return "";
   }
   const mine = platform();
@@ -613,7 +616,7 @@
   }
   fetch("release.json", { cache: "no-store" }).then(r => r.json()).then(rel => {
     const v = rel.versions || {};
-    const ver = { android: v.android && v.android.version, windows: v.desktop, "macos-arm64": v.desktop, "macos-intel": v.desktop, linux: v.desktop };
+    const ver = { android: v.android && v.android.version, windows: v.desktop, "macos-arm64": v.desktop, "macos-intel": v.desktop, linux: v.desktop, "linux-arm64": v.desktop };
     document.querySelectorAll(".app").forEach(card => {
       const key = card.dataset.key, d = (rel.downloads || {})[key], a = card.querySelector(".btn"), m = card.querySelector(".meta");
       if (d && d.url) {

@@ -28,6 +28,10 @@ jobs:
             target: macos-intel
           - os: ubuntu-22.04
             target: linux-x86_64
+          # Raspberry Pi 3/4/5 with a 64-bit OS. Built on Ubuntu 22.04 so the program
+          # needs only glibc 2.35, which Raspberry Pi OS Bookworm (2.36) has.
+          - os: ubuntu-22.04-arm
+            target: linux-arm64
     runs-on: ${{ matrix.os }}
     env:
       # Read source files as UTF-8 on Windows (otherwise it uses cp1252)
@@ -105,7 +109,9 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update && sudo apt-get install -y libcodec2-dev libportaudio2
-          echo "CODEC2_LIB=$(ls /usr/lib/x86_64-linux-gnu/libcodec2.so.1* | head -1):$(ls /usr/lib/x86_64-linux-gnu/libportaudio.so.2* | head -1)" >> $GITHUB_ENV
+          # x86_64-linux-gnu or aarch64-linux-gnu, depending on the machine
+          LIBDIR=/usr/lib/$(gcc -dumpmachine)
+          echo "CODEC2_LIB=$(ls $LIBDIR/libcodec2.so.1* | head -1):$(ls $LIBDIR/libportaudio.so.2* | head -1)" >> $GITHUB_ENV
 
       - name: Build
         run: pyinstaller --noconfirm desktop/packaging/meshtrx.spec

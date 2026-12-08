@@ -49,6 +49,8 @@ def classify(name):
         return "macos-arm64"
     if "macos-intel" in n:
         return "macos-intel"
+    if "linux-arm64" in n or "linux-aarch64" in n:
+        return "linux-arm64"          # Raspberry Pi, 64-bit
     if "linux" in n and (n.endswith(".tar.gz") or n.endswith(".appimage")):
         return "linux"
     return None

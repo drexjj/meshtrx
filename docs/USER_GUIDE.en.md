@@ -29,7 +29,7 @@
 
 ## Overview
 
-**MeshTRX** is a decentralised voice mesh network over LoRa and BLE. Two or more Heltec WiFi LoRa 32 devices talk to each other over LoRa at ranges of 5 km and beyond. Each device connects over Bluetooth to a phone (Android or iPhone) or to a computer running the desktop client.
+**MeshTRX** is a decentralised voice mesh network over LoRa and BLE. Two or more Heltec WiFi LoRa 32 devices talk to each other over LoRa at ranges of 3 miles and beyond. Each device connects over Bluetooth to a phone (Android or iPhone) or to a computer running the desktop client.
 
 MeshTRX is an independent project, not affiliated with Meshtastic. The boards are the same but the protocol is different: MeshTRX radios do not see Meshtastic nodes, and the other way round.
 
@@ -481,9 +481,9 @@ Tap a file in the list:
 - Works without internet: range rings on a dark background, colours follow the theme
 - Compass orientation (true bearing)
 - Stations are drawn relative to your position
-- Zoom buttons +/− (100 m to 100 km)
+- Zoom buttons +/− (0.1 mile to 100 miles)
 - A contrast button (normal / bright for outdoors)
-- Auto-zoom to the furthest station (5 km by default)
+- Auto-zoom to the furthest station (5 miles by default)
 - Dot colour by age: heard less than 5 minutes ago — normal colour, 5–10 minutes — yellow, longer — red
 - Brightness by signal level: the weaker, the paler
 - Call sign on the dot, distance and signal level under it
@@ -809,7 +809,7 @@ Five tabs: **PTT**, **Chat**, **Files**, **Map**, **Settings**. The active tab i
 | Coding rate | 4/5 |
 | Sync word | 0x34 |
 | Power | 1–22 dBm |
-| Range | up to 5+ km line of sight; measured in a city — voice ~1 km, text ~2 km; in open country — voice up to 2 km, text beyond that |
+| Range | 3+ miles line of sight; measured in a city — voice ~0.6 mile, text ~1.2 miles; in open country — voice up to 1.2 miles, text beyond that |
 
 ### Audio codec
 
