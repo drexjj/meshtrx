@@ -77,8 +77,8 @@ class AppState: ObservableObject {
 
     // Firmware
     @Published var firmwareVersion: String = ""
-    // Сетка частот рации; до ответа прошивки (и у прошивок до 4.4.34) — 868
-    @Published var band: Band = .eu868
+    // The radio's channel grid; until the firmware reports it — US915
+    @Published var band: Band = .us915
     // Настройки, которые стоят в рации (ответ на запрос настроек); nil — не ответила
     @Published var deviceTxPower: Int? = nil
     @Published var deviceDutyCycle: Bool? = nil
@@ -133,9 +133,16 @@ struct Band: Equatable {
 
     static let eu868 = Band(baseKhz: 863_150, stepKhz: 300, count: 23, maxDbm: 28, minDbm: -9)  // 28 — как у V4: старые прошивки сетку не сообщают
 
+    /// US915 (FCC Part 15): 104 channels of 250 kHz, 902.125–927.875 MHz
+    static let us915 = Band(baseKhz: 902_125, stepKhz: 250, count: 104, maxDbm: 28, minDbm: -9)
+
     var is433: Bool { baseKhz < 500_000 }
+    /// Europe's 868 band: above 14 dBm (25 mW) settings show a warning
+    var isEu868: Bool { (863_000...870_000).contains(baseKhz) }
     func mhz(_ ch: Int) -> Double { Double(baseKhz + ch * stepKhz) / 1000 }
-    /// У 868 сетка кратна 10 кГц — два знака; у 433 (433,225) нужно три.
-    func mhzText(_ ch: Int) -> String { String(format: is433 ? "%.3f" : "%.2f", mhz(ch)) }
+    /// A 10 kHz grid (868) needs two decimals; 902.125 or 433.225 need three.
+    func mhzText(_ ch: Int) -> String {
+        String(format: (baseKhz % 10 != 0 || stepKhz % 10 != 0) ? "%.3f" : "%.2f", mhz(ch))
+    }
     func label(_ ch: Int) -> String { "CH \(ch) — \(mhzText(ch)) MHz" }
 }

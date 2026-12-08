@@ -153,7 +153,7 @@ class MainActivity : AppCompatActivity() {
         val tvChannelInfo = findViewById<android.widget.TextView>(R.id.tvChannelInfo)
         fun showChannel() {
             val ch = ServiceState.currentChannel.value ?: 0
-            val band = ServiceState.band.value ?: Band.EU868
+            val band = ServiceState.band.value ?: Band.DEFAULT
             tvChannelInfo.text = "CH $ch · ${band.mhz(ch)} MHz"
         }
         ServiceState.currentChannel.observe(this) { showChannel() }

@@ -109,8 +109,8 @@ object ServiceState {
     // Whether the radio listens to unencrypted traffic when a key is set
     val hearPlaintext = MutableLiveData(false)
     // The radio's frequency grid: the firmware reports it after the version (since 4.4.34).
-    // Until it does — we assume 868, like all firmware before that.
-    val band = MutableLiveData(Band.EU868)
+    // Until it does — we assume the US915 grid this build's firmware uses.
+    val band = MutableLiveData(Band.DEFAULT)
     // The settings currently in the radio (the reply to the settings request).
     // null — the radio hasn't answered yet.
     val deviceTxPower = MutableLiveData<Int?>(null)
@@ -127,8 +127,11 @@ data class Band(val baseKhz: Int, val stepKhz: Int, val count: Int,
                 val maxDbm: Int, val minDbm: Int) {
     fun freqMhz(ch: Int): Double = (baseKhz + ch.toLong() * stepKhz) / 1000.0
     val is433: Boolean get() = baseKhz < 500_000
-    // For 868 the grid is a multiple of 10 kHz — two decimals are enough; for 433 (433.225) three are needed.
-    fun mhz(ch: Int): String = (if (is433) "%.3f" else "%.2f").format(freqMhz(ch))
+    // Europe's 868 band: above 14 dBm (25 mW) the settings show a warning.
+    val isEu868: Boolean get() = baseKhz in 863_000..870_000
+    // A grid on whole 10 kHz steps (868) needs two decimals; 902.125 or 433.225 need three.
+    fun mhz(ch: Int): String =
+        (if (baseKhz % 10 != 0 || stepKhz % 10 != 0) "%.3f" else "%.2f").format(freqMhz(ch))
     fun label(ch: Int): String = "CH $ch — ${mhz(ch)} MHz"
 
     companion object {
@@ -136,5 +139,8 @@ data class Band(val baseKhz: Int, val stepKhz: Int, val count: Int,
         // report the grid, and the slider shouldn't cut their power. A V3 radio
         // will clip the excess to its 22 dBm by itself.
         val EU868 = Band(863_150, 300, 23, 28, -9)
+        // US915 (FCC Part 15): 104 channels of 250 kHz, 902.125–927.875 MHz
+        val US915 = Band(902_125, 250, 104, 28, -9)
+        val DEFAULT = US915
     }
 }

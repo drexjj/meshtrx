@@ -69,7 +69,7 @@ void oledShowMain(uint8_t channel, float freqMHz, int16_t rssi, int8_t snr,
   }
 
   // Строка 1: канал и частота
-  snprintf(buf, sizeof(buf), "CH:%02d %.2fMHz", channel, freqMHz);
+  snprintf(buf, sizeof(buf), "CH:%02d %.3fMHz", channel, freqMHz);
   u8g2.drawStr(0, 20, buf);
 
   // Строка 2: RSSI и мощность
@@ -151,7 +151,7 @@ void oledShowRepeater(uint8_t channel, float freqMHz, int8_t txPower, bool dutyC
   u8g2.setDrawColor(1);
 
   // Строка 1: канал
-  snprintf(buf, sizeof(buf), "CH:%02d  %.2fMHz", channel, freqMHz);
+  snprintf(buf, sizeof(buf), "CH:%02d %.3fMHz", channel, freqMHz);
   u8g2.drawStr(0, 18, buf);
 
   // Строка 2: мощность и DC

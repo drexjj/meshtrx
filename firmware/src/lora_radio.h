@@ -14,24 +14,40 @@
 #define MIN_TX_POWER_DBM    (MIN_RADIO_DBM + PA_GAIN_DB)
 #define DUTY_CYCLE_PERCENT  1
 
-// === Сетка частот ===
-// 868: 863.150 + n*0.300 МГц, 23 канала, мощность до предела платы.
-// 433 (сборка с -DBAND_433, платы V3 433 МГц): диапазон LPD 433.075–434.790,
-// 5 каналов 433.225 + n*0.300 МГц по 250 кГц, разрешено не больше 10 мВт.
-#ifdef BAND_433
+// === Channel grid ===
+// Default — US915 (FCC Part 15, 902–928 MHz ISM band): the same grid US LoRa
+// mesh radios use — 104 channels of 250 kHz, 902.125 + n*0.250 MHz
+// (902.125–927.875 MHz), power up to the board's limit (FCC allows 30 dBm
+// conducted, the boards top out at 22/28 dBm). The default channel 60
+// (917.125 MHz) sits between the LoRaWAN uplink (902.3–914.9) and downlink
+// (923.3–927.5) channels and away from the common mesh default of 906.875 MHz.
+// 868 (build with -DBAND_868, Europe): 863.150 + n*0.300 MHz, 23 channels.
+// 433 (build with -DBAND_433, 433 MHz V3 boards): LPD band 433.075–434.790,
+// 5 channels 433.225 + n*0.300 MHz of 250 kHz each, at most 10 mW. Not for
+// licence-free use in the US: 433 MHz there is an amateur (ham) band.
+#if defined(BAND_433)
   #define BAND_BASE_KHZ     433225
   #define BAND_STEP_KHZ     300
   #define NUM_CHANNELS      5
   #define MAX_TX_POWER_DBM  10
   #undef  TX_POWER_DBM
   #define TX_POWER_DBM      10
-#else
+  #define DEFAULT_CHANNEL   0
+#elif defined(BAND_868)
   #define BAND_BASE_KHZ     863150
   #define BAND_STEP_KHZ     300
   #define NUM_CHANNELS      23
   #define MAX_TX_POWER_DBM  (MAX_RADIO_DBM + PA_GAIN_DB)
+  #define DEFAULT_CHANNEL   0
+#else  // US915
+  #define BAND_BASE_KHZ     902125
+  #define BAND_STEP_KHZ     250
+  #define NUM_CHANNELS      104
+  #define MAX_TX_POWER_DBM  (MAX_RADIO_DBM + PA_GAIN_DB)
+  #define DEFAULT_CHANNEL   60
 #endif
-#define DEFAULT_CHANNEL     0
+// The scan result goes out as one BLE notification: [cmd, best, level per channel]
+static_assert(NUM_CHANNELS + 2 <= 125, "channel scan must fit a 128-byte BLE MTU");
 
 // === Пины SX1262 (Heltec WiFi LoRa 32 V3/V4) ===
 #define LORA_SCK   9

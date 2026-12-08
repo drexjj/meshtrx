@@ -423,7 +423,7 @@ class Client:
             # We don't ask for a PIN over the cable: whoever holds the wire already has access to the radio
             if self.link.via_usb:
                 self.authorized = True
-            # The radio may have changed: reset the grid to 868 until it replies.
+            # The radio may have changed: reset the grid to the default (US915) until it replies.
             self.band = proto.Band()
             self._emit("band", self.band)
             self.link.send(proto.get_fw_version())

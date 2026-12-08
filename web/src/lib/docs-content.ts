@@ -1089,7 +1089,7 @@ export const USER_GUIDE_EN = `# MeshTRX — User Guide
 MeshTRX is an independent project, not affiliated with Meshtastic. The boards are the same but the protocol is different: MeshTRX radios do not see Meshtastic nodes, and the other way round.
 
 \`\`\`
-[Phone A] <--BLE--> [Heltec A] <--LoRa 868 MHz--> [Heltec B] <--BLE--> [Computer B]
+[Phone A] <--BLE--> [Heltec A] <--LoRa 915 MHz--> [Heltec B] <--BLE--> [Computer B]
 \`\`\`
 
 ### What you can do
@@ -1100,7 +1100,7 @@ MeshTRX is an independent project, not affiliated with Meshtastic. The boards ar
 - Stations on a map and on a tactical radar
 - Broadcast, private and group calls
 - Repeater mode with WiFi monitoring
-- 23 channels in the 863–870 MHz band (5 channels at 433 MHz on 433 MHz V3 boards)
+- 104 channels in the US 902–928 MHz band (5 channels at 433 MHz on 433 MHz V3 boards)
 - Use it from a phone (Android) or a computer (Windows, Linux, macOS)
 
 ---
@@ -1114,7 +1114,7 @@ MeshTRX is an independent project, not affiliated with Meshtastic. The boards ar
 | MCU | ESP32-S3 (WiFi + BLE 5.0) |
 | LoRa | Semtech SX1262 |
 | Display | OLED 128x64 (I2C) |
-| Band | 863–870 MHz (EU868); 433 MHz V3 — 433.075–434.79 MHz |
+| Band | 902–928 MHz (US915); 433 MHz V3 — 433.075–434.79 MHz |
 | Power | USB-C or LiPo battery |
 | TX power | 1–22 dBm (configurable) |
 
@@ -1129,14 +1129,14 @@ Both board revisions are supported. Their firmware is **different** — take the
 
 The revision is printed in small type on the back of the board, next to the GPS connector, as “HTIT-WB32LAF V4.3” or similar. Firmware for the wrong revision will boot, but the amplifier will be driven from the wrong pin: the device will hear poorly or will not transmit at all.
 
-**433 MHz boards (since 4.4.34, beta).** Heltec V3 also comes in a 433 MHz version, and it has its own firmware, \`firmware-v3-433\`. It uses the LPD band: 5 channels from 433.225 to 434.425 MHz, 300 kHz apart, at no more than 10 dBm (10 mW). The app asks the radio for its band and shows the matching channels. Radios on 433 and on 868 MHz cannot hear each other, so the whole group needs boards of the same band. Use a 433 MHz antenna.
+**433 MHz boards (since 4.4.34, beta).** Heltec V3 also comes in a 433 MHz version, and it has its own firmware, \`firmware-v3-433\`. It uses the LPD band: 5 channels from 433.225 to 434.425 MHz, 300 kHz apart, at no more than 10 dBm (10 mW). The app asks the radio for its band and shows the matching channels. Radios on 433 and on 915 MHz cannot hear each other, so the whole group needs boards of the same band. Use a 433 MHz antenna. In the US, 433 MHz is an amateur band and needs a ham licence.
 
 ### What you need
 
 - 2 or more Heltec WiFi LoRa 32 devices (V3 or V4)
 - for each device — a phone with Android 8 or newer, an iPhone **or** a computer with the desktop client
 - a USB-C cable for flashing
-- an antenna for the board's band (868 or 433 MHz), screwed on before power is applied: transmitting without an antenna destroys the output stage
+- an antenna for the board's band (915 or 433 MHz), screwed on before power is applied: transmitting without an antenna destroys the output stage
 - optionally, a 3.7 V Li-Po battery with a JST 1.25 mm connector and a case. The board is the same one Meshtastic uses, so Meshtastic cases fit. For V3 the [H1 Case](https://www.printables.com/model/741974-h1-case-for-heltec-v3-running-meshtastic) works well — the project author uses it
 
 ---
@@ -1559,11 +1559,11 @@ Android LocationManager is used (works without Google services). Updates every 1
 - Up to 8 characters, shown in the header and in the beacon
 
 ### Radio
-- **Channel** (0–22) — the working frequency (863.15–869.75 MHz)
-- **Find a free channel** — the radio walks through every channel, listens to the air and shows where it is quietest. The 868 MHz band is a crowded place in a city: door phones, weather stations, meters and alarms all live there, and a busy channel hits voice first — voice needs a dozen packets in a row, while text only needs one lucky gap. The scan takes a couple of seconds and reception pauses meanwhile
+- **Channel** (0–103) — the working frequency (902.125–927.875 MHz, 250 kHz apart; new radios start on channel 60, 917.125 MHz)
+- **Find a free channel** — the radio walks through every channel, listens to the air and shows where it is quietest. The 915 MHz band is a crowded place in a city: utility meters, LoRaWAN gateways, Meshtastic nodes and alarms all live there, and a busy channel hits voice first — voice needs a dozen packets in a row, while text only needs one lucky gap. The scan takes a couple of seconds and reception pauses meanwhile
 - **Switch channel for everyone** — moves the whole group to the selected channel at once: the radio broadcasts the command and everyone who hears it, the repeater included, switches together after 10 seconds. No need to walk up to each device — which is not always possible anyway, since some radios are in other people's pockets. A radio that misses the command stays where it was; a radio that switched but heard nobody on the new channel for two minutes returns to the old one on its own, so it is never left alone somewhere nobody followed it
 - **TX power** (1–22 dBm) — transmission range
-- **Duty cycle EU868** — the 1% limit for EU compliance
+- **Duty cycle** — when idle, the radio listens in short windows instead of continuously, to save power. Only packets with a long preamble wake it, so leave it off unless battery life matters
 
 ### Audio
 - **Receive volume** (50–300%)
@@ -1857,8 +1857,8 @@ Five tabs: **PTT**, **Chat**, **Files**, **Map**, **Settings**. The active tab i
 
 | Parameter | Value |
 |-----------|-------|
-| Band | 863.15–869.75 MHz |
-| Channels | 23 (300 kHz apart) |
+| Band | 902.125–927.875 MHz (US915) |
+| Channels | 104 (250 kHz apart) |
 | Bandwidth | 250 kHz |
 | Spreading factor | 7 |
 | Coding rate | 4/5 |

@@ -35,7 +35,7 @@ struct SettingsView: View {
 
     private var isConnected: Bool { appState.bleState == .connected }
 
-    // Список каналов — по сетке рации (868 или 433)
+    // Channel list — from the radio's grid (US915, 868 or 433)
     private var channelList: [String] {
         (0..<appState.band.count).map { appState.band.label($0) }
     }
@@ -215,7 +215,7 @@ struct SettingsView: View {
                     Text("\(Int(txPower)) dBm")
                         .foregroundColor(AppColors.textSecondary)
                         .font(.system(size: 13, design: .monospaced))
-                    if txPower > 14 && !appState.band.is433 {
+                    if txPower > 14 && appState.band.isEu868 {
                         Text("⚠️EU")
                             .font(.system(size: 11, weight: .bold))
                             .foregroundColor(AppColors.amberAccent)
@@ -229,7 +229,7 @@ struct SettingsView: View {
             }
 
             Toggle(isOn: $dutyCycle) {
-                Text("Duty Cycle (EU868)")
+                Text("Duty Cycle")
                     .foregroundColor(AppColors.textPrimary)
             }
             .tint(AppColors.greenAccent)

@@ -15,7 +15,7 @@ extern uint8_t currentChannel;
 
 // Точка доступа нужна ровно тогда, когда до страницы иначе не добраться.
 // Держать её вместе с клиентом, как раньше, — лишний передатчик рядом с
-// приёмником: на 868 МГц он не попадает, но платы у нас тесные, и по питанию
+// приёмником: на 868/915 МГц он не попадает, но платы у нас тесные, и по питанию
 // это слышно. Поэтому: подключились к сети — точка гаснет, сеть пропала —
 // поднимается обратно, чтобы человек с телефоном рядом всё равно вошёл.
 static bool apUp = false;
@@ -90,7 +90,7 @@ static void handleRoot() {
     float f = loraGetFrequency(i);
     html += "<option value='" + String(i) + "'";
     if (i == ch) html += " selected";
-    html += ">CH " + String(i) + " &mdash; " + String(f, 2) + " MHz" +
+    html += ">CH " + String(i) + " &mdash; " + String(f, 3) + " MHz" +
             (i == ch ? String(" (сейчас)") : String("")) + "</option>";
   }
   html += "</select>";
@@ -104,14 +104,14 @@ static void handleRoot() {
   uint32_t pendSec = 0;
   if (repeaterPendingSwitch(&pendTo, &pendSec)) {
     html += "<p style='color:#4ade80'>Переход на CH " + String(pendTo) +
-            " &mdash; " + String(loraGetFrequency(pendTo), 2) + " MHz через " +
+            " &mdash; " + String(loraGetFrequency(pendTo), 3) + " MHz через " +
             String(pendSec) + " с, вместе со всеми, кто услышал команду</p>";
   }
 
   html += "<table>";
   html += "<tr><td>Прошивка</td><td class='val'>" + String(FW_VERSION) + "</td></tr>";
   html += "<tr><td>Uptime</td><td class='val'>" + String(hours) + "h " + String(mins) + "m " + String(secs) + "s</td></tr>";
-  html += "<tr><td>Channel</td><td class='val'>CH " + String(ch) + " &mdash; " + String(freq, 2) + " MHz</td></tr>";
+  html += "<tr><td>Channel</td><td class='val'>CH " + String(ch) + " &mdash; " + String(freq, 3) + " MHz</td></tr>";
   html += "<tr><td>TX Power</td><td class='val'>" + String(txPower) + " dBm</td></tr>";
   html += "<tr><td>Forwarded</td><td class='val'>" + String(stats.fwd_count) + "</td></tr>";
   html += "<tr><td>Dropped</td><td class='val'>" + String(stats.drop_count) + "</td></tr>";
@@ -146,7 +146,7 @@ static void handleSetChannel() {
       prefs.begin("settings", false);
       prefs.putUChar("channel", ch);
       prefs.end();
-      Serial.printf("[WiFi] Channel set to %d (%.2f MHz)\n", ch, loraGetFrequency(ch));
+      Serial.printf("[WiFi] Channel set to %d (%.3f MHz)\n", ch, loraGetFrequency(ch));
     }
   }
   // Redirect обратно на главную

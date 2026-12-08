@@ -5,7 +5,7 @@
 MeshTRX is an open-source communication system that provides PTT voice, text messaging, file transfer, and GPS tracking over LoRa radio — independent of cellular networks and internet.
 
 ```
-[Phone A] <--BLE--> [Heltec A] <--LoRa 868MHz--> [Heltec B] <--BLE--> [Desktop B]
+[Phone A] <--BLE--> [Heltec A] <--LoRa 915MHz--> [Heltec B] <--BLE--> [Desktop B]
 ```
 
 ## Features
@@ -21,7 +21,7 @@ MeshTRX is an open-source communication system that provides PTT voice, text mes
 - **Map & Radar** — OpenStreetMap + tactical radar with zoom and contrast, peer positions via GPS
 - **Splash screen** — Animated launch screen with version info
 - **Calls** — All-call, private, group (up to 8 members)
-- **23 Channels** — EU868 band (863–870 MHz), 300 kHz spacing, with a noise
+- **104 Channels** — US915 band (902–928 MHz), 250 kHz spacing, with a noise
   scan that shows where the band is quietest and a broadcast command that moves
   the whole group to a new channel at once, repeater included
 - **Repeater** — Store & forward mode with WiFi web monitoring; it marks itself
@@ -141,8 +141,8 @@ meshtrx/
 
 | Parameter | Value |
 |-----------|-------|
-| Frequency | 863.15–869.75 MHz (EU868) |
-| Channels | 23 (300 kHz spacing) |
+| Frequency | 902.125–927.875 MHz (US915, FCC Part 15) |
+| Channels | 104 (250 kHz spacing), default channel 60 — 917.125 MHz |
 | Modulation | LoRa SF7 / BW250 / CR 4/7 |
 | TX Power | 1–22 dBm (default 14) |
 | Audio Codec | Codec2 3200 bps |

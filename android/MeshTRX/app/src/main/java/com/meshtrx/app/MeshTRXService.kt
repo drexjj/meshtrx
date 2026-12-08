@@ -112,7 +112,7 @@ class MeshTRXService : Service() {
             // Writes without response go one at a time: a command sent right after
             // requestSettings is lost, so — with a pause, and a reply that didn't
             // arrive is re-requested by the keepalive.
-            ServiceState.band.postValue(Band.EU868)
+            ServiceState.band.postValue(Band.DEFAULT)
             ServiceState.firmwareVersion.postValue("")
             handler.postDelayed({ bleManager.requestFirmwareVersion() }, 700)
             bleManager.scanPeers()      // the peer list should fill up right away
@@ -999,7 +999,7 @@ class MeshTRXService : Service() {
                     val bb = java.nio.ByteBuffer.wrap(data, 1, 9).order(java.nio.ByteOrder.LITTLE_ENDIAN)
                     val band = Band(bb.int, bb.short.toInt() and 0xFFFF,
                         bb.get().toInt() and 0xFF, bb.get().toInt(), bb.get().toInt())
-                    if (band.count in 1..64) {
+                    if (band.count in 1..120) {
                         ServiceState.band.postValue(band)
                         Log.d(TAG, "Radio band plan: $band")
                     }

@@ -207,7 +207,7 @@ class MeshTRXController: ObservableObject {
         appState.bleState = .connected
         appState.statusMessage = "Подключено"
         audioEngine.startPlayback()
-        appState.band = .eu868      // рация могла смениться — ждём её сетку заново
+        appState.band = .us915      // the radio may have changed — wait for its grid again
         bleManager.requestSettings()
         bleManager.scanPeers()      // список абонентов должен наполниться сразу, как в Android
         sendGpsToDevice()
@@ -1107,7 +1107,7 @@ class MeshTRXController: ObservableObject {
         let base = Int(b[1]) | Int(b[2]) << 8 | Int(b[3]) << 16 | Int(b[4]) << 24
         let step = Int(b[5]) | Int(b[6]) << 8
         let count = Int(b[7])
-        guard (1...64).contains(count) else { return }
+        guard (1...120).contains(count) else { return }
         appState.band = Band(baseKhz: base, stepKhz: step, count: count,
                              maxDbm: Int(Int8(bitPattern: b[8])), minDbm: Int(Int8(bitPattern: b[9])))
         log.info("Band: \(base) kHz + n*\(step), \(count) каналов, до \(b[8]) dBm")

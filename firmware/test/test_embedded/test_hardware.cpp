@@ -24,17 +24,17 @@ void test_lora_init() {
 void test_lora_set_channel() {
     TEST_ASSERT_TRUE(loraSetChannel(0));    // первый канал
     TEST_ASSERT_TRUE(loraSetChannel(11));   // середина
-    TEST_ASSERT_TRUE(loraSetChannel(22));   // последний канал
-    TEST_ASSERT_FALSE(loraSetChannel(23));  // за пределами
+    TEST_ASSERT_TRUE(loraSetChannel(NUM_CHANNELS - 1));  // last channel
+    TEST_ASSERT_FALSE(loraSetChannel(NUM_CHANNELS));     // out of range
     TEST_ASSERT_FALSE(loraSetChannel(255));
 }
 
 void test_lora_frequency() {
     float freq = loraGetFrequency(0);
-    TEST_ASSERT_FLOAT_WITHIN(0.01, 863.15, freq);  // первый канал
-    float freq22 = loraGetFrequency(22);
-    TEST_ASSERT_FLOAT_WITHIN(0.01, 869.75, freq22); // последний канал
-    TEST_ASSERT_EQUAL_FLOAT(0, loraGetFrequency(23)); // невалидный
+    TEST_ASSERT_FLOAT_WITHIN(0.01, BAND_BASE_KHZ / 1000.0f, freq);  // first channel
+    float last = loraGetFrequency(NUM_CHANNELS - 1);
+    TEST_ASSERT_FLOAT_WITHIN(0.01, (BAND_BASE_KHZ + (NUM_CHANNELS - 1) * BAND_STEP_KHZ) / 1000.0f, last);  // last channel
+    TEST_ASSERT_EQUAL_FLOAT(0, loraGetFrequency(NUM_CHANNELS)); // invalid
 }
 
 void test_lora_tx_power() {

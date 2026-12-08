@@ -97,11 +97,14 @@ BROADCAST = "0000"
 
 @dataclass
 class Band:
-    """The radio's channel grid: channel n = base + n*step."""
-    base_khz: int = 863150
-    step_khz: int = 300
-    count: int = 23
-    max_dbm: int = 22
+    """The radio's channel grid: channel n = base + n*step.
+
+    The default is US915 (FCC Part 15): 104 channels of 250 kHz,
+    902.125–927.875 MHz — what this build's firmware uses."""
+    base_khz: int = 902125
+    step_khz: int = 250
+    count: int = 104
+    max_dbm: int = 28
     min_dbm: int = -9
 
     def mhz(self, ch: int) -> float:
@@ -110,6 +113,15 @@ class Band:
     @property
     def is_433(self) -> bool:
         return self.base_khz < 500000
+
+    @property
+    def is_eu868(self) -> bool:
+        return 863000 <= self.base_khz <= 870000
+
+    @property
+    def decimals(self) -> int:
+        """902.125 or 433.225 need three decimals; a 10 kHz grid (868) needs two."""
+        return 3 if self.base_khz % 10 or self.step_khz % 10 else 2
 
 
 @dataclass
@@ -428,7 +440,7 @@ def parse(data: bytes):
 
     if cmd == Cmd.BAND_INFO and len(data) >= 10:
         base, step, count, mx, mn = struct.unpack_from("<IHBbb", data, 1)
-        if 1 <= count <= 64:
+        if 1 <= count <= 120:
             return Band(base, step, count, mx, mn)
 
     if cmd == Cmd.PTT_BUTTON and len(data) >= 2:

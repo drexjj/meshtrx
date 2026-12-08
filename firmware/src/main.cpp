@@ -2191,7 +2191,8 @@ static void handleBleData(uint8_t* data, size_t len) {
       // а не наугад. Приём при этом прерывается на пару секунд, поэтому
       // сканируем только по команде.
       int16_t noise[NUM_CHANNELS];
-      loraScanChannels(noise, NUM_CHANNELS);
+      // 104 channels on US915: 6 samples each keeps the scan near 5 seconds
+      loraScanChannels(noise, NUM_CHANNELS, NUM_CHANNELS > 32 ? 6 : 12);
       uint8_t best = 0;
       for (uint8_t i = 1; i < NUM_CHANNELS; i++) if (noise[i] < noise[best]) best = i;
       uint8_t out[2 + NUM_CHANNELS];

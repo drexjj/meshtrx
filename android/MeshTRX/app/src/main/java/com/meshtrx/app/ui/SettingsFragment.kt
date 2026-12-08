@@ -35,7 +35,7 @@ class SettingsFragment : Fragment() {
         // Channel
         val spinnerChannel = v.findViewById<Spinner>(R.id.spinnerChannel)
         var channelInitDone = false
-        // The channel list is built from the radio's grid (868 or 433) and
+        // The channel list is built from the radio's grid (US915, 868 or 433) and
         // rebuilt when the radio reports it.
         ServiceState.band.observe(viewLifecycleOwner) { band ->
             val channels = (0 until band.count).map { band.label(it) }
@@ -83,7 +83,7 @@ class SettingsFragment : Fragment() {
             // the common channel, and the "everyone switch" command flies off to where
             // there's nobody. From the outside this looked like "the button doesn't work".
             val current = ServiceState.currentChannel.value ?: 0
-            val band = ServiceState.band.value ?: Band.EU868
+            val band = ServiceState.band.value ?: Band.DEFAULT
             val items = (0 until band.count).map { i ->
                 band.label(i) + if (i == current) " " + getString(R.string.channel_now) else ""
             }.toTypedArray()
@@ -387,7 +387,7 @@ class SettingsFragment : Fragment() {
         seekTxPower.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, value: Int, fromUser: Boolean) {
                 tvTxPower.text = getString(R.string.tx_power, value)
-                if (value > 14 && ServiceState.band.value?.is433 != true) tvTxPower.append(" ⚠️EU")
+                if (value > 14 && ServiceState.band.value?.isEu868 == true) tvTxPower.append(" ⚠️EU")
             }
             override fun onStartTrackingTouch(sb: SeekBar?) {}
             override fun onStopTrackingTouch(sb: SeekBar?) {}

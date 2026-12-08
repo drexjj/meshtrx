@@ -58,7 +58,7 @@
             android:layout_width="match_parent" android:layout_height="44dp"
             android:layout_marginBottom="4dp" />
 
-        <!-- Finding a free channel: 868 MHz in a city is a crowded place, and a busy
+        <!-- Finding a free channel: 915 MHz in a city is a crowded place, and a busy
              channel hits voice first of all — it needs to get a dozen packets through in a row,
              while text needs just one good window. -->
         <Button android:id="@+id/btnScanChannels"

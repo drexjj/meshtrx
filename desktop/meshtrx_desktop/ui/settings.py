@@ -195,7 +195,7 @@ class SettingsTab(QScrollArea):
         loud = ", ".join(f"{ch} ({lvl} dBm)" for ch, lvl in levels[-2:])
         self.scan_info.setText(
             f"Quietest: {quiet}. Noisiest: {loud}. "
-            f"Channel {scan.best} — {band.mhz(scan.best):.2f} MHz is selected in the list; "
+            f"Channel {scan.best} — {band.mhz(scan.best):.{band.decimals}f} MHz is selected in the list; "
             "to move the whole group to it — \"Change channel for all\".")
         idx = self.channel.findData(scan.best)
         if idx >= 0:
@@ -279,9 +279,9 @@ class SettingsTab(QScrollArea):
             self.call_sign.setText(settings["callsign"])
 
     def on_band(self, band):
-        """The channel list and power limit follow the radio's grid (868 or 433)."""
+        """The channel list and power limit follow the radio's grid (US915, 868 or 433)."""
         self.channel.clear()
-        digits = 3 if band.is_433 else 2
+        digits = band.decimals
         for ch in range(band.count):
             self.channel.addItem(f"{ch} — {band.mhz(ch):.{digits}f} MHz", ch)
         idx = self.channel.findData(self.client.channel)

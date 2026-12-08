@@ -32,7 +32,7 @@
     <string name="channel_label">Channel</string>
     <string name="scan_channels">Find a free channel</string>
     <string name="tx_power">TX Power: %d dBm</string>
-    <string name="duty_cycle">Duty Cycle EU868</string>
+    <string name="duty_cycle">Duty Cycle</string>
     <string name="vox_threshold">VOX Threshold: %d</string>
     <string name="vox_hangtime">Delay: %d ms</string>
     <string name="beacon">Beacon</string>
