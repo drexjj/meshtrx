@@ -1,0 +1,49 @@
+# Build the radio firmware for the Heltec V3, V4 (rev 4.2) and V4.3 (US 915 MHz band).
+# Runs on pull requests that touch the firmware, by hand from Actions (the files are
+# kept as run artifacts), and from release.yml, which publishes them in a release and
+# puts them on the web flasher.
+name: firmware
+
+on:
+  pull_request:
+    paths: ["firmware/**", "tools/release/package_firmware.py", ".github/workflows/firmware.yml"]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Platforms, toolchains and frameworks: a few hundred MB that rarely change
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio/packages
+            ~/.platformio/platforms
+            ~/.platformio/.cache
+          key: pio-${{ runner.os }}-${{ hashFiles('firmware/platformio.ini') }}
+
+      - name: PlatformIO and esptool
+        run: pip install --upgrade platformio "esptool==4.8.1"
+
+      - name: Build
+        run: pio run -d firmware -e heltec_wifi_lora_32_V3 -e heltec_wifi_lora_32_V4 -e heltec_wifi_lora_32_V43
+
+      # Release names, the merged full image for each board and the flasher's parts list
+      - name: Package
+        run: python tools/release/package_firmware.py dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: dist/*

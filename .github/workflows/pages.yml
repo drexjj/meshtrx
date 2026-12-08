@@ -1,0 +1,59 @@
+# Publish the website in site/ to GitHub Pages: https://<owner>.github.io/<repo>/
+# The web flasher's firmware and the download buttons come from the latest release,
+# so this runs after every release (release.yml starts it) and when the site changes.
+#
+# One-time setup: Settings > Pages > Build and deployment > Source: "GitHub Actions".
+name: pages
+
+on:
+  push:
+    branches: [master, main]
+    paths: ["site/**", "tools/release/make_site.py", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      # The firmware has to be served from the site itself: browsers can't fetch
+      # GitHub release downloads from a page (no CORS), so ESP Web Tools couldn't read them.
+      - name: Latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p rel
+          if gh release view --repo "$GITHUB_REPOSITORY" --json tagName,publishedAt,url,assets > rel/release.json; then
+            gh release download --repo "$GITHUB_REPOSITORY" --dir rel --pattern 'meshtrx-*'
+          else
+            rm -f rel/release.json
+            echo "::warning::No release yet: the page goes up without firmware or downloads"
+          fi
+          ls -l rel
+
+      - name: Build the site
+        run: python3 tools/release/make_site.py rel _site
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
