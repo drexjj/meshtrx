@@ -58,7 +58,7 @@
     <Button android:id="@+id/btnNewGroup"
         android:layout_width="match_parent"
         android:layout_height="44dp"
-        android:text="+ Новая группа"
+        android:text="+ New group"
         android:visibility="gone"
         android:layout_marginTop="8dp" />
 

@@ -33,8 +33,8 @@ object CrashLog {
                     append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
                     append(", Android ").append(Build.VERSION.RELEASE)
                     append(" (API ").append(Build.VERSION.SDK_INT).append(")\n")
-                    append("Прошивка рации: ").append(ServiceState.firmwareVersion.value ?: "").append('\n')
-                    append("Поток: ").append(thread.name).append("\n\n")
+                    append("Radio firmware: ").append(ServiceState.firmwareVersion.value ?: "").append('\n')
+                    append("Thread: ").append(thread.name).append("\n\n")
                     append(android.util.Log.getStackTraceString(e))
                 }
                 File(app.filesDir, FILE).writeText(text.take(16_000))

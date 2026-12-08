@@ -52,15 +52,15 @@ class MainWindow(QMainWindow):
 
         self.tabs = QTabWidget()
         self.voice_tab = VoiceTab(client, self.bridge)
-        self.tabs.addTab(self.voice_tab, "Голос")
-        self.tabs.addTab(MessagesTab(client, self.bridge), "Сообщения")
-        self.tabs.addTab(FilesTab(client, self.bridge), "Файлы")
-        self.tabs.addTab(RadarTab(client, self.bridge), "Радар")
-        self.tabs.addTab(MapTab(client, self.bridge), "Карта")
+        self.tabs.addTab(self.voice_tab, "Voice")
+        self.tabs.addTab(MessagesTab(client, self.bridge), "Messages")
+        self.tabs.addTab(FilesTab(client, self.bridge), "Files")
+        self.tabs.addTab(RadarTab(client, self.bridge), "Radar")
+        self.tabs.addTab(MapTab(client, self.bridge), "Map")
         self.tabs.addTab(SettingsTab(client, self.bridge, on_theme=self.set_theme,
                                      current_theme=self.config.get("ui_theme", "main")),
-                         "Настройки")
-        self.tabs.addTab(DiagnosticsTab(client, self.bridge), "Диагностика")
+                         "Settings")
+        self.tabs.addTab(DiagnosticsTab(client, self.bridge), "Diagnostics")
         # Счётчики на вкладках, как в телефоне: пропущенные вызовы — на
         # «Голосе», непрочитанные — на «Сообщениях». Открыл вкладку — сбросил.
         self.tabs.currentChanged.connect(self.on_tab)
@@ -71,7 +71,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
 
         self.setStatusBar(QStatusBar())
-        self.statusBar().showMessage("не подключено")
+        self.statusBar().showMessage("not connected")
 
         self.bridge.state_changed.connect(self.on_state)
         self.bridge.status_changed.connect(self.on_status)
@@ -91,7 +91,7 @@ class MainWindow(QMainWindow):
     def start_up(self):
         last = self.config.last_device
         if last:
-            self.statusBar().showMessage("подключаемся к последнему устройству…")
+            self.statusBar().showMessage("connecting to the last device…")
             from ..link import Device as LinkDevice
             self.client.connect(LinkDevice(name="MeshTRX", address=last))
             QTimer.singleShot(12000, self._scan_if_idle)
@@ -110,15 +110,15 @@ class MainWindow(QMainWindow):
 
         self.devices = QComboBox(); self.devices.setMinimumWidth(260)
         row.addWidget(self.devices)
-        self.btn_scan = QPushButton("Искать"); self.btn_scan.clicked.connect(self.scan)
+        self.btn_scan = QPushButton("Scan"); self.btn_scan.clicked.connect(self.scan)
         row.addWidget(self.btn_scan)
-        self.btn_connect = QPushButton("Подключиться")
+        self.btn_connect = QPushButton("Connect")
         self.btn_connect.setProperty("accent", True)
         self.btn_connect.clicked.connect(self.toggle_connection)
         row.addWidget(self.btn_connect)
 
         row.addStretch()
-        self.link_label = QLabel("нет связи"); self.link_label.setProperty("dim", True)
+        self.link_label = QLabel("no link"); self.link_label.setProperty("dim", True)
         row.addWidget(self.link_label)
         self.signal_label = QLabel(""); self.signal_label.setProperty("dim", True)
         row.addWidget(self.signal_label)
@@ -131,7 +131,7 @@ class MainWindow(QMainWindow):
         if getattr(self, "_scanner", None) and self._scanner.isRunning():
             return
         self.btn_scan.setEnabled(False)
-        self.statusBar().showMessage("поиск устройств…")
+        self.statusBar().showMessage("searching for devices…")
         self._scanner = ScanWorker(self.client)
         self._scanner.done.connect(self.on_scan_done)
         self._scanner.start()
@@ -139,11 +139,11 @@ class MainWindow(QMainWindow):
     def on_scan_done(self, found: list):
         self.devices.clear()
         for dev in found:
-            self.devices.addItem(f"{dev.name}   {dev.rssi} дБм", dev)
+            self.devices.addItem(f"{dev.name}   {dev.rssi} dBm", dev)
         self.btn_scan.setEnabled(True)
         self.statusBar().showMessage(
-            f"найдено устройств: {len(found)}" if found
-            else "устройства не найдены — включите питание и Bluetooth")
+            f"devices found: {len(found)}" if found
+            else "no devices found — turn on the power and Bluetooth")
 
     def toggle_connection(self):
         if self.client.link.connected:
@@ -151,20 +151,20 @@ class MainWindow(QMainWindow):
             return
         dev = self.devices.currentData()
         if dev is None:
-            self.statusBar().showMessage("сначала выберите устройство")
+            self.statusBar().showMessage("select a device first")
             return
         self.client.connect(dev)
 
     def on_state(self, state: str, detail: str):
         human = {
-            "scanning": "поиск…", "connecting": "подключение…",
-            "connected": "подключено", "disconnected": "связь потеряна",
-            "reconnecting": "переподключение…",
+            "scanning": "searching…", "connecting": "connecting…",
+            "connected": "connected", "disconnected": "link lost",
+            "reconnecting": "reconnecting…",
         }.get(state, state)
         self.link_label.setText(human)
         self.link_label.setStyleSheet(
             f"color: {theme.ACCENT}" if state == "connected" else f"color: {theme.TEXT_DIM}")
-        self.btn_connect.setText("Отключиться" if state == "connected" else "Подключиться")
+        self.btn_connect.setText("Disconnect" if state == "connected" else "Connect")
         self._set_connected(state == "connected")
         self.statusBar().showMessage(f"{human} {detail}".strip())
 
@@ -192,8 +192,8 @@ class MainWindow(QMainWindow):
     def ask_pin(self):
         if self.client.authorized or not self.client.link.connected:
             return
-        pin, ok = QInputDialog.getInt(self, "PIN устройства",
-                                      "Введите PIN, показанный на экране устройства:",
+        pin, ok = QInputDialog.getInt(self, "Device PIN",
+                                      "Enter the PIN shown on the device screen:",
                                       0, 0, 9999)
         if ok:
             self._pending_pin = pin
@@ -202,22 +202,22 @@ class MainWindow(QMainWindow):
     def on_pin(self, accepted: bool):
         dev = self.client.device
         if accepted:
-            self.statusBar().showMessage("PIN принят")
+            self.statusBar().showMessage("PIN accepted")
             if dev and getattr(self, "_pending_pin", None) is not None:
                 self.config.remember_pin(dev.address, self._pending_pin)
                 self._pending_pin = None
         else:
             if dev:
                 self.config.forget_device(dev.address)   # сохранённый не подошёл
-            QMessageBox.warning(self, "PIN", "Устройство не приняло PIN")
+            QMessageBox.warning(self, "PIN", "The device rejected the PIN")
             QTimer.singleShot(300, self.ask_pin)
 
     def on_status(self, status):
         if status is None:
             return
-        self.signal_label.setText(f"канал {status.channel}   {status.rssi} дБм")
+        self.signal_label.setText(f"channel {status.channel}   {status.rssi} dBm")
         if status.battery:
-            self.battery_label.setText(f"{status.battery:.1f} В")
+            self.battery_label.setText(f"{status.battery:.1f} V")
 
     def on_call(self, call):
         if call is not None:
@@ -243,8 +243,8 @@ class MainWindow(QMainWindow):
 
     def on_counters(self):
         missed, unread = self.client.missed_calls, self.client.unread_messages
-        self.tabs.setTabText(0, f"Голос  ({missed})" if missed else "Голос")
-        self.tabs.setTabText(1, f"Сообщения  ({unread})" if unread else "Сообщения")
+        self.tabs.setTabText(0, f"Voice  ({missed})" if missed else "Voice")
+        self.tabs.setTabText(1, f"Messages  ({unread})" if unread else "Messages")
         # Пришло, пока окно свёрнуто или открыта другая вкладка, — мигнуть в панели задач
         if (missed or unread) and not self.isActiveWindow():
             QApplication.alert(self)

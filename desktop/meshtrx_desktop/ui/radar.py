@@ -42,7 +42,7 @@ class RadarView(QWidget):
             # Подписи колец — вверх по вертикали: там их не перекрывают метки
             # абонентов, которые расходятся по кругу.
             p.setPen(QPen(QColor(theme.TEXT_DIM), 1))
-            p.drawText(QPointF(cx + 4, cy - r + 14), f"{int(rssi)} дБм")
+            p.drawText(QPointF(cx + 4, cy - r + 14), f"{int(rssi)} dBm")
             p.setPen(QPen(QColor(theme.BORDER), 1))
         p.drawLine(QPointF(cx - radius, cy), QPointF(cx + radius, cy))
         p.drawLine(QPointF(cx, cy - radius), QPointF(cx, cy + radius))
@@ -53,13 +53,13 @@ class RadarView(QWidget):
         p.drawEllipse(QPointF(cx, cy), 6, 6)
         p.setPen(QPen(QColor(theme.TEXT_DIM)))
         # Подпись своей точки — вниз: вправо уходят метки абонентов
-        p.drawText(QPointF(cx - 5, cy + 20), "я")
+        p.drawText(QPointF(cx - 5, cy + 20), "me")
 
         peers = self.client.active_peers()
         if not peers:
             p.setPen(QPen(QColor(theme.TEXT_DIM)))
             p.drawText(self.rect(), Qt.AlignBottom | Qt.AlignHCenter,
-                       "никого не слышно")
+                       "no one heard")
             return
 
         # Направления на абонентов радио не даёт, поэтому раскладываем их по
@@ -91,7 +91,7 @@ class RadarTab(QWidget):
         super().__init__()
         layout = QVBoxLayout(self)
         row = QHBoxLayout()
-        refresh = QPushButton("Обновить список")
+        refresh = QPushButton("Refresh list")
         refresh.clicked.connect(client.scan_peers)
         row.addWidget(refresh); row.addStretch()
         layout.addLayout(row)

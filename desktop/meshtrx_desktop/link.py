@@ -83,7 +83,7 @@ class Link:
 
     def _submit(self, coro):
         if not self._loop:
-            raise RuntimeError("Link.start() не вызван")
+            raise RuntimeError("Link.start() was not called")
         return asyncio.run_coroutine_threadsafe(coro, self._loop)
 
     # ---------- поиск ----------
@@ -103,7 +103,7 @@ class Link:
             self._on_state("scan_error", str(e))
         found.sort(key=lambda d: -(d.rssi or -999))
         # Рации на кабеле — первыми: раз подключили провод, его и хотят
-        found[:0] = [Device(f"MeshTRX по USB ({desc})", USB_PREFIX + dev)
+        found[:0] = [Device(f"MeshTRX via USB ({desc})", USB_PREFIX + dev)
                      for dev, desc in usb_link.find_ports()]
         self._on_state("scan_done", f"{len(found)}")
         return found
@@ -171,7 +171,7 @@ class Link:
             except Exception as e:                                # noqa: BLE001
                 delay = RECONNECT_DELAYS[min(self._attempt - 1, len(RECONNECT_DELAYS) - 1)]
                 self._on_state("reconnecting",
-                               f"попытка {self._attempt}, повтор через {delay} с: {e}")
+                               f"attempt {self._attempt}, retrying in {delay} s: {e}")
                 await asyncio.sleep(delay)
 
     async def _connect_once(self):
@@ -182,7 +182,7 @@ class Link:
             # подключение по одному лишь адресу не находит его.
             found = await BleakScanner.find_device_by_address(self._address, timeout=10)
             if found is None:
-                raise RuntimeError("устройство не найдено при сканировании")
+                raise RuntimeError("device not found during scan")
             target = found
 
         client = BleakClient(target, timeout=20.0,

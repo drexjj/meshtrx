@@ -56,8 +56,8 @@ def _load() -> ctypes.CDLL:
         except OSError:
             continue
     raise Codec2Error(
-        "libcodec2 не найдена. Linux: apt install libcodec2-1.2 (или libcodec2-dev); "
-        "macOS: brew install codec2; Windows: положите codec2.dll рядом с программой."
+        "libcodec2 not found. Linux: apt install libcodec2-1.2 (or libcodec2-dev); "
+        "macOS: brew install codec2; Windows: put codec2.dll next to the program."
     )
 
 
@@ -84,16 +84,16 @@ class Codec2:
 
         self._c2 = lib.codec2_create(mode)
         if not self._c2:
-            raise Codec2Error(f"codec2_create({mode}) вернул NULL")
+            raise Codec2Error(f"codec2_create({mode}) returned NULL")
 
         self.samples_per_frame = lib.codec2_samples_per_frame(self._c2)
         self.bytes_per_frame = (lib.codec2_bits_per_frame(self._c2) + 7) // 8
         if (self.samples_per_frame, self.bytes_per_frame) != (FRAME_SAMPLES, FRAME_BYTES):
             self.close()
             raise Codec2Error(
-                f"библиотека отдаёт кадр {self.samples_per_frame} отсчётов / "
-                f"{self.bytes_per_frame} байт, а прошивка ждёт "
-                f"{FRAME_SAMPLES}/{FRAME_BYTES} — это другой режим кодека")
+                f"the library uses frames of {self.samples_per_frame} samples / "
+                f"{self.bytes_per_frame} bytes, but the firmware expects "
+                f"{FRAME_SAMPLES}/{FRAME_BYTES} — this is a different codec mode")
 
     # --- один кадр 20 мс ---
     def encode_frame(self, pcm: bytes) -> bytes:
@@ -111,7 +111,7 @@ class Codec2:
     # --- пакет из четырёх кадров, как его ждёт устройство ---
     def encode_packet(self, pcm: bytes) -> bytes:
         if len(pcm) != PACKET_SAMPLES * 2:
-            raise ValueError(f"нужно {PACKET_SAMPLES} отсчётов, получено {len(pcm) // 2}")
+            raise ValueError(f"need {PACKET_SAMPLES} samples, got {len(pcm) // 2}")
         step = FRAME_SAMPLES * 2
         return b"".join(self.encode_frame(pcm[i * step:(i + 1) * step])
                         for i in range(FRAMES_PER_PACKET))

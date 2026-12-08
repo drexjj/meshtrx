@@ -95,7 +95,7 @@ class UsbLink(private val context: Context) {
                     if (dev != null && dev.deviceName == device?.deviceName) close()
                 ACTION_PERMISSION ->
                     if (dev != null && intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) open(dev)
-                    else Log.d(TAG, "разрешение на USB не дано")
+                    else Log.d(TAG, "USB permission not granted")
             }
         }
     }
@@ -132,7 +132,7 @@ class UsbLink(private val context: Context) {
 
     private fun request(d: UsbDevice) {
         if (isOpen) return
-        Log.d(TAG, "рация на кабеле: ${d.deviceName}, разрешение ${manager.hasPermission(d)}")
+        Log.d(TAG, "radio on cable: ${d.deviceName}, permission ${manager.hasPermission(d)}")
         if (manager.hasPermission(d)) { open(d); return }
         val flags = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
         val pi = PendingIntent.getBroadcast(context, 0,
@@ -143,14 +143,14 @@ class UsbLink(private val context: Context) {
     @Synchronized
     private fun open(d: UsbDevice) {
         if (isOpen) return
-        val c = manager.openDevice(d) ?: run { Log.w(TAG, "openDevice вернул null"); return }
+        val c = manager.openDevice(d) ?: run { Log.w(TAG, "openDevice returned null"); return }
         val ok = if (d.vendorId == VID_SILABS) setupCp210x(c, d) else setupCdcAcm(c, d)
-        if (!ok) { Log.w(TAG, "не удалось настроить порт ${d.deviceName}"); c.close(); return }
+        if (!ok) { Log.w(TAG, "failed to configure port ${d.deviceName}"); c.close(); return }
         conn = c; device = d; running = true
         Thread(::readLoop, "meshtrx-usb-rx").start()
         Thread(::keepAliveLoop, "meshtrx-usb-ka").start()
         send(ByteArray(0))
-        Log.d(TAG, "открыт ${d.deviceName} (${"%04x:%04x".format(d.vendorId, d.productId)})")
+        Log.d(TAG, "opened ${d.deviceName} (${"%04x:%04x".format(d.vendorId, d.productId)})")
         onOpened?.invoke(if (d.vendorId == VID_SILABS) "Heltec V3" else "Heltec V4")
     }
 
@@ -270,7 +270,7 @@ class UsbLink(private val context: Context) {
         try { iface?.let { c.releaseInterface(it) } } catch (_: Exception) {}
         try { c.close() } catch (_: Exception) {}
         epIn = null; epOut = null; iface = null; device = null
-        Log.d(TAG, "закрыт")
+        Log.d(TAG, "closed")
         onClosed?.invoke()
     }
 }

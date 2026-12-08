@@ -406,7 +406,7 @@ class Client:
     # ---------- абоненты ----------
     def peer_name(self, peer_id: str | None) -> str:
         if not peer_id or peer_id == proto.BROADCAST:
-            return "всем"
+            return "all"
         peer = self.peers.get(peer_id) or next(
             (p for k, p in self.peers.items() if k.endswith(peer_id[-4:])), None)
         return peer.call_sign if peer and peer.call_sign else f"TX-{peer_id[-4:]}"

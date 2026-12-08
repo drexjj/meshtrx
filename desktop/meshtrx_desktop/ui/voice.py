@@ -26,7 +26,7 @@ class PttButton(QPushButton):
     """
 
     def __init__(self, client: Client):
-        super().__init__("ГОВОРИТЬ  (пробел)")
+        super().__init__("TALK  (space)")
         self.client = client
         self.setMinimumHeight(110)
         self.setStyleSheet(theme.ptt_style(theme.ACCENT, theme.ON_ACCENT))
@@ -70,7 +70,7 @@ class VoiceTab(QWidget):
         layout.addWidget(self.ptt)
 
         level_row = QHBoxLayout()
-        level_row.addWidget(QLabel("Микрофон"))
+        level_row.addWidget(QLabel("Microphone"))
         self.level = QProgressBar(); self.level.setRange(0, 100); self.level.setTextVisible(False)
         level_row.addWidget(self.level)
         self.rx_label = QLabel("—"); self.rx_label.setProperty("dim", True)
@@ -78,10 +78,10 @@ class VoiceTab(QWidget):
         layout.addLayout(level_row)
 
         # --- вызовы ---
-        calls = QGroupBox("Вызовы")
+        calls = QGroupBox("Calls")
         call_row = QHBoxLayout(calls)
-        btn_all = QPushButton("Вызов всем"); btn_all.clicked.connect(lambda: client.call("all"))
-        btn_priv = QPushButton("Вызов абоненту"); btn_priv.clicked.connect(self._call_private)
+        btn_all = QPushButton("Call all"); btn_all.clicked.connect(lambda: client.call("all"))
+        btn_priv = QPushButton("Call peer"); btn_priv.clicked.connect(self._call_private)
         for b in (btn_all, btn_priv):
             call_row.addWidget(b)
         layout.addWidget(calls)
@@ -90,8 +90,8 @@ class VoiceTab(QWidget):
         self.call_banner.setProperty("accent", True)
         layout.addWidget(self.call_banner)
         self.call_actions = QWidget(); actions = QHBoxLayout(self.call_actions)
-        self.btn_accept = QPushButton("Принять"); self.btn_accept.setProperty("accent", True)
-        self.btn_reject = QPushButton("Отклонить"); self.btn_reject.setProperty("danger", True)
+        self.btn_accept = QPushButton("Accept"); self.btn_accept.setProperty("accent", True)
+        self.btn_reject = QPushButton("Decline"); self.btn_reject.setProperty("danger", True)
         self.btn_accept.clicked.connect(client.accept_call)
         self.btn_reject.clicked.connect(client.reject_call)
         actions.addWidget(self.btn_accept); actions.addWidget(self.btn_reject)
@@ -99,15 +99,15 @@ class VoiceTab(QWidget):
         layout.addWidget(self.call_actions)
 
         # --- абоненты ---
-        peers_box = QGroupBox("В эфире")
+        peers_box = QGroupBox("On air")
         peers_layout = QVBoxLayout(peers_box)
         mode_row = QHBoxLayout()
-        mode_row.addWidget(QLabel("Слушать:"))
-        self.listen = QComboBox(); self.listen.addItems(["всех", "только вызвавшего"])
+        mode_row.addWidget(QLabel("Listen:"))
+        self.listen = QComboBox(); self.listen.addItems(["all", "caller only"])
         self.listen.currentIndexChanged.connect(
             lambda i: setattr(client, "listen_all", i == 0))
         mode_row.addWidget(self.listen)
-        refresh = QPushButton("Обновить список")
+        refresh = QPushButton("Refresh list")
         refresh.clicked.connect(client.scan_peers)
         mode_row.addWidget(refresh)
         mode_row.addStretch()
@@ -139,7 +139,7 @@ class VoiceTab(QWidget):
         for peer in sorted(self.client.active_peers(), key=lambda p: -p.rssi):
             bat = f", {peer.battery}%" if peer.battery is not None else ""
             item = QListWidgetItem(f"{peer.call_sign or 'TX-' + peer.device_id[-4:]}"
-                                   f"   {peer.rssi} дБм / SNR {peer.snr}{bat}"
+                                   f"   {peer.rssi} dBm / SNR {peer.snr}{bat}"
                                    f"   [{peer.device_id}]")
             item.setData(Qt.UserRole, peer.device_id)
             self.peers.addItem(item)
@@ -157,23 +157,23 @@ class VoiceTab(QWidget):
             self.call_actions.setVisible(False)
             return
         who = call.call_sign or f"TX-{call.sender_id[-4:]}"
-        kind = {0: "вызов всем", 1: "личный вызов", 2: "групповой вызов",
-                3: "ТРЕВОГА"}.get(int(call.call_type), "вызов")
-        self.call_banner.setText(f"Входящий {kind}: {who}")
+        kind = {0: "all call", 1: "private call", 2: "group call",
+                3: "EMERGENCY"}.get(int(call.call_type), "call")
+        self.call_banner.setText(f"Incoming {kind}: {who}")
         self.call_banner.setVisible(True)
         self.call_actions.setVisible(True)
 
     def _tick_ptt(self):
         left = self.client.ptt_seconds_left()
-        self.ptt.setText(f"ПЕРЕДАЧА…  осталось {left} с")
+        self.ptt.setText(f"TRANSMITTING…  {left} s left")
 
     def on_ptt_limit(self, _seconds):
         self.ptt.block_until_release()
-        self.rx_label.setText("предел речи — отпустите кнопку")
+        self.rx_label.setText("talk limit — release the button")
         self._rx_timer.start(3000)
 
     def on_audio(self, frame):
-        self.rx_label.setText(f"приём: {self.client.peer_name(frame.sender_id)}")
+        self.rx_label.setText(f"receiving: {self.client.peer_name(frame.sender_id)}")
         self._rx_timer.start(1200)
 
     def on_ptt(self, active: bool):
@@ -181,7 +181,7 @@ class VoiceTab(QWidget):
             self._countdown.start(250)
         else:
             self._countdown.stop()
-        self.ptt.setText("ПЕРЕДАЧА…" if active else "ГОВОРИТЬ  (пробел)")
+        self.ptt.setText("TRANSMITTING…" if active else "TALK  (space)")
         self.restyle()
 
     def restyle(self):

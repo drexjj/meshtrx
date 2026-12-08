@@ -192,13 +192,13 @@ class FileProgress:
 
 
 UPLOAD_STATUS = {
-    0: "принято",
-    1: "устройство занято другой передачей",
-    2: "передаётся в эфир",
-    3: "доставлено",
-    4: "не доставлено",
-    5: "не хватает памяти устройства",
-    6: "разослано всем",
+    0: "accepted",
+    1: "device busy with another transfer",
+    2: "transmitting on air",
+    3: "delivered",
+    4: "not delivered",
+    5: "not enough device memory",
+    6: "sent to all",
 }
 
 
@@ -211,7 +211,7 @@ class UploadStatus:
 
     @property
     def text(self) -> str:
-        return UPLOAD_STATUS.get(self.code, f"код {self.code}")
+        return UPLOAD_STATUS.get(self.code, f"code {self.code}")
 
     @property
     def accepted(self) -> bool:

@@ -62,7 +62,7 @@
     <!-- История -->
     <TextView
         android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:text="ИСТОРИЯ" android:textSize="11sp" android:textColor="?attr/mtx_text_dim"
+        android:text="HISTORY" android:textSize="11sp" android:textColor="?attr/mtx_text_dim"
         android:letterSpacing="0.06" android:layout_marginBottom="4dp" />
 
     <androidx.recyclerview.widget.RecyclerView

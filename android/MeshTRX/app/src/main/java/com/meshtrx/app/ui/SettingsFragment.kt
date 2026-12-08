@@ -68,7 +68,7 @@ class SettingsFragment : Fragment() {
                 return@setOnClickListener
             }
             tvScan.visibility = View.VISIBLE
-            tvScan.text = "Слушаю эфир…"
+            tvScan.text = "Listening to the air…"
             service?.bleManager?.scanChannels()
         }
         // Перевести всю группу на выбранный канал
@@ -114,11 +114,11 @@ class SettingsFragment : Fragment() {
             val noisiest = levels.withIndex().maxByOrNull { it.value }
             tvScan.visibility = View.VISIBLE
             tvScan.text = buildString {
-                append("Тише всего: $quiet")
+                append("Quietest: $quiet")
                 if (noisiest != null) {
-                    append("\nШумнее всего: CH ${noisiest.index} (${noisiest.value} dBm)")
+                    append("\nNoisiest: CH ${noisiest.index} (${noisiest.value} dBm)")
                 }
-                append("\nЧтобы перевести всю группу разом — «Сменить канал у всех»")
+                append("\nTo move the whole group at once — \"Change channel for all\"")
             }
             if (best in levels.indices) spinnerChannel.setSelection(best)
         }
@@ -450,7 +450,7 @@ class SettingsFragment : Fragment() {
         }
 
         val spinnerLanguage = v.findViewById<Spinner>(R.id.spinnerLanguage)
-        val langNames = listOf("Русский", "English")
+        val langNames = listOf("Русский (Russian)", "English")
         val langCodes = listOf("ru", "en")
         spinnerLanguage.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, langNames)
         val currentLang = LocaleHelper.getSavedLanguage(requireContext())

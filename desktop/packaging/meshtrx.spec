@@ -27,9 +27,9 @@ if sys.platform == "darwin":
     app = BUNDLE(coll, name="MeshTRX.app", icon=icon, bundle_identifier="ru.meshtrx.desktop",
                  info_plist={
                      "NSBluetoothAlwaysUsageDescription":
-                         "MeshTRX подключается к рации по Bluetooth.",
+                         "MeshTRX connects to the radio over Bluetooth.",
                      "NSMicrophoneUsageDescription":
-                         "Микрофон нужен, чтобы говорить в эфир.",
+                         "The microphone is needed to talk on the air.",
                      "CFBundleShortVersionString": os.environ.get("MESHTRX_VERSION", "1.1.0"),
                  })
 else:

@@ -35,18 +35,18 @@ class SettingsTab(QScrollArea):
         layout = QVBoxLayout(body)
 
         # --- радио ---
-        radio = self.radio_box = QGroupBox("Радио")
+        radio = self.radio_box = QGroupBox("Radio")
         form = QFormLayout(radio)
         self.channel = QComboBox()
-        apply_ch = QPushButton("Применить канал")
+        apply_ch = QPushButton("Apply channel")
         apply_ch.clicked.connect(lambda: client.set_channel(self.channel.currentData()))
         ch_row = QHBoxLayout(); ch_row.addWidget(self.channel); ch_row.addWidget(apply_ch)
-        form.addRow("Канал", ch_row)
+        form.addRow("Channel", ch_row)
 
         scan_row = QHBoxLayout()
-        self.btn_scan = QPushButton("Найти свободный канал")
+        self.btn_scan = QPushButton("Find a free channel")
         self.btn_scan.clicked.connect(self.scan_channels)
-        self.btn_all = QPushButton("Сменить канал у всех")
+        self.btn_all = QPushButton("Change channel for all")
         self.btn_all.clicked.connect(self.channel_for_all)
         scan_row.addWidget(self.btn_scan); scan_row.addWidget(self.btn_all); scan_row.addStretch()
         form.addRow("", scan_row)
@@ -54,50 +54,50 @@ class SettingsTab(QScrollArea):
         self.scan_info.setWordWrap(True)
         form.addRow("", self.scan_info)
 
-        self.power = QSpinBox(); self.power.setRange(-9, 22); self.power.setSuffix(" дБм")
-        apply_pw = QPushButton("Применить мощность")
+        self.power = QSpinBox(); self.power.setRange(-9, 22); self.power.setSuffix(" dBm")
+        apply_pw = QPushButton("Apply power")
         apply_pw.clicked.connect(lambda: client.apply_settings(tx_power=self.power.value()))
         pw_row = QHBoxLayout(); pw_row.addWidget(self.power); pw_row.addWidget(apply_pw)
-        form.addRow("Мощность", pw_row)
+        form.addRow("Power", pw_row)
 
         self.call_sign = QLineEdit(); self.call_sign.setMaxLength(8)
-        apply_cs = QPushButton("Сохранить позывной")
+        apply_cs = QPushButton("Save call sign")
         apply_cs.clicked.connect(lambda: client.set_call_sign(self.call_sign.text().strip()))
         cs_row = QHBoxLayout(); cs_row.addWidget(self.call_sign); cs_row.addWidget(apply_cs)
-        form.addRow("Позывной", cs_row)
+        form.addRow("Call sign", cs_row)
 
-        self.beacon = QSpinBox(); self.beacon.setRange(30, 3600); self.beacon.setSuffix(" с")
-        apply_bc = QPushButton("Применить")
+        self.beacon = QSpinBox(); self.beacon.setRange(30, 3600); self.beacon.setSuffix(" s")
+        apply_bc = QPushButton("Apply")
         apply_bc.clicked.connect(
             lambda: client.apply_settings(beacon_interval=self.beacon.value()))
         bc_row = QHBoxLayout(); bc_row.addWidget(self.beacon); bc_row.addWidget(apply_bc)
-        form.addRow("Интервал маяка", bc_row)
+        form.addRow("Beacon interval", bc_row)
 
-        self.repeater = QCheckBox("Работать ретранслятором")
+        self.repeater = QCheckBox("Act as repeater")
         self.repeater.toggled.connect(client.set_repeater)
         form.addRow("", self.repeater)
         layout.addWidget(radio)
 
         # --- шифрование ---
-        crypto = self.crypto_box = QGroupBox("Шифрование эфира")
+        crypto = self.crypto_box = QGroupBox("Air encryption")
         cf = QFormLayout(crypto)
-        self.key_state = QLabel("открытый эфир: ключ не задан")
+        self.key_state = QLabel("unencrypted: no key set")
         self.key_state.setWordWrap(True)
-        cf.addRow("Ключ", self.key_state)
+        cf.addRow("Key", self.key_state)
         self.phrase = QLineEdit(); self.phrase.setEchoMode(QLineEdit.Password)
-        self.phrase.setPlaceholderText(f"Кодовое слово группы, от {MIN_PASSPHRASE} символов")
+        self.phrase.setPlaceholderText(f"Group passphrase, at least {MIN_PASSPHRASE} characters")
         key_row = QHBoxLayout()
-        btn_key = QPushButton("Применить ключ"); btn_key.setProperty("accent", True)
+        btn_key = QPushButton("Apply key"); btn_key.setProperty("accent", True)
         btn_key.clicked.connect(self.apply_key)
-        btn_clear = QPushButton("Убрать"); btn_clear.clicked.connect(self.clear_key)
+        btn_clear = QPushButton("Remove"); btn_clear.clicked.connect(self.clear_key)
         key_row.addWidget(self.phrase, 1); key_row.addWidget(btn_key); key_row.addWidget(btn_clear)
         cf.addRow("", key_row)
-        self.hear_open = QCheckBox("Слышать и открытый эфир")
+        self.hear_open = QCheckBox("Also hear unencrypted traffic")
         self.hear_open.clicked.connect(lambda on: client.set_hear_plaintext(on))
         cf.addRow("", self.hear_open)
-        hint = QLabel("Ключ выводит сама рация, фраза здесь не хранится. Введите то же "
-                      "слово на всех рациях группы — отпечаток из четырёх знаков должен "
-                      "совпасть.")
+        hint = QLabel("The radio derives the key itself; the phrase is not stored here. Enter the same "
+                      "phrase on every radio in the group — the four-character fingerprint must "
+                      "match.")
         hint.setProperty("dim", True); hint.setWordWrap(True)
         cf.addRow("", hint)
         self.alien = QLabel(""); self.alien.setWordWrap(True)
@@ -106,27 +106,27 @@ class SettingsTab(QScrollArea):
         layout.addWidget(crypto)
 
         # --- звук ---
-        audio = QGroupBox("Звук")
+        audio = QGroupBox("Audio")
         audio_form = QFormLayout(audio)
         ins, outs = list_devices()
-        self.mic = QComboBox(); self.mic.addItem("по умолчанию", None)
+        self.mic = QComboBox(); self.mic.addItem("default", None)
         for idx, name in ins:
             self.mic.addItem(name, idx)
-        self.spk = QComboBox(); self.spk.addItem("по умолчанию", None)
+        self.spk = QComboBox(); self.spk.addItem("default", None)
         for idx, name in outs:
             self.spk.addItem(name, idx)
         self.mic.currentIndexChanged.connect(self._apply_audio)
         self.spk.currentIndexChanged.connect(self._apply_audio)
-        audio_form.addRow("Микрофон", self.mic)
-        audio_form.addRow("Динамик", self.spk)
-        ahint = QLabel("Голос идёт кадрами по 20 мс при 8 кГц — как в устройстве. "
-                       "Смена динамика применяется сразу, микрофона — со следующей передачи.")
+        audio_form.addRow("Microphone", self.mic)
+        audio_form.addRow("Speaker", self.spk)
+        ahint = QLabel("Voice uses 20 ms frames at 8 kHz — same as the device. "
+                       "A speaker change applies immediately, a microphone change from the next transmission.")
         ahint.setWordWrap(True); ahint.setProperty("dim", True)
         audio_form.addRow("", ahint)
         layout.addWidget(audio)
 
         # --- оформление ---
-        look = QGroupBox("Оформление")
+        look = QGroupBox("Appearance")
         lf = QFormLayout(look)
         self.theme = QComboBox()
         for key, name in theme.THEME_NAMES.items():
@@ -134,23 +134,23 @@ class SettingsTab(QScrollArea):
         self.theme.setCurrentIndex(max(0, self.theme.findData(current_theme)))
         self.theme.currentIndexChanged.connect(
             lambda _i: self.on_theme and self.on_theme(self.theme.currentData()))
-        lf.addRow("Тема", self.theme)
+        lf.addRow("Theme", self.theme)
         layout.addWidget(look)
 
         # --- о программе ---
-        about = QGroupBox("О программе")
+        about = QGroupBox("About")
         af = QVBoxLayout(about)
-        self.versions = QLabel(f"Клиент {__version__} · прошивка рации —")
+        self.versions = QLabel(f"Client {__version__} · radio firmware —")
         af.addWidget(self.versions)
         upd_row = QHBoxLayout()
-        self.btn_update = QPushButton("Проверить обновления")
+        self.btn_update = QPushButton("Check for updates")
         self.btn_update.clicked.connect(self.check_updates)
         upd_row.addWidget(self.btn_update); upd_row.addStretch()
         af.addLayout(upd_row)
         self.update_info = QLabel(""); self.update_info.setWordWrap(True)
         self.update_info.setOpenExternalLinks(True)
         af.addWidget(self.update_info)
-        self.device_info = QLabel("устройство не подключено")
+        self.device_info = QLabel("device not connected")
         self.device_info.setProperty("dim", True)
         af.addWidget(self.device_info)
         layout.addWidget(about)
@@ -185,18 +185,18 @@ class SettingsTab(QScrollArea):
 
     # --- каналы ---
     def scan_channels(self):
-        self.scan_info.setText("Рация слушает все каналы, это займёт несколько секунд…")
+        self.scan_info.setText("The radio is listening on all channels, this takes a few seconds…")
         self.client.scan_channels()
 
     def on_scan(self, scan):
         band = self.client.band
         levels = sorted(enumerate(scan.levels), key=lambda x: x[1])
-        quiet = ", ".join(f"{ch} ({lvl} дБм)" for ch, lvl in levels[:3])
-        loud = ", ".join(f"{ch} ({lvl} дБм)" for ch, lvl in levels[-2:])
+        quiet = ", ".join(f"{ch} ({lvl} dBm)" for ch, lvl in levels[:3])
+        loud = ", ".join(f"{ch} ({lvl} dBm)" for ch, lvl in levels[-2:])
         self.scan_info.setText(
-            f"Тише всего: {quiet}. Шумнее всего: {loud}. "
-            f"Канал {scan.best} — {band.mhz(scan.best):.2f} МГц выбран в списке; "
-            "чтобы перевести на него всю группу — «Сменить канал у всех».")
+            f"Quietest: {quiet}. Noisiest: {loud}. "
+            f"Channel {scan.best} — {band.mhz(scan.best):.2f} MHz is selected in the list; "
+            "to move the whole group to it — \"Change channel for all\".")
         idx = self.channel.findData(scan.best)
         if idx >= 0:
             self.channel.setCurrentIndex(idx)
@@ -206,9 +206,9 @@ class SettingsTab(QScrollArea):
         if ch is None:
             return
         if QMessageBox.question(
-                self, "Сменить канал у всех",
-                f"Рация разошлёт команду в эфир, и все, кто её услышит, перейдут на "
-                f"канал {ch}. Те, кто не услышит, останутся на старом. Перевести?") \
+                self, "Change channel for all",
+                f"The radio will broadcast the command, and everyone who hears it will switch to "
+                f"channel {ch}. Those who don't hear it will stay on the old one. Switch?") \
                 == QMessageBox.Yes:
             self.client.set_channel_for_all(ch)
 
@@ -216,53 +216,53 @@ class SettingsTab(QScrollArea):
     def apply_key(self):
         phrase = self.phrase.text()
         if len(phrase) < MIN_PASSPHRASE:
-            self.key_state.setText(f"Слово слишком короткое — нужно от {MIN_PASSPHRASE} символов")
+            self.key_state.setText(f"Phrase too short — at least {MIN_PASSPHRASE} characters needed")
             return
         self.client.set_passphrase(phrase)
         self.phrase.clear()
 
     def clear_key(self):
-        if QMessageBox.question(self, "Убрать ключ",
-                                "Эфир станет открытым: позывной, координаты и речь "
-                                "услышит любой на канале. Убрать ключ?") == QMessageBox.Yes:
+        if QMessageBox.question(self, "Remove key",
+                                "Traffic will be unencrypted: call sign, coordinates and speech "
+                                "can be heard by anyone on the channel. Remove the key?") == QMessageBox.Yes:
             self.client.clear_key()
 
     def on_key(self):
         fp = self.client.key_fingerprint
         if fp:
-            self.key_state.setText(f"Ключ задан, отпечаток <b>{fp}</b> — сверьте его с группой")
+            self.key_state.setText(f"Key set, fingerprint <b>{fp}</b> — compare it with your group")
         else:
-            self.key_state.setText("Открытый эфир: ключ не задан, слышно всем на канале")
+            self.key_state.setText("Unencrypted: no key set, everyone on the channel can hear")
         if self.client.hear_plaintext is not None:
             self.hear_open.setChecked(self.client.hear_plaintext)
         self.hear_open.setEnabled(bool(fp))
         n = self.client.alien_packets
-        self.alien.setText(f"Рядом говорят с другим ключом: {n} пакетов. Проверьте, у всех ли "
-                           "одинаковое кодовое слово." if n else "")
+        self.alien.setText(f"Someone nearby uses a different key: {n} packets. Check that everyone has "
+                           "the same passphrase." if n else "")
 
     # --- обновления ---
     def check_updates(self):
         self.btn_update.setEnabled(False)
-        self.update_info.setText("проверяю…")
+        self.update_info.setText("checking…")
         threading.Thread(target=lambda: self.update_result.emit(update_check.check()),
                          daemon=True).start()
 
     def on_update(self, res: dict):
         self.btn_update.setEnabled(True)
         if res.get("error"):
-            self.update_info.setText("Сайт не ответил — нет интернета? Клиент работает и без него.")
+            self.update_info.setText("The site did not respond — no internet? The client works without it.")
         elif res.get("newer"):
             self.update_info.setText(
-                f"Вышла версия {res['latest']}: <a href=\"{res['url']}\">скачать</a>")
+                f"Version {res['latest']} is out: <a href=\"{res['url']}\">download</a>")
         else:
-            self.update_info.setText(f"У вас последняя версия ({res['current']}).")
+            self.update_info.setText(f"You have the latest version ({res['current']}).")
         fw = res.get("firmware")
         if fw and self.client.firmware and fw != self.client.firmware:
             self.update_info.setText(self.update_info.text() +
-                                     f" Для рации вышла прошивка {fw}: meshtrx.ru/flash")
+                                     f" New radio firmware {fw} is available: meshtrx.ru/flash")
 
     def on_firmware(self, version: str):
-        self.versions.setText(f"Клиент {__version__} · прошивка рации {version}")
+        self.versions.setText(f"Client {__version__} · radio firmware {version}")
 
     # --- значения из рации ---
     def on_settings(self, settings: dict):
@@ -283,7 +283,7 @@ class SettingsTab(QScrollArea):
         self.channel.clear()
         digits = 3 if band.is_433 else 2
         for ch in range(band.count):
-            self.channel.addItem(f"{ch} — {band.mhz(ch):.{digits}f} МГц", ch)
+            self.channel.addItem(f"{ch} — {band.mhz(ch):.{digits}f} MHz", ch)
         idx = self.channel.findData(self.client.channel)
         if idx >= 0:
             self.channel.setCurrentIndex(idx)
@@ -296,6 +296,6 @@ class SettingsTab(QScrollArea):
         idx = self.channel.findData(status.channel)
         if idx >= 0 and not self.channel.hasFocus() and not self.scan_info.text():
             self.channel.setCurrentIndex(idx)
-        bat = f", батарея {status.battery:.1f} В" if status.battery else ""
+        bat = f", battery {status.battery:.1f} V" if status.battery else ""
         self.device_info.setText(
-            f"канал {status.channel}, сигнал {status.rssi} дБм, SNR {status.snr}{bat}")
+            f"channel {status.channel}, signal {status.rssi} dBm, SNR {status.snr}{bat}")

@@ -139,7 +139,7 @@ class BleManager(private val context: Context) {
     private val connectTimeoutRunnable = Runnable {
         if (rxCharacteristic == null) {
             Log.w(TAG, "Connect timeout, closing GATT")
-            dropLink("таймаут подключения")
+            dropLink("connection timeout")
         }
     }
 
@@ -150,12 +150,12 @@ class BleManager(private val context: Context) {
         handler.removeCallbacks(connectTimeoutRunnable)
         linkOpen = true
         if (!isAdapterOn()) {
-            dropLink("Bluetooth выключен")
+            dropLink("Bluetooth is off")
             return
         }
         bluetoothGatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
         if (bluetoothGatt == null) {
-            dropLink("connectGatt вернул null")
+            dropLink("connectGatt returned null")
             return
         }
         Log.d(TAG, "Connecting to ${device.name}")
@@ -362,7 +362,7 @@ class BleManager(private val context: Context) {
                 // «Подключено» с ошибкой — соединения на деле нет, а дальше
                 // по нему никто не скажет ни слова.
                 Log.w(TAG, "Connected with error status=$status, closing")
-                dropLink("подключение с ошибкой $status")
+                dropLink("connection failed with error $status")
             } else if (newState == BluetoothProfile.STATE_CONNECTED) {
                 Log.d(TAG, "Connected, discovering services")
                 // Таймаут не снимаем, а продлеваем: соединение установлено, но
@@ -373,7 +373,7 @@ class BleManager(private val context: Context) {
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 Log.d(TAG, "Disconnected (status=$status)")
                 try { gatt.close() } catch (_: Exception) {}
-                dropLink("стек сообщил о разрыве, status=$status")
+                dropLink("stack reported disconnect, status=$status")
             }
         }
 
@@ -391,7 +391,7 @@ class BleManager(private val context: Context) {
             if (service == null) {
                 Log.w(TAG, "Service discovery failed (status=$status), closing GATT")
                 try { gatt.close() } catch (_: Exception) {}
-                dropLink("нет сервиса MeshTRX")
+                dropLink("MeshTRX service not found")
                 return
             }
             rxCharacteristic = service.getCharacteristic(RX_CHAR_UUID)
@@ -399,7 +399,7 @@ class BleManager(private val context: Context) {
             if (rxCharacteristic == null || txCharacteristic == null) {
                 Log.w(TAG, "UART characteristics missing, closing GATT")
                 try { gatt.close() } catch (_: Exception) {}
-                dropLink("нет сервиса MeshTRX")
+                dropLink("MeshTRX service not found")
                 return
             }
 

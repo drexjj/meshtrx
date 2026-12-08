@@ -103,7 +103,7 @@ class MeshTRXService : Service() {
     private fun setupCallbacks() {
         bleManager.onConnected = {
             ServiceState.connectionState.postValue(BleState.CONNECTED)
-            ServiceState.statusMessage.postValue("Подключено")
+            ServiceState.statusMessage.postValue("Connected")
             audioEngine.startPlayback()
             if (headsetPttEnabled()) handler.post { headsetPtt.enable() }
             bleManager.requestSettings()
@@ -129,7 +129,7 @@ class MeshTRXService : Service() {
                     .putString("last_device_name", ServiceState.deviceName.value ?: "")
                     .apply()
             }
-            updateNotification("Подключено — ${ServiceState.deviceName.value}")
+            updateNotification("Connected — ${ServiceState.deviceName.value}")
         }
 
         bleManager.onDisconnected = onDisconnected@{
@@ -138,13 +138,13 @@ class MeshTRXService : Service() {
             handler.post { headsetPtt.disable() }
             handler.removeCallbacks(keepAliveRunnable)
             ServiceState.connectionState.postValue(BleState.DISCONNECTED)
-            ServiceState.statusMessage.postValue("Отключено")
+            ServiceState.statusMessage.postValue("Disconnected")
             audioEngine.stopPlayback()
             if (ServiceState.txMode.value == TxMode.VOX) {
                 audioEngine.stopVoxMonitoring()
                 voxEngine.reset()
             }
-            updateNotification("Отключено")
+            updateNotification("Disconnected")
             // Переподключаемся и если соединение в этой сессии ещё ни разу не
             // состоялось: сервис живёт дольше экрана, а сохранённое устройство —
             // это явный выбор пользователя, а не случайная находка сканера.
@@ -238,7 +238,7 @@ class MeshTRXService : Service() {
     fun startScan(showPicker: Boolean = false) {
         if (!hasBlePermission()) {
             ServiceState.connectionState.value = BleState.DISCONNECTED
-            ServiceState.statusMessage.value = "Нет доступа к Bluetooth — разрешите его в настройках телефона"
+            ServiceState.statusMessage.value = "No Bluetooth access — allow it in the phone settings"
             return
         }
         ServiceState.scanResults.value = emptyList()
@@ -291,18 +291,18 @@ class MeshTRXService : Service() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)) {
                 BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> {
-                    Log.d(TAG, "Bluetooth выключен")
+                    Log.d(TAG, "Bluetooth is off")
                     handler.removeCallbacks(reconnectRunnable)
-                    bleManager.dropLink("Bluetooth выключен")
+                    bleManager.dropLink("Bluetooth is off")
                     // Рация на кабеле: Bluetooth ей не нужен, связь не трогаем
                     if (!usbLink.isOpen) {
                         // Если соединения и не было, dropLink молчит — статус ставим сами
                         ServiceState.connectionState.postValue(BleState.DISCONNECTED)
-                        ServiceState.statusMessage.postValue("Bluetooth выключен")
+                        ServiceState.statusMessage.postValue("Bluetooth is off")
                     }
                 }
                 BluetoothAdapter.STATE_ON -> {
-                    Log.d(TAG, "Bluetooth включён, переподключаемся")
+                    Log.d(TAG, "Bluetooth is on, reconnecting")
                     reconnectAttempts = 0
                     handler.removeCallbacks(reconnectRunnable)
                     handler.postDelayed(reconnectRunnable, 1500) // стеку нужно подняться
@@ -320,7 +320,7 @@ class MeshTRXService : Service() {
                 // Запись не прошла — соединения на деле нет, хотя о разрыве
                 // никто не сообщил. Не делаем вид, что всё в порядке.
                 if (!bleManager.requestSettings() && !bleManager.isConnected()) {
-                    bleManager.dropLink("keepalive не ушёл")
+                    bleManager.dropLink("keepalive was not sent")
                 }
                 // Версия и сетка частот приходят вместе; пока их нет — спрашиваем.
                 // Прошивки до 4.4.22 не ответят никогда, это безвредно.
@@ -351,8 +351,8 @@ class MeshTRXService : Service() {
             else -> 60L
         }
         Log.d(TAG, "Reconnect #$reconnectAttempts in ${delaySec}s")
-        ServiceState.statusMessage.postValue("Переподключение #$reconnectAttempts через ${delaySec}с...")
-        if (reconnectAttempts > 3) updateNotification("Нет связи, переподключение...")
+        ServiceState.statusMessage.postValue("Reconnecting #$reconnectAttempts in ${delaySec}s...")
+        if (reconnectAttempts > 3) updateNotification("No link, reconnecting...")
         handler.removeCallbacks(reconnectRunnable)
         handler.postDelayed(reconnectRunnable, delaySec * 1000)
     }
@@ -379,14 +379,14 @@ class MeshTRXService : Service() {
         if (ServiceState.connectionState.value != BleState.DISCONNECTED) return
         if (!bleManager.isAdapterOn()) {
             // Пробовать бессмысленно; включение адаптера разбудит нас само
-            ServiceState.statusMessage.postValue("Bluetooth выключен")
+            ServiceState.statusMessage.postValue("Bluetooth is off")
             return
         }
 
         Log.d(TAG, "Auto-connecting to $name ($addr)")
         ServiceState.deviceName.postValue(name)
         ServiceState.connectionState.postValue(BleState.CONNECTING)
-        ServiceState.statusMessage.postValue("Подключение к $name...")
+        ServiceState.statusMessage.postValue("Connecting to $name...")
         pendingDeviceAddr = addr
 
         val adapter = (applicationContext.getSystemService(Context.BLUETOOTH_SERVICE)
@@ -410,7 +410,7 @@ class MeshTRXService : Service() {
     private val pttLimitRunnable = Runnable {
         if (ServiceState.isPttActive.value != true) return@Runnable
         ServiceState.statusMessage.postValue(
-            "Достигнут предел $PTT_MAX_SECONDS с — передача завершена")
+            "Reached the $PTT_MAX_SECONDS s limit — transmission ended")
         if (ServiceState.txMode.value == TxMode.VOX) {
             // В голосовой активации кнопки нет: гасим передачу сами и сбрасываем
             // движок, иначе он продолжит считать, что человек ещё говорит.
@@ -757,7 +757,7 @@ class MeshTRXService : Service() {
         // сообщение получало «отправлено», а статус связи не менялся.
         val written = bleManager.sendMessage(seq, destId, text)
         if (!written && (!bleManager.isAdapterOn() || !bleManager.isConnected())) {
-            bleManager.dropLink("сообщение не ушло на рацию")
+            bleManager.dropLink("message was not sent to the radio")
         }
         val now = System.currentTimeMillis()
         val isAddressed = destId != null && destId.isNotEmpty()
@@ -974,14 +974,14 @@ class MeshTRXService : Service() {
                 if (data.size >= 3) {
                     val n = ((data[1].toInt() and 0xFF) shl 8) or (data[2].toInt() and 0xFF)
                     ServiceState.alienPackets.postValue(n)
-                    Log.d(TAG, "Рядом говорят чужим ключом: $n пакетов")
+                    Log.d(TAG, "Someone nearby uses a different key: $n packets")
                 }
             }
             BleManager.CMD_FW_VERSION -> {
                 if (data.size >= 2) {
                     val v = String(data, 1, data.size - 1, Charsets.US_ASCII).trim()
                     ServiceState.firmwareVersion.postValue(v)
-                    Log.d(TAG, "Прошивка рации: $v")
+                    Log.d(TAG, "Radio firmware: $v")
                 }
             }
             BleManager.CMD_PTT_BUTTON -> {
@@ -1001,7 +1001,7 @@ class MeshTRXService : Service() {
                         bb.get().toInt() and 0xFF, bb.get().toInt(), bb.get().toInt())
                     if (band.count in 1..64) {
                         ServiceState.band.postValue(band)
-                        Log.d(TAG, "Сетка рации: $band")
+                        Log.d(TAG, "Radio band plan: $band")
                     }
                 }
             }
@@ -1013,7 +1013,7 @@ class MeshTRXService : Service() {
                     if (data.size >= 7) {
                         ServiceState.hearPlaintext.postValue(data[6].toInt() == 1)
                     }
-                    Log.d(TAG, "Ключ канала: ${if (has) "есть, отпечаток $fp" else "снят"}")
+                    Log.d(TAG, "Channel key: ${if (has) "set, fingerprint $fp" else "cleared"}")
                 }
             }
             BleManager.CMD_SCAN_RESULT -> {
@@ -1023,7 +1023,7 @@ class MeshTRXService : Service() {
                     val levels = (2 until data.size).map { data[it].toInt() }
                     ServiceState.channelNoise.postValue(levels)
                     ServiceState.channelBest.postValue(best)
-                    Log.d(TAG, "Scan: тише всего канал $best (${levels.getOrNull(best)} дБм)")
+                    Log.d(TAG, "Scan: quietest channel $best (${levels.getOrNull(best)} dBm)")
                 }
             }
             BleManager.CMD_MESSAGE_ACK -> {
@@ -1155,7 +1155,7 @@ class MeshTRXService : Service() {
                         bleManager.onConnected?.invoke()
                     } else {
                         Log.d(TAG, "PIN rejected!")
-                        ServiceState.statusMessage.postValue("Неверный PIN")
+                        ServiceState.statusMessage.postValue("Wrong PIN")
                         bleManager.disconnect()
                         // disconnect() о разрыве не сообщает — без этого статус
                         // так и оставался «соединение»
@@ -1190,7 +1190,7 @@ class MeshTRXService : Service() {
                         when (status) {
                             1 -> { // BUSY
                                 list[idx] = list[idx].copy(status = FileStatus.FAILED)
-                                ServiceState.statusMessage.postValue("Устройство занято")
+                                ServiceState.statusMessage.postValue("Device busy")
                             }
                             3, 6 -> { // DELIVERED / SENT всем
                                 list[idx] = list[idx].copy(status = FileStatus.DONE)
@@ -1200,7 +1200,7 @@ class MeshTRXService : Service() {
                             }
                             5 -> { // NO_MEMORY
                                 list[idx] = list[idx].copy(status = FileStatus.FAILED)
-                                ServiceState.statusMessage.postValue("Файл слишком большой")
+                                ServiceState.statusMessage.postValue("File too large")
                             }
                         }
                         ServiceState.fileTransfers.postValue(list)
@@ -1302,7 +1302,7 @@ class MeshTRXService : Service() {
                             if (isPartial) {
                                 Log.w(TAG, "PTT voice partial: ${fileData.size}/$expectedSize bytes from $senderName")
                                 // Показать "ошибка" но попытаться воспроизвести
-                                ServiceState.statusMessage.postValue("ошибка приёма")
+                                ServiceState.statusMessage.postValue("receive error")
                             } else {
                                 Log.d(TAG, "PTT voice received: ${fileData.size} bytes from $senderName")
                             }
@@ -1331,7 +1331,7 @@ class MeshTRXService : Service() {
                             ServiceState.addUnread()
                         } else {
                             val transfer = FileTransfer(
-                                sessionId = 0, fileName = "$recvFileName от $senderName", fileType = fileType,
+                                sessionId = 0, fileName = "$recvFileName from $senderName", fileType = fileType,
                                 totalSize = fileData.size, chunksTotal = 0, chunksDone = 0,
                                 isOutgoing = false, status = FileStatus.DONE, timeMs = timeMs,
                                 data = fileData, localPath = localPath
@@ -1812,7 +1812,7 @@ class MeshTRXService : Service() {
                 .notify(notifId, notif)
         } catch (e: SecurityException) {
             // Разрешение на уведомления не выдано — это выбор человека, не сбой
-            Log.d(TAG, "уведомление не показано: нет разрешения")
+            Log.d(TAG, "notification not shown: no permission")
         }
     }
 
@@ -1876,7 +1876,7 @@ class MeshTRXService : Service() {
     fun goForeground() {
         val mic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && hasMicPermission()
         if ((inForeground && (foregroundMic || !mic)) || !hasBlePermission()) return
-        val notif = buildNotification("Запуск...")
+        val notif = buildNotification("Starting...")
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
@@ -1888,7 +1888,7 @@ class MeshTRXService : Service() {
             inForeground = true
             foregroundMic = mic
         } catch (e: Exception) {
-            Log.w(TAG, "фоновая служба не включена: ${e.message}")
+            Log.w(TAG, "foreground service not started: ${e.message}")
         }
     }
 

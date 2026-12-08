@@ -212,7 +212,7 @@ class MainActivity : AppCompatActivity() {
                     if (results.isNotEmpty()) {
                         showDevicePicker(results)
                     } else {
-                        Toast.makeText(this, "Устройства не найдены", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, "No devices found", Toast.LENGTH_SHORT).show()
                         service?.disconnect()
                     }
                 }, 5000)
@@ -317,32 +317,32 @@ class MainActivity : AppCompatActivity() {
 
     fun showConnectionMenu() {
         AlertDialog.Builder(this)
-            .setTitle("Подключение")
-            .setItems(arrayOf("Найти устройство", "Новое устройство (забыть текущее)")) { _, which ->
+            .setTitle("Connect")
+            .setItems(arrayOf("Find device", "New device (forget current)")) { _, which ->
                 when (which) {
                     0 -> service?.startScan()
                     1 -> service?.forgetAndScan()
                 }
             }
-            .setNegativeButton("Отмена", null)
+            .setNegativeButton("Cancel", null)
             .show()
     }
 
     private fun showPinDialog() {
         val input = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER
-            hint = "Введите PIN с экрана устройства"
+            hint = "Enter the PIN shown on the device screen"
             maxLines = 1
         }
         AlertDialog.Builder(this)
-            .setTitle("PIN устройства")
-            .setMessage("Введите 4-значный код с OLED дисплея")
+            .setTitle("Device PIN")
+            .setMessage("Enter the 4-digit code from the OLED display")
             .setView(input)
             .setPositiveButton("OK") { _, _ ->
                 val pin = input.text.toString().toIntOrNull() ?: 0
                 service?.submitPin(pin)
             }
-            .setNegativeButton("Отмена") { _, _ -> service?.disconnect() }
+            .setNegativeButton("Cancel") { _, _ -> service?.disconnect() }
             .setCancelable(false)
             .show()
     }
@@ -351,9 +351,9 @@ class MainActivity : AppCompatActivity() {
     private fun showDevicePicker(results: List<ScanDevice>) {
         val names = results.map { "${it.device.name ?: "?"} (${it.rssi} dBm)" }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Выберите устройство")
+            .setTitle("Select a device")
             .setItems(names) { _, which -> service?.connect(results[which].device) }
-            .setNegativeButton("Отмена") { _, _ -> service?.disconnect() }
+            .setNegativeButton("Cancel") { _, _ -> service?.disconnect() }
             .setCancelable(false)
             .show()
     }

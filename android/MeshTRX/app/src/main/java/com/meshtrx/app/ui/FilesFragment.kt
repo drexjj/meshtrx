@@ -150,7 +150,7 @@ class FilesFragment : Fragment() {
     private fun showPreview(data: ByteArray) {
         val bitmap = BitmapFactory.decodeByteArray(data, 0, data.size)
         ivPreview.setImageBitmap(bitmap)
-        tvPreviewInfo.text = "${data.size / 1024} КБ · ${bitmap?.width ?: 0}×${bitmap?.height ?: 0}"
+        tvPreviewInfo.text = "${data.size / 1024} KB · ${bitmap?.width ?: 0}×${bitmap?.height ?: 0}"
         layoutPreview.visibility = View.VISIBLE
     }
 
@@ -195,15 +195,17 @@ class FilesFragment : Fragment() {
         val dir = if (transfer.isOutgoing) getString(R.string.outgoing) else getString(R.string.incoming)
         val time = java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.getDefault())
             .format(java.util.Date(transfer.timeMs))
-        val hasData = if (fileData != null) "" else "\n⚠ Данные отсутствуют"
+        val hasData = if (fileData != null) "" else "\n⚠ Data missing"
         val destInfo = if (transfer.isOutgoing) {
             "\n" + getString(R.string.to, transfer.destName ?: getString(R.string.all))
         } else {
-            val fromIdx = transfer.fileName.indexOf(" от ")
-            if (fromIdx >= 0) "\nОт: ${transfer.fileName.substring(fromIdx + 4)}" else ""
+            // " от " is the separator older (Russian) builds stored in history
+            val sep = if (transfer.fileName.contains(" from ")) " from " else " от "
+            val fromIdx = transfer.fileName.indexOf(sep)
+            if (fromIdx >= 0) "\nFrom: ${transfer.fileName.substring(fromIdx + sep.length)}" else ""
         }
         val tvInfo = TextView(ctx).apply {
-            text = "$dir · $typeStr · ${transfer.totalSize / 1024} КБ\n$time$destInfo$hasData"
+            text = "$dir · $typeStr · ${transfer.totalSize / 1024} KB\n$time$destInfo$hasData"
             setTextColor(Colors.text2)
             textSize = 13f
         }
@@ -321,7 +323,7 @@ class FilesFragment : Fragment() {
             }
             val time = java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.getDefault())
                 .format(java.util.Date(t.timeMs))
-            holder.tvFileInfo.text = "${t.totalSize / 1024} КБ · $typeStr · $time"
+            holder.tvFileInfo.text = "${t.totalSize / 1024} KB · $typeStr · $time"
 
             when (t.status) {
                 FileStatus.PENDING, FileStatus.TRANSFERRING -> {

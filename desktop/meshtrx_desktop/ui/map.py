@@ -39,7 +39,7 @@ class MapView(QWidget):
             r = half * i / 4
             p.drawEllipse(QPointF(cx, cy), r, r)
             p.setPen(QPen(QColor(theme.TEXT_DIM)))
-            p.drawText(QPointF(cx + r - 46, cy - 4), f"{self.scale_m * i / 4:.0f} м")
+            p.drawText(QPointF(cx + r - 46, cy - 4), f"{self.scale_m * i / 4:.0f} m")
             p.setPen(QPen(QColor(theme.BORDER), 1))
 
         my_lat = self.client.settings.get("my_lat")
@@ -53,14 +53,14 @@ class MapView(QWidget):
             else:
                 p.setPen(QPen(QColor(theme.TEXT_DIM)))
                 p.drawText(self.rect(), Qt.AlignCenter,
-                           "координат нет: задайте свои в настройках\n"
-                           "или дождитесь маяка с GPS")
+                           "no coordinates: set yours in settings\n"
+                           "or wait for a beacon with GPS")
                 return
         else:
             p.setBrush(QColor(theme.ACCENT)); p.setPen(Qt.NoPen)
             p.drawEllipse(QPointF(cx, cy), 6, 6)
             p.setPen(QPen(QColor(theme.TEXT_DIM)))
-            p.drawText(QPointF(cx + 10, cy + 4), "я")
+            p.drawText(QPointF(cx + 10, cy + 4), "me")
 
         for peer in located:
             dx = (peer.lon - my_lon) * 111320 * math.cos(math.radians(my_lat))
@@ -75,7 +75,7 @@ class MapView(QWidget):
             p.setFont(QFont(self.font().family(), 9))
             label = peer.call_sign or f"TX-{peer.device_id[-4:]}"
             p.drawText(QPointF(min(w - 90, x + 11), max(12, min(h - 4, y + 3))),
-                       f"{label}  {dist / 1000:.2f} км")
+                       f"{label}  {dist / 1000:.2f} km")
 
 
 class MapTab(QWidget):
@@ -85,14 +85,14 @@ class MapTab(QWidget):
         layout = QVBoxLayout(self)
 
         row = QHBoxLayout()
-        row.addWidget(QLabel("Мои координаты:"))
+        row.addWidget(QLabel("My coordinates:"))
         self.lat = QDoubleSpinBox(); self.lat.setRange(-90, 90); self.lat.setDecimals(6)
         self.lon = QDoubleSpinBox(); self.lon.setRange(-180, 180); self.lon.setDecimals(6)
         row.addWidget(self.lat); row.addWidget(self.lon)
-        save = QPushButton("Задать"); save.clicked.connect(self.save_coords)
+        save = QPushButton("Set"); save.clicked.connect(self.save_coords)
         row.addWidget(save)
-        row.addWidget(QLabel("Масштаб:"))
-        for label, meters in (("1 км", 1000.0), ("2 км", 2000.0), ("10 км", 10000.0)):
+        row.addWidget(QLabel("Scale:"))
+        for label, meters in (("1 km", 1000.0), ("2 km", 2000.0), ("10 km", 10000.0)):
             btn = QPushButton(label)
             btn.clicked.connect(lambda _c=False, m=meters: self.set_scale(m))
             row.addWidget(btn)

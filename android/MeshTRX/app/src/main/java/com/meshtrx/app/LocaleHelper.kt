@@ -10,7 +10,7 @@ object LocaleHelper {
     private const val KEY_LANG = "language"
 
     fun getSavedLanguage(context: Context): String {
-        return context.getSharedPreferences(PREF_NAME, 0).getString(KEY_LANG, "ru") ?: "ru"
+        return context.getSharedPreferences(PREF_NAME, 0).getString(KEY_LANG, "en") ?: "en"
     }
 
     fun setLanguage(context: Context, lang: String) {

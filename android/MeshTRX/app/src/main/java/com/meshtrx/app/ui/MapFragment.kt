@@ -214,7 +214,7 @@ class MapFragment : Fragment() {
                 title = peer.callSign
                 val dist = if (myLat != null && myLon != null) {
                     val d = distanceKm(myLat, myLon, peer.lat, peer.lon)
-                    if (d < 1) "${(d * 1000).toInt()}м" else "%.1fкм".format(d)
+                    if (d < 1) "${(d * 1000).toInt()}m" else "%.1fkm".format(d)
                 } else "?"
                 snippet = "${formatRssi(peer.rssi)} · $dist · ${formatAge(ageSec)}"
             }
@@ -269,9 +269,9 @@ class MapFragment : Fragment() {
     }
 
     private fun formatAge(sec: Long): String = when {
-        sec < 60 -> "${sec}с"
-        sec < 3600 -> "${sec / 60}мин"
-        else -> "${sec / 3600}ч"
+        sec < 60 -> "${sec}s"
+        sec < 3600 -> "${sec / 60}min"
+        else -> "${sec / 3600}h"
     }
 
     override fun onResume() {

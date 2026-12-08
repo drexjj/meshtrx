@@ -394,7 +394,7 @@ class RadarView @JvmOverloads constructor(
     }
 
     private fun formatDist(km: Double): String {
-        return if (km < 1) "${(km * 1000).toInt()}м" else "%.1fкм".format(km)
+        return if (km < 1) "${(km * 1000).toInt()}m" else "%.1fkm".format(km)
     }
 
     private fun bearingDeg(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {

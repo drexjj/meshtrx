@@ -199,7 +199,7 @@ class VoiceFragment : Fragment() {
                         // Addressed: буферизованная запись
                         voiceRecorder.startRecording()
                         pttButton.state = PttButtonView.State.TX
-                        tvStatusLine.text = "● запись..."
+                        tvStatusLine.text = "● recording..."
                         tvStatusLine.setTextColor(Colors.redTx)
                         tvDeliveryStatus.visibility = View.GONE
                     }
@@ -239,13 +239,13 @@ class VoiceFragment : Fragment() {
             pttButton.isEnabled = connected && !playing
             if (playing) {
                 pttButton.state = PttButtonView.State.RX
-                tvStatusLine.text = "● воспроизведение..."
+                tvStatusLine.text = "● playing..."
                 tvStatusLine.setTextColor(Colors.blueAccent)
             } else if (ServiceState.isPttActive.value != true && ServiceState.isReceiving.value != true
                        && ServiceState.isReceivingFile.value != true) {
                 val isVox = ServiceState.txMode.value == TxMode.VOX
                 pttButton.state = if (isVox) PttButtonView.State.VOX_IDLE else PttButtonView.State.IDLE
-                tvStatusLine.text = "● ожидание"
+                tvStatusLine.text = "● standby"
                 tvStatusLine.setTextColor(Colors.greenDim)
             }
         }
@@ -257,12 +257,12 @@ class VoiceFragment : Fragment() {
             pttButton.isEnabled = connected && !receiving && !playing
             if (receiving) {
                 pttButton.state = PttButtonView.State.RX
-                tvStatusLine.text = "● приём..."
+                tvStatusLine.text = "● receiving..."
                 tvStatusLine.setTextColor(Colors.blueAccent)
             } else if (!playing && ServiceState.isPttActive.value != true && ServiceState.isReceiving.value != true) {
                 val isVox = ServiceState.txMode.value == TxMode.VOX
                 pttButton.state = if (isVox) PttButtonView.State.VOX_IDLE else PttButtonView.State.IDLE
-                tvStatusLine.text = "● ожидание"
+                tvStatusLine.text = "● standby"
                 tvStatusLine.setTextColor(Colors.greenDim)
             }
         }
@@ -272,7 +272,7 @@ class VoiceFragment : Fragment() {
         ServiceState.pttSecondsLeft.observe(viewLifecycleOwner) { left ->
             pttButton.secondsLeft = left
             if (left != null && ServiceState.isPttActive.value == true) {
-                tvStatusLine.text = "● передача… осталось $left с"
+                tvStatusLine.text = "● transmitting… $left s left"
                 tvStatusLine.setTextColor(if (left <= 3) Colors.amberAccent else Colors.redTx)
                 if (left == 0) {
                     // Передачу остановил предел, а не человек. В режиме
@@ -281,9 +281,9 @@ class VoiceFragment : Fragment() {
                     val isVox = ServiceState.txMode.value == TxMode.VOX
                     pttBlockedUntilRelease = !isVox && pttButton.isPressed
                     tvStatusLine.text = if (isVox)
-                        "● предел 10 с — сделайте паузу"
+                        "● 10 s limit — take a pause"
                     else
-                        "● предел 10 с — отпустите кнопку"
+                        "● 10 s limit — release the button"
                     tvStatusLine.setTextColor(Colors.amberAccent)
                 }
             }
@@ -293,12 +293,12 @@ class VoiceFragment : Fragment() {
             if (active) {
                 val isVox = ServiceState.txMode.value == TxMode.VOX
                 pttButton.state = if (isVox) PttButtonView.State.VOX_TX else PttButtonView.State.TX
-                tvStatusLine.text = "● передача..."
+                tvStatusLine.text = "● transmitting..."
                 tvStatusLine.setTextColor(Colors.redTx)
             } else {
                 val isVox = ServiceState.txMode.value == TxMode.VOX
                 pttButton.state = if (isVox) PttButtonView.State.VOX_IDLE else PttButtonView.State.IDLE
-                tvStatusLine.text = "● ожидание"
+                tvStatusLine.text = "● standby"
                 tvStatusLine.setTextColor(Colors.greenDim)
             }
         }
@@ -314,7 +314,7 @@ class VoiceFragment : Fragment() {
                 VoxEngine.State.IDLE -> ""
                 VoxEngine.State.ATTACK -> "..."
                 VoxEngine.State.ACTIVE -> ">>> TX <<<"
-                VoxEngine.State.HANGTIME -> "TX (пауза)"
+                VoxEngine.State.HANGTIME -> "TX (pause)"
                 else -> ""
             }
         }
@@ -340,14 +340,14 @@ class VoiceFragment : Fragment() {
                 layoutRxInfo.visibility = View.VISIBLE
                 rxHideHandler.removeCallbacks(rxHideRunnable)
                 pttButton.state = PttButtonView.State.RX
-                tvStatusLine.text = "● приём"
+                tvStatusLine.text = "● receiving"
                 tvStatusLine.setTextColor(Colors.blueAccent)
             } else if (ServiceState.isPttActive.value != true
                        && ServiceState.isPlayingVoice.value != true
                        && ServiceState.isReceivingFile.value != true) {
                 val isVox = ServiceState.txMode.value == TxMode.VOX
                 pttButton.state = if (isVox) PttButtonView.State.VOX_IDLE else PttButtonView.State.IDLE
-                tvStatusLine.text = "● ожидание"
+                tvStatusLine.text = "● standby"
                 tvStatusLine.setTextColor(Colors.greenDim)
                 // Скрыть пузырёк через 5 сек
                 rxHideHandler.removeCallbacks(rxHideRunnable)
@@ -470,7 +470,7 @@ class VoiceFragment : Fragment() {
 
         if (data == null || targetId == null) {
             pttButton.state = PttButtonView.State.IDLE
-            tvStatusLine.text = "● ожидание"
+            tvStatusLine.text = "● standby"
             tvStatusLine.setTextColor(Colors.greenDim)
             return
         }
@@ -478,7 +478,7 @@ class VoiceFragment : Fragment() {
         // Кнопка серая + "ОТПРАВКА"
         pttButton.isEnabled = false
         pttButton.state = PttButtonView.State.SENDING
-        tvStatusLine.text = "● отправка..."
+        tvStatusLine.text = "● sending..."
         tvStatusLine.setTextColor(Colors.amberAccent)
         tvDeliveryStatus.visibility = View.GONE
 
@@ -509,7 +509,7 @@ class VoiceFragment : Fragment() {
                 if (i == 30) handler.post {
                     pttButton.isEnabled = true
                     pttButton.state = PttButtonView.State.IDLE
-                    tvStatusLine.text = "● доставка..."
+                    tvStatusLine.text = "● delivering..."
                 }
             }
             handler.post {
@@ -520,17 +520,17 @@ class VoiceFragment : Fragment() {
                 pttButton.isEnabled = true
                 pttButton.state = PttButtonView.State.IDLE
                 if (delivered) {
-                    tvStatusLine.text = "● доставлено"
+                    tvStatusLine.text = "● delivered"
                     tvStatusLine.setTextColor(Colors.greenAccent)
                     handler.postDelayed({
-                        tvStatusLine.text = "● ожидание"
+                        tvStatusLine.text = "● standby"
                         tvStatusLine.setTextColor(Colors.greenDim)
                     }, 3000)
                 } else {
-                    tvStatusLine.text = "● не доставлено"
+                    tvStatusLine.text = "● not delivered"
                     tvStatusLine.setTextColor(Colors.redTx)
                     handler.postDelayed({
-                        tvStatusLine.text = "● ожидание"
+                        tvStatusLine.text = "● standby"
                         tvStatusLine.setTextColor(Colors.greenDim)
                     }, 5000)
                 }

@@ -87,11 +87,11 @@ class FileDestPickerSheet : BottomSheetDialogFragment() {
                 holder.tvName.text = peer.callSign
                 val ago = (System.currentTimeMillis() - peer.lastSeenMs) / 1000
                 val agoStr = when {
-                    ago < 60 -> "${ago}с"
-                    ago < 3600 -> "${ago / 60}мин"
-                    else -> "${ago / 3600}ч"
+                    ago < 60 -> "${ago}s"
+                    ago < 3600 -> "${ago / 60}min"
+                    else -> "${ago / 3600}h"
                 }
-                holder.tvInfo.text = "${formatRssi(peer.rssi)} · $agoStr назад"
+                holder.tvInfo.text = "${formatRssi(peer.rssi)} · $agoStr ago"
                 holder.itemView.setOnClickListener {
                     onSelected?.invoke(peerToMac(peer), peer.callSign)
                     onSelectedFull?.invoke(peer.deviceId, peer.callSign)

@@ -26,7 +26,7 @@ object ServiceState {
     val viaUsb = MutableLiveData(false)
     val callSign = MutableLiveData("")  // позывной (из настроек или из beacon)
     val rmsLevel = MutableLiveData(0)
-    val statusMessage = MutableLiveData("Не подключено")
+    val statusMessage = MutableLiveData("Not connected")
     val batteryVoltage = MutableLiveData(0f)
     val myLat = MutableLiveData<Double?>(null)
     val myLon = MutableLiveData<Double?>(null)

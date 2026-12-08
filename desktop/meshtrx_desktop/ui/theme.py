@@ -21,7 +21,7 @@ PALETTES = {
         SECONDARY="#A3B56A", SECONDARY_BG="#3A4425",
         TEXT="#EAE2C8", TEXT_DIM="#A39C82", TEXT_FAINT="#8A846C"),
 }
-THEME_NAMES = {"main": "Основное (сине-жёлтое)", "khaki": "Хаки"}
+THEME_NAMES = {"main": "Main (blue-yellow)", "khaki": "Khaki"}
 
 DANGER = "#ef4444"
 WARN = "#f59e0b"

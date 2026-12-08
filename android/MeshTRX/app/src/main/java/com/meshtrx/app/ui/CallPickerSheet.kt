@@ -153,9 +153,9 @@ class CallPickerSheet : BottomSheetDialogFragment() {
             // Время с последнего пинга
             val ago = (System.currentTimeMillis() - peer.lastSeenMs) / 1000
             holder.tvLastSeen.text = when {
-                ago < 60 -> "${ago}с назад"
-                ago < 3600 -> "${ago / 60}мин назад"
-                else -> "${ago / 3600}ч назад"
+                ago < 60 -> "${ago}s ago"
+                ago < 3600 -> "${ago / 60}min ago"
+                else -> "${ago / 3600}h ago"
             }
 
             // Статус цвет
@@ -195,7 +195,7 @@ class CallPickerSheet : BottomSheetDialogFragment() {
         override fun onBindViewHolder(holder: VH, position: Int) {
             val group = groups[position]
             holder.tvName.text = group.name
-            holder.tvMembers.text = "${group.memberIds.size} участников"
+            holder.tvMembers.text = "${group.memberIds.size} members"
             holder.btnCall.setOnClickListener { onCall(group) }
             holder.itemView.setOnClickListener { onCall(group) }
         }

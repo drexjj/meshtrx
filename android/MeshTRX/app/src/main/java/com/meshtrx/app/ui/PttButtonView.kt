@@ -24,8 +24,8 @@ class PttButtonView @JvmOverloads constructor(
     var rmsLevel: Float = 0f  // 0.0 - 1.0, для анимации кругов
         set(value) { field = value.coerceIn(0f, 1f); invalidate() }
 
-    var label: String = "ГОВОРИТЬ"
-    var subLabel: String = "удержать"
+    var label: String = "TALK"
+    var subLabel: String = "hold"
 
     /** Сколько секунд речи осталось; null — отсчёт не идёт. Рисуется прямо на
      *  кнопке: человек должен видеть, что передача вот-вот прекратится сама. */

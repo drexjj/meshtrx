@@ -26,11 +26,11 @@ class DiagnosticsTab(QWidget):
         row = QHBoxLayout()
         self.summary = QLabel("—")
         row.addWidget(self.summary, 1)
-        self.audio_log = QCheckBox("показывать голосовые пакеты")
+        self.audio_log = QCheckBox("show voice packets")
         row.addWidget(self.audio_log)
-        clear = QPushButton("Очистить"); clear.clicked.connect(self.clear)
+        clear = QPushButton("Clear"); clear.clicked.connect(self.clear)
         row.addWidget(clear)
-        save = QPushButton("Сохранить журнал"); save.clicked.connect(self.save)
+        save = QPushButton("Save log"); save.clicked.connect(self.save)
         row.addWidget(save)
         layout.addLayout(row)
 
@@ -51,12 +51,12 @@ class DiagnosticsTab(QWidget):
     def refresh(self):
         link = self.client.link
         uptime = int(link.uptime)
-        parts = [f"связь: {self.client.state}",
-                 f"в соединении {uptime // 60} мин {uptime % 60} с" if link.connected else "",
-                 f"абонентов {len(self.client.active_peers())}",
-                 f"сообщений {self.counts['message']}",
-                 f"голосовых пакетов {self.counts['audio_rx']}",
-                 f"разрывов {self.counts['state']}"]
+        parts = [f"link: {self.client.state}",
+                 f"connected for {uptime // 60} min {uptime % 60} s" if link.connected else "",
+                 f"peers {len(self.client.active_peers())}",
+                 f"messages {self.counts['message']}",
+                 f"voice packets {self.counts['audio_rx']}",
+                 f"disconnects {self.counts['state']}"]
         self.summary.setText("   ".join(p for p in parts if p))
 
     def clear(self):
@@ -66,7 +66,7 @@ class DiagnosticsTab(QWidget):
     def save(self):
         from PySide6.QtWidgets import QFileDialog
         path, _ = QFileDialog.getSaveFileName(
-            self, "Сохранить журнал", f"meshtrx-{time.strftime('%Y%m%d-%H%M%S')}.log")
+            self, "Save log", f"meshtrx-{time.strftime('%Y%m%d-%H%M%S')}.log")
         if path:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(self.log.toPlainText())

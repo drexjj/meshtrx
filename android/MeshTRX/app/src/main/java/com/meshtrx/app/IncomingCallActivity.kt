@@ -97,15 +97,15 @@ class IncomingCallActivity : AppCompatActivity() {
 
         when (callType) {
             CallType.ALL -> {
-                tvCallType.text = "ОБЩИЙ ВЫЗОВ"
+                tvCallType.text = "ALL CALL"
                 tvCallType.setTextColor(Colors.blueAccent)
             }
             CallType.PRIVATE -> {
-                tvCallType.text = "ЛИЧНЫЙ ВЫЗОВ"
+                tvCallType.text = "PRIVATE CALL"
                 tvCallType.setTextColor(Colors.greenAccent)
             }
             CallType.GROUP -> {
-                tvCallType.text = "ГРУППОВОЙ ВЫЗОВ"
+                tvCallType.text = "GROUP CALL"
                 tvCallType.setTextColor(Colors.amberAccent)
             }
             CallType.EMERGENCY -> {
@@ -133,7 +133,7 @@ class IncomingCallActivity : AppCompatActivity() {
         handler.post(object : Runnable {
             override fun run() {
                 timeoutSec--
-                tvCallTimer.text = "${timeoutSec}с"
+                tvCallTimer.text = "${timeoutSec}s"
                 if (timeoutSec <= 0) {
                     // Никто не ответил за 30 секунд — пропущенный вызов
                     ServiceState.incomingCall.value?.let { ServiceState.addMissedCall(it) }

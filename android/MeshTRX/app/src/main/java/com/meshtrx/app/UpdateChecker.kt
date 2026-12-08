@@ -54,7 +54,7 @@ object UpdateChecker {
             )
         } catch (e: Exception) {
             // Нет сети — обычное дело для рации: молчим, а не пугаем ошибкой.
-            Log.d(TAG, "проверка обновлений не удалась: ${e.message}")
+            Log.d(TAG, "update check failed: ${e.message}")
             null
         }
     }

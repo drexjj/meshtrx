@@ -51,16 +51,16 @@ class FilesTab(QWidget):
         layout = QVBoxLayout(self)
 
         row = QHBoxLayout()
-        row.addWidget(QLabel("Кому:"))
+        row.addWidget(QLabel("To:"))
         self.dest = QComboBox(); self.dest.setMinimumWidth(220)
         row.addWidget(self.dest)
-        btn = QPushButton("Выбрать файл и отправить"); btn.setProperty("accent", True)
+        btn = QPushButton("Choose file and send"); btn.setProperty("accent", True)
         btn.clicked.connect(self.pick)
         row.addWidget(btn); row.addStretch()
         layout.addLayout(row)
 
-        self.hint = QLabel("Файл сначала загружается в память устройства, "
-                           "потом уходит в эфир. Практический потолок — около 65 КБ.")
+        self.hint = QLabel("The file is first loaded into the device memory, "
+                           "then goes out on air. Practical limit is about 65 KB.")
         self.hint.setProperty("dim", True); self.hint.setWordWrap(True)
         layout.addWidget(self.hint)
 
@@ -81,17 +81,17 @@ class FilesTab(QWidget):
             label = peer.call_sign or f"TX-{peer.device_id[-4:]}"
             self.dest.addItem(f"{label} [{peer.device_id[-4:]}]", peer.device_id[-4:])
         if self.dest.count() == 0:
-            self.dest.addItem("нет абонентов в эфире", None)
+            self.dest.addItem("no peers on air", None)
         idx = self.dest.findData(current)
         if idx >= 0:
             self.dest.setCurrentIndex(idx)
 
     def pick(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Файл для отправки")
+        path, _ = QFileDialog.getOpenFileName(self, "File to send")
         if not path:
             return
         worker = SendWorker(self.client, path, self.dest.currentData())
-        worker.failed.connect(lambda e: self.hint.setText(f"Ошибка: {e}"))
+        worker.failed.connect(lambda e: self.hint.setText(f"Error: {e}"))
         worker.finished.connect(lambda: self._workers.remove(worker)
                                 if worker in self._workers else None)
         self._workers.append(worker)
@@ -103,8 +103,8 @@ class FilesTab(QWidget):
         size_kb = tr.size / 1024
         done = tr.done if not tr.incoming else tr.done
         total = tr.size if not tr.incoming else max(tr.total, 1)
-        text = (f"{arrow} {tr.name}  {size_kb:.1f} КБ"
-                f"  {'приём' if tr.incoming else 'отправка'} {done}/{total}")
+        text = (f"{arrow} {tr.name}  {size_kb:.1f} KB"
+                f"  {'receiving' if tr.incoming else 'sending'} {done}/{total}")
         item = self._rows.get(key)
         if item is None:
             item = QListWidgetItem(text)
@@ -117,11 +117,11 @@ class FilesTab(QWidget):
             self.progress.setValue(int(100 * done / total))
 
     def on_done(self, tr: FileTransfer):
-        path, _ = QFileDialog.getSaveFileName(self, "Сохранить принятый файл", tr.name)
+        path, _ = QFileDialog.getSaveFileName(self, "Save received file", tr.name)
         if path:
             with open(path, "wb") as f:
                 f.write(bytes(tr.data))
             item = self._rows.get(id(tr))
             if item:
-                item.setText(item.text() + f"  → сохранён: {path}")
+                item.setText(item.text() + f"  → saved: {path}")
         self.progress.setValue(100)

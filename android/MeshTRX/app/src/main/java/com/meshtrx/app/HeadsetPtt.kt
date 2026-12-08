@@ -60,7 +60,7 @@ class HeadsetPtt(private val context: Context, private val onToggle: () -> Unit)
                     else intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT)) ?: return false
                     if (ev.keyCode !in KEYS) return false
                     if (ev.action == KeyEvent.ACTION_DOWN && ev.repeatCount == 0) {
-                        Log.d(TAG, "кнопка гарнитуры: ${KeyEvent.keyCodeToString(ev.keyCode)}")
+                        Log.d(TAG, "headset button: ${KeyEvent.keyCodeToString(ev.keyCode)}")
                         onToggle()
                     }
                     return true
@@ -72,7 +72,7 @@ class HeadsetPtt(private val context: Context, private val onToggle: () -> Unit)
                 .build())
             isActive = true
         }
-        Log.d(TAG, "кнопка гарнитуры включена")
+        Log.d(TAG, "headset button enabled")
     }
 
     fun disable() {
@@ -88,7 +88,7 @@ class HeadsetPtt(private val context: Context, private val onToggle: () -> Unit)
             tg.startTone(ToneGenerator.TONE_PROP_BEEP, 120)
             handler.postDelayed({ tg.release() }, 300)
         } catch (e: Exception) {
-            Log.w(TAG, "сигнал не прозвучал: ${e.message}")
+            Log.w(TAG, "beep did not play: ${e.message}")
         }
     }
 
