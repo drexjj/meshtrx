@@ -259,7 +259,7 @@ class SettingsTab(QScrollArea):
         fw = res.get("firmware")
         if fw and self.client.firmware and fw != self.client.firmware:
             self.update_info.setText(self.update_info.text() +
-                                     f" New radio firmware {fw} is available: meshtrx.ru/flash")
+                                     f" New radio firmware {fw} is available: drexjj.github.io/meshtrx")
 
     def on_firmware(self, version: str):
         self.versions.setText(f"Client {__version__} · radio firmware {version}")

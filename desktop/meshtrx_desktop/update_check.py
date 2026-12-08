@@ -7,7 +7,8 @@ import urllib.request
 
 from . import __version__
 
-LATEST_URLS = ("https://meshtrx.ru/latest.json", "https://meshtrx.com/latest.json")
+# Written by the website build (tools/release/make_site.py) after each release
+LATEST_URLS = ("https://drexjj.github.io/meshtrx/latest.json",)
 
 
 def _ver(v: str) -> tuple[int, ...]:
@@ -25,7 +26,7 @@ def check(timeout: float = 8.0) -> dict:
             latest = desk.get("version", "")
             return {"current": __version__, "latest": latest,
                     "newer": bool(latest) and _ver(latest) > _ver(__version__),
-                    "url": desk.get("page", "https://meshtrx.ru/download/"),
+                    "url": desk.get("page", "https://drexjj.github.io/meshtrx/#download"),
                     "firmware": (data.get("firmware") or {}).get("version", "")}
         except Exception as e:                                   # noqa: BLE001
             last_error = str(e)

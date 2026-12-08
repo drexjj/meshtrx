@@ -41,6 +41,15 @@ MeshTRX is an open-source communication system that provides PTT voice, text mes
   5+ km figure holds for true line of sight. Voice gives up before text does:
   speech needs a dozen packets in a row, a message needs one lucky gap
 
+## Download and flash
+
+**https://drexjj.github.io/meshtrx/** — flash the Heltec V3, V4 or V4.3 straight from
+the browser (Chrome or Edge) and download the Android, Windows, macOS and Linux apps.
+
+Releases are built by GitHub Actions: bump the versions, then push a tag such as
+`v4.4.42`. `.github/workflows/release.yml` builds the firmware, the APK and the
+desktop clients, publishes them as one release and updates the website.
+
 ## Quick Start
 
 ### Flash firmware

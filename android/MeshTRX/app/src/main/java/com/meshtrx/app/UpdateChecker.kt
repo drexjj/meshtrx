@@ -28,7 +28,8 @@ data class LatestVersions(
  */
 object UpdateChecker {
     private const val TAG = "UpdateChecker"
-    private const val URL_LATEST = "https://meshtrx.ru/latest.json"
+    // Written by the website build (tools/release/make_site.py) after each release
+    private const val URL_LATEST = "https://drexjj.github.io/meshtrx/latest.json"
     private const val TIMEOUT_MS = 8000
 
     /** Once a day: more often is pointless, and without a network the check silently does nothing. */

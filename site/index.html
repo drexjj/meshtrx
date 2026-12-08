@@ -1,0 +1,733 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MeshTRX: push-to-talk voice over LoRa, no towers needed</title>
+<meta name="description" content="MeshTRX turns a $20 Heltec LoRa board and your phone or computer into an off-grid push-to-talk radio: voice, text, photos and maps over the US 915 MHz band. Flash it from your browser and grab the apps for Android, Windows, macOS and Linux.">
+<meta name="theme-color" content="#0B152B">
+<link rel="icon" href="img/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="img/meshtrx-icon-32.png">
+<link rel="apple-touch-icon" href="img/meshtrx-icon-180.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="MeshTRX: push-to-talk over LoRa">
+<meta property="og:description" content="Off-grid voice, text, photos and maps on a Heltec LoRa board. Flash it from your browser, get the apps, and talk with no towers and no internet.">
+<meta property="og:url" content="https://drexjj.github.io/meshtrx/">
+<meta property="og:image" content="https://drexjj.github.io/meshtrx/img/meshtrx-social.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>
+  /* MeshTRX colors: the app's navy and yellow, plus the logo's sunset orange */
+  :root {
+    --yellow:#FABE14; --amber:#F7A21B; --orange:#F0731C; --ember:#D9480F;
+    --sky:#8CC0FF; --blue:#5B9BFF; --deep:#2F6BDB;
+    --green:#5CCB8A; --red:#EF4444;
+    --bg:#0B152B; --bg2:#0E1A33; --panel:#14233F; --panel2:#101D36; --edge:#22355A;
+    --text:#EEF2FA; --steel:#B9C3D6; --dim:#8E9AB3;
+    --mono: ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
+  a { color: var(--sky); text-decoration: none; }
+  a:hover { color: var(--yellow); }
+  .wrap { max-width: 1140px; margin: 0 auto; padding: 0 22px; }
+  section { padding: 80px 0; scroll-margin-top: 50px; }
+  h2 { font-size: clamp(26px,3.4vw,38px); line-height: 1.18; margin: 0 0 12px; letter-spacing: -.01em; }
+  h3 { font-size: 18px; margin: 0 0 6px; }
+  .kicker { color: var(--amber); font: 600 13px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; margin-bottom: 14px; }
+  .lead { color: var(--steel); font-size: 18px; max-width: 700px; }
+  .sun { background: linear-gradient(92deg,var(--yellow),var(--amber) 45%,var(--orange)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sky { background: linear-gradient(92deg,var(--sky),var(--blue) 50%,var(--deep)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+  /* nav */
+  nav { position: sticky; top: 0; z-index: 30; background: rgba(11,21,43,.84); backdrop-filter: blur(10px); border-bottom: 1px solid #1a2a47; }
+  nav .wrap { display: flex; align-items: center; gap: 22px; height: 60px; }
+  nav .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 800; letter-spacing: .01em; }
+  nav .brand img { width: 34px; height: 34px; }
+  nav .brand em { font-style: normal; color: var(--orange); }
+  nav .links { margin-left: auto; display: flex; gap: 20px; font-size: 15px; align-items: center; }
+  nav .links a { color: var(--steel); }
+  nav .links a:hover { color: var(--yellow); }
+  nav .cta { padding: 7px 14px; border-radius: 8px; background: var(--yellow); color: #1b1300 !important; font-weight: 800; }
+  @media (max-width: 760px) { nav .links a:not(.cta) { display: none; } }
+
+  /* buttons */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 13px 24px; border-radius: 10px; font-weight: 800; font-size: 16px; border: 2px solid transparent; cursor: pointer; transition: transform .15s, box-shadow .15s, background .15s; font-family: inherit; }
+  .btn:hover { transform: translateY(-2px); }
+  .btn.primary { background: linear-gradient(180deg,var(--yellow),var(--amber)); color: #1b1300; box-shadow: 0 8px 28px rgba(250,190,20,.25); }
+  .btn.primary:hover { box-shadow: 0 12px 36px rgba(250,190,20,.4); color: #1b1300; }
+  .btn.ghost { border-color: var(--blue); color: var(--sky); background: transparent; }
+  .btn.ghost:hover { background: rgba(91,155,255,.12); color: var(--sky); }
+  .btn[aria-disabled="true"] { opacity: .5; pointer-events: none; }
+
+  /* hero */
+  .hero { position: relative; overflow: hidden; padding: 64px 0 90px;
+    background:
+      radial-gradient(900px 520px at 80% 25%, rgba(91,155,255,.22), transparent 65%),
+      radial-gradient(760px 420px at 5% 0%, rgba(47,107,219,.22), transparent 60%),
+      radial-gradient(700px 360px at 55% 115%, rgba(240,115,28,.18), transparent 70%),
+      var(--bg); }
+  #mesh { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .9; pointer-events: none; }
+  .hero .wrap { position: relative; display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px; align-items: center; }
+  @media (max-width: 920px) { .hero .wrap { grid-template-columns: 1fr; } }
+  .hero .logo { width: min(250px, 60%); height: auto; display: block; margin: 0 0 4px -6px; filter: drop-shadow(0 14px 30px rgba(0,0,0,.45)); }
+  .hero h1 { font-size: clamp(36px,5.2vw,60px); line-height: 1.04; margin: 8px 0 16px; letter-spacing: -.02em; }
+  .hero .lead { font-size: 19px; }
+  .hero .actions { display: flex; gap: 14px; flex-wrap: wrap; margin: 28px 0 16px; }
+  .hero .fine { color: var(--dim); font-size: 14px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+  .chip { font: 600 12px/1 var(--mono); padding: 7px 10px; border-radius: 999px; border: 1px solid var(--edge); color: var(--steel); background: rgba(20,35,63,.75); }
+  .chip b { color: var(--yellow); font-weight: 800; }
+
+  /* the radio */
+  .stage { position: relative; justify-self: center; padding-top: 120px; }
+  .radio { position: relative; width: min(440px, 86vw); padding: 22px 22px 18px 30px; border-radius: 16px; transform: rotate(-2deg);
+    background: linear-gradient(160deg,#1d2430,#11161e 60%,#0b0f15); border: 1px solid #2a3442;
+    box-shadow: 0 34px 90px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.05) inset, 0 0 120px rgba(91,155,255,.22); }
+  .radio::before { /* gold header pins */ content:""; position:absolute; left:16px; right:16px; top:7px; height:6px;
+    background: repeating-linear-gradient(90deg,#c9a24a 0 6px,transparent 6px 13px); opacity:.55; border-radius:2px; }
+  .radio::after { content:""; position:absolute; left:16px; right:16px; bottom:6px; height:6px;
+    background: repeating-linear-gradient(90deg,#c9a24a 0 6px,transparent 6px 13px); opacity:.55; border-radius:2px; }
+  .usb { position: absolute; left: -10px; top: 50%; width: 14px; height: 34px; margin-top: -17px; border-radius: 5px; background: linear-gradient(90deg,#9aa3ad,#d7dde3); box-shadow: inset 0 0 0 2px #6f7882; }
+  .oled { container-type: inline-size; position: relative; background: #020406; border-radius: 6px; padding: 12px 14px; box-shadow: 0 0 0 3px #222a35, inset 0 0 30px rgba(120,200,255,.06); aspect-ratio: 2/1; overflow: hidden; }
+  .oled pre { margin: 0; font: 700 16px/1.28 var(--mono); font-size: 6.3cqi; color: #cfeeff; text-shadow: 0 0 6px rgba(150,215,255,.55); white-space: pre; letter-spacing: .02em; }
+  .oled pre .inv { background: #cfeeff; color: #020406; text-shadow: none; padding: 0 2px; }
+  .oled::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px); }
+  .keys { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; font: 700 10px/1 var(--mono); color: #7f8b99; letter-spacing: .14em; }
+  .keys span { display: inline-flex; align-items: center; gap: 7px; }
+  .keys i { display: inline-block; width: 16px; height: 16px; border-radius: 4px; background: linear-gradient(180deg,#e9edf2,#9aa3ad); box-shadow: 0 2px 0 #4b535d; }
+  .keys .led { width: 8px; height: 8px; border-radius: 50%; background: #3a1a0a; box-shadow: none; transition: background .2s, box-shadow .2s; }
+  .keys .led.on { background: #ff8a3a; box-shadow: 0 0 10px #ff8a3a; }
+  .antenna { position: absolute; right: 64px; bottom: 100%; width: 14px; height: 120px; margin-bottom: -6px; transform: rotate(-2deg); transform-origin: bottom center; }
+  .antenna .whip { position: absolute; left: 3px; bottom: 0; width: 8px; height: 100%; border-radius: 6px 6px 3px 3px; background: linear-gradient(90deg,#0d0f12,#3a3f46 50%,#0d0f12); }
+  .antenna .base { position: absolute; left: -2px; bottom: 0; width: 18px; height: 24px; border-radius: 4px; background: linear-gradient(90deg,#8c6b2a,#d9b35a 50%,#8c6b2a); }
+  .waves { position: absolute; left: 7px; top: 6px; }
+  .waves span { position: absolute; left: 0; top: 0; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; border: 2px solid var(--yellow); opacity: 0; }
+  .tx .waves span { animation: wave 1.2s infinite ease-out; }
+  .tx .waves span:nth-child(2) { animation-delay: .4s; } .tx .waves span:nth-child(3) { animation-delay: .8s; }
+  .rx .waves span { border-color: var(--blue); animation: wavein 1.2s infinite ease-in; }
+  .rx .waves span:nth-child(2) { animation-delay: .4s; } .rx .waves span:nth-child(3) { animation-delay: .8s; }
+  @keyframes wave { 0% { transform: scale(.4); opacity: .95; } 100% { transform: scale(7); opacity: 0; } }
+  @keyframes wavein { 0% { transform: scale(7); opacity: 0; } 70% { opacity: .8; } 100% { transform: scale(.5); opacity: 0; } }
+  .band-tag { position: absolute; right: -10px; top: 92px; z-index: 2; background: var(--orange); color: #fff; font: 800 12px/1 var(--mono); padding: 8px 11px; border-radius: 8px; transform: rotate(6deg); box-shadow: 0 8px 22px rgba(240,115,28,.45); }
+  .status { position: absolute; left: 0; right: 0; bottom: -46px; text-align: center; font: 600 13px/1.4 var(--mono); color: var(--dim); }
+  .status b { color: var(--yellow); }
+
+  /* stats */
+  .stats { border-top: 1px solid #1a2a47; border-bottom: 1px solid #1a2a47; background: var(--bg2); padding: 28px 0; }
+  .stats .wrap { display: grid; grid-template-columns: repeat(4,1fr); gap: 18px; text-align: center; }
+  @media (max-width: 720px) { .stats .wrap { grid-template-columns: repeat(2,1fr); } }
+  .stat b { display: block; font: 800 32px/1.1 var(--mono); }
+  .stat span { color: var(--dim); font-size: 14px; }
+
+  /* features */
+  .grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; margin-top: 34px; }
+  @media (max-width: 980px) { .grid { grid-template-columns: repeat(2,1fr); } }
+  @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+  .feat { background: linear-gradient(180deg,var(--panel),var(--panel2)); border: 1px solid var(--edge); border-radius: 14px; padding: 20px; transition: transform .2s, border-color .2s; }
+  .feat:hover { transform: translateY(-4px); border-color: var(--amber); }
+  .feat .ico { width: 42px; height: 42px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 14px;
+    background: linear-gradient(135deg,rgba(250,190,20,.18),rgba(240,115,28,.22)); border: 1px solid rgba(250,190,20,.38); }
+  .feat .ico svg { width: 22px; height: 22px; stroke: var(--yellow); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .feat p { margin: 0; color: var(--steel); font-size: 14.5px; }
+
+  /* how it works */
+  .flow { margin-top: 34px; background: linear-gradient(180deg,#0f1c38,#0c172e); border: 1px solid var(--edge); border-radius: 18px; padding: 18px 12px 8px; }
+  .flow svg { display: block; width: 100%; height: auto; }
+  .flow .lbl { font: 700 14px var(--mono); fill: var(--text); }
+  .flow .sub { font: 12px var(--mono); fill: var(--dim); }
+  .flow .tag { font: 800 11px var(--mono); letter-spacing: .1em; }
+  .explain { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; margin-top: 18px; }
+  @media (max-width: 820px) { .explain { grid-template-columns: 1fr; } }
+  .explain div { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 16px 18px; color: var(--steel); font-size: 14.5px; }
+  .explain b { display: block; color: var(--text); margin-bottom: 2px; }
+
+  /* downloads */
+  .dl { display: grid; grid-template-columns: repeat(5,1fr); gap: 14px; margin-top: 32px; }
+  @media (max-width: 1080px) { .dl { grid-template-columns: repeat(3,1fr); } }
+  @media (max-width: 700px) { .dl { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 460px) { .dl { grid-template-columns: 1fr; } }
+  .app { position: relative; display: flex; flex-direction: column; gap: 10px; background: linear-gradient(180deg,var(--panel),var(--panel2)); border: 1px solid var(--edge); border-radius: 16px; padding: 22px 18px 18px; transition: border-color .2s, transform .2s, box-shadow .2s; }
+  .app:hover { transform: translateY(-3px); }
+  .app.mine { border-color: var(--yellow); box-shadow: 0 0 0 1px rgba(250,190,20,.35), 0 18px 50px rgba(250,190,20,.12); }
+  .app.mine::before { content: "For this device"; position: absolute; top: -11px; left: 16px; font: 800 10.5px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; background: var(--yellow); color: #1b1300; padding: 6px 8px; border-radius: 6px; }
+  .app .os { width: 46px; height: 46px; }
+  .app .os svg { width: 46px; height: 46px; fill: var(--sky); }
+  .app h3 { margin: 0; }
+  .app p { margin: 0; color: var(--dim); font-size: 13.5px; flex: 1; }
+  .app .btn { padding: 10px 14px; font-size: 15px; width: 100%; }
+  .app .meta { font: 12px var(--mono); color: var(--dim); text-align: center; min-height: 1.4em; }
+  .notes { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin-top: 22px; }
+  @media (max-width: 860px) { .notes { grid-template-columns: 1fr; } }
+  .notes div { border: 1px dashed var(--edge); border-radius: 12px; padding: 14px 16px; font-size: 14px; color: var(--steel); }
+  .notes b { color: var(--text); }
+  .rel { margin-top: 16px; color: var(--dim); font: 13px var(--mono); }
+
+  /* flash */
+  .install-card { background: linear-gradient(180deg,#132241,#0f1b34); border: 1px solid var(--edge); border-radius: 18px; padding: 30px; margin-top: 30px; box-shadow: 0 0 0 1px rgba(91,155,255,.08), 0 30px 80px rgba(0,0,0,.35); }
+  .steps { display: grid; grid-template-columns: 1.1fr .9fr; gap: 30px; }
+  @media (min-width: 861px) { .steps > div:last-child { position: sticky; top: 84px; align-self: start; } }
+  @media (max-width: 860px) { .steps { grid-template-columns: 1fr; } }
+  .step-h { font: 700 13px/1 var(--mono); color: var(--amber); letter-spacing: .1em; text-transform: uppercase; margin: 0 0 12px; }
+  .boards { display: grid; gap: 10px; }
+  .board { display: flex; gap: 12px; align-items: flex-start; padding: 13px 14px; border: 1px solid var(--edge); border-radius: 11px; cursor: pointer; transition: border-color .15s, background .15s; }
+  .board:hover { border-color: var(--dim); }
+  .board input { margin-top: 5px; accent-color: var(--yellow); }
+  .board.sel { border-color: var(--yellow); background: rgba(250,190,20,.07); }
+  .board b { display: block; font-size: 15.5px; }
+  .board span { color: var(--dim); font-size: 13.5px; }
+  .board .pill { font: 700 10px/1 var(--mono); letter-spacing: .08em; color: var(--sky); border: 1px solid rgba(91,155,255,.5); border-radius: 4px; padding: 3px 5px; margin-left: 6px; vertical-align: 2px; font-style: normal; }
+  .which { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: rgba(91,155,255,.07); border: 1px solid rgba(91,155,255,.25); color: var(--steel); font-size: 14px; }
+  esp-web-install-button button[slot="activate"] { font: inherit; }
+  .version { color: var(--dim); font: 13px var(--mono); margin-top: 12px; }
+  .warn { color: var(--amber); display: block; margin-top: 10px; font-size: 14px; }
+  .tips { margin: 18px 0 0; padding-left: 18px; color: var(--steel); font-size: 14.5px; }
+  .tips li { margin: 6px 0; }
+  .manual { margin-top: 16px; font-size: 13.5px; color: var(--dim); }
+  .manual a { font-family: var(--mono); }
+
+  /* hardware */
+  .hw { display: grid; grid-template-columns: repeat(3,1fr); gap: 18px; margin-top: 30px; }
+  @media (max-width: 980px) { .hw { grid-template-columns: 1fr; } }
+  .hwc { background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 22px; display: flex; flex-direction: column; }
+  .hwc .tag { align-self: flex-start; font: 700 11px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; padding: 6px 9px; border-radius: 6px; margin-bottom: 14px; }
+  .tag.rec { background: rgba(250,190,20,.15); color: var(--yellow); border: 1px solid rgba(250,190,20,.4); }
+  .tag.pop { background: rgba(91,155,255,.15); color: var(--sky); border: 1px solid rgba(91,155,255,.4); }
+  .tag.acc { background: rgba(185,195,214,.08); color: var(--steel); border: 1px solid var(--edge); }
+  .hwc p { color: var(--steel); font-size: 14.5px; margin: 6px 0 12px; }
+  .hwc .spec { font: 12.5px/1.7 var(--mono); color: var(--dim); margin-bottom: 14px; }
+  .buy { list-style: none; padding: 0; margin: auto 0 0; display: grid; gap: 8px; }
+  .buy a { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--edge); color: var(--text); background: #0f1b34; font-size: 14.5px; transition: border-color .15s, background .15s; }
+  .buy a:hover { border-color: var(--amber); background: rgba(250,190,20,.06); color: var(--text); }
+  .buy a small { color: var(--dim); }
+  .buy a::after { content: "→"; color: var(--amber); font-weight: 800; }
+  .note { margin-top: 18px; color: var(--dim); font-size: 13.5px; }
+
+  /* first power-up */
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 26px; }
+  @media (max-width: 820px) { .two { grid-template-columns: 1fr; } }
+  .box { background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; padding: 22px; }
+  .box ol { margin: 8px 0 0; padding-left: 20px; color: var(--steel); }
+  .box li { margin: 7px 0; }
+  code { font: 13px var(--mono); background: #0a1328; border: 1px solid var(--edge); border-radius: 5px; padding: 1px 6px; color: #dfe6f3; }
+
+  /* credits */
+  .credits { background: radial-gradient(620px 280px at 85% 20%, rgba(240,115,28,.12), transparent 70%), var(--bg2); }
+  .thanks { list-style: none; padding: 0; margin: 28px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 820px) { .thanks { grid-template-columns: 1fr; } }
+  .thanks li { display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 14px 16px; }
+  .thanks .h { font-size: 20px; line-height: 1; }
+  .thanks b { display: block; }
+  .thanks span { color: var(--steel); font-size: 14.5px; }
+
+  /* final + footer */
+  .final { text-align: center; background: radial-gradient(700px 300px at 50% 0%, rgba(250,190,20,.14), transparent 70%); }
+  .final .actions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 26px; }
+  footer { border-top: 1px solid #1a2a47; padding: 34px 0 46px; color: var(--dim); font-size: 13.5px; }
+  footer .wrap { display: grid; grid-template-columns: auto 1fr; gap: 26px; align-items: center; }
+  footer img { width: 110px; height: auto; }
+  @media (max-width: 640px) { footer .wrap { grid-template-columns: 1fr; } }
+
+  .reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease; }
+  .reveal.in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .reveal { opacity: 1; transform: none; }
+    .waves span { animation: none !important; }
+    .btn:hover, .feat:hover, .app:hover { transform: none; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="img/meshtrx-icon-192.png" alt=""><span>Mesh<em>TRX</em></span></a>
+    <div class="links">
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+      <a href="#download">Download</a>
+      <a href="#hardware">Hardware</a>
+      <a href="https://github.com/drexjj/meshtrx">GitHub</a>
+      <a class="cta" href="#flash">Flash</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <canvas id="mesh" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <div>
+      <img class="logo" src="img/meshtrx-logo-320.png" srcset="img/meshtrx-logo-320.png 1x, img/meshtrx-logo-640.png 2x" alt="MeshTRX: off-grid LoRa communication" width="320" height="285">
+      <h1>Push-to-talk <span class="sun">over LoRa.</span><br>No towers. No SIM.</h1>
+      <p class="lead">MeshTRX turns a small Heltec LoRa board and the phone or computer you already have into an
+        off-grid walkie-talkie: voice, text messages, photos and a live map, carried by radio on the US 915&nbsp;MHz band.
+        Nothing to subscribe to, nothing to sign up for.</p>
+      <div class="actions">
+        <a class="btn primary" href="#flash">⚡ Flash your radio</a>
+        <a class="btn ghost" href="#download">⬇ Get the apps</a>
+      </div>
+      <div class="fine">Boards from about $20–30 · flashing takes about a minute · free and open source</div>
+      <div class="chips">
+        <span class="chip"><b>PTT</b> voice</span><span class="chip"><b>Text</b> chat</span>
+        <span class="chip"><b>Photos</b> &amp; files</span><span class="chip"><b>Map</b> + radar</span>
+        <span class="chip"><b>Repeater</b></span><span class="chip"><b>915</b> MHz</span>
+      </div>
+    </div>
+    <div class="stage" id="stage">
+      <span class="band-tag">US 915 MHz</span>
+      <div class="radio">
+        <div class="antenna"><div class="whip"></div><div class="base"></div><div class="waves"><span></span><span></span><span></span></div></div>
+        <div class="usb"></div>
+        <div class="oled"><pre id="oled">MeshTRX</pre></div>
+        <div class="keys"><span><i></i>PRG</span><span><b class="led" id="led"></b>LoRa</span><span>RST<i></i></span></div>
+      </div>
+      <div class="status" id="status">listening on <b>917.125 MHz</b></div>
+    </div>
+  </div>
+</header>
+
+<div class="stats">
+  <div class="wrap">
+    <div class="stat reveal"><b class="sun">104</b><span>channels, 902–928 MHz</span></div>
+    <div class="stat reveal"><b class="sun">3200</b><span>bps Codec2 voice</span></div>
+    <div class="stat reveal"><b class="sun">0</b><span>towers, SIMs or internet</span></div>
+    <div class="stat reveal"><b class="sun">1</b><span>click to flash</span></div>
+  </div>
+</div>
+
+<section id="features">
+  <div class="wrap">
+    <div class="kicker reveal">What it does</div>
+    <h2 class="reveal">A radio for your group, <span class="sun">in your pocket.</span></h2>
+    <p class="lead reveal">Hike, ride, camp, run an event or practice for when the network goes down.
+      Each person carries a LoRa board, and their phone or laptop becomes the handset.</p>
+    <div class="grid">
+      <div class="feat reveal"><div class="ico"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
+        <h3>Push-to-talk voice</h3><p>Codec2 at 3200 bps, with PTT or VOX, a roger beep and a noise gate. Each turn is capped at 10 seconds so nobody hogs the channel.</p></div>
+      <div class="feat reveal"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg></div>
+        <h3>Text messages</h3><p>Broadcast to everyone or send to one station, with delivery receipts. Text gets through even where voice can't.</p></div>
+      <div class="feat reveal"><div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg></div>
+        <h3>Photos &amp; files</h3><p>Send a photo or a small file (up to 100 KB) over the air. It's slow, but it works with no signal bars at all.</p></div>
+      <div class="feat reveal"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12l6-4"/></svg></div>
+        <h3>Map &amp; radar</h3><p>See where everyone is on OpenStreetMap, or on a tactical radar with distance and bearing, from GPS beacons.</p></div>
+      <div class="feat reveal"><div class="ico"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></div>
+        <h3>Calls</h3><p>All-call, a private call to one station, or a group call with up to eight members. Recent calls are kept in a list.</p></div>
+      <div class="feat reveal"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 21V9M8 21l4-12 4 12M5 7a9 9 0 0 1 14 0M8 9.5a5 5 0 0 1 8 0"/></svg></div>
+        <h3>Repeater mode</h3><p>Put a board on a hill and it stores and forwards traffic for everyone, with a Wi-Fi status page you can check from a phone.</p></div>
+      <div class="feat reveal"><div class="ico"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
+        <h3>Group key</h3><p>Set a shared passphrase and your group's traffic is encrypted. The radio tells you when someone nearby uses a different key.</p></div>
+      <div class="feat reveal"><div class="ico"><svg viewBox="0 0 24 24"><path d="M3 18l3-6 3 3 4-9 3 6 2-3 3 9"/><path d="M3 21h18"/></svg></div>
+        <h3>Find a free channel</h3><p>The radio scans all 104 channels and shows where the band is quietest. One tap moves the whole group there.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="how" style="background:var(--bg2)">
+  <div class="wrap">
+    <div class="kicker reveal">How it works</div>
+    <h2 class="reveal">Your phone talks to the board. <span class="sky">The boards talk to each other.</span></h2>
+    <p class="lead reveal">The Heltec board does the radio work; your phone or computer is the screen, microphone and speaker.
+      Add a repeater on high ground and the group's range grows.</p>
+    <div class="flow reveal">
+      <svg viewBox="0 0 1000 262" role="img" aria-label="Phone connects to radio A over Bluetooth; radio A reaches radio B over LoRa through a repeater; radio B connects to a laptop over USB">
+        <defs>
+          <linearGradient id="lora" x1="0" x2="1"><stop offset="0" stop-color="#FABE14"/><stop offset="1" stop-color="#F0731C"/></linearGradient>
+          <radialGradient id="halo"><stop offset="0" stop-color="#FABE14" stop-opacity=".45"/><stop offset="1" stop-color="#FABE14" stop-opacity="0"/></radialGradient>
+        </defs>
+        <!-- links -->
+        <path id="p1" d="M118 150 L232 150" stroke="#5B9BFF" stroke-width="3" stroke-dasharray="6 7" fill="none"/>
+        <path id="p2" d="M300 140 Q 400 40 495 70" stroke="url(#lora)" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round" fill="none"/>
+        <path id="p3" d="M505 70 Q 600 40 700 140" stroke="url(#lora)" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round" fill="none"/>
+        <path id="p4" d="M768 150 L878 150" stroke="#8E9AB3" stroke-width="3" fill="none"/>
+        <text class="tag" x="148" y="136" fill="#8CC0FF">BLE</text>
+        <text class="tag" x="350" y="64" fill="#FABE14">LoRa 915</text>
+        <text class="tag" x="598" y="64" fill="#FABE14">LoRa 915</text>
+        <text class="tag" x="804" y="136" fill="#B9C3D6">USB</text>
+        <!-- phone -->
+        <g transform="translate(66 104)"><rect width="52" height="92" rx="9" fill="#14233F" stroke="#5B9BFF" stroke-width="2"/><rect x="7" y="12" width="38" height="58" rx="3" fill="#0B152B"/><circle cx="26" cy="80" r="4" fill="#5B9BFF"/><rect x="13" y="28" width="26" height="26" rx="13" fill="#FABE14"/></g>
+        <text class="lbl" x="92" y="226" text-anchor="middle">Phone</text>
+        <!-- radio A -->
+        <g transform="translate(232 124)"><rect x="18" y="-52" width="5" height="52" rx="2" fill="#3a3f46"/><rect width="68" height="52" rx="8" fill="#1a212b" stroke="#2a3442" stroke-width="2"/><rect x="9" y="9" width="50" height="25" rx="2" fill="#020406"/><text x="14" y="25" font-family="monospace" font-size="9" fill="#cfeeff">CH:60</text></g>
+        <circle cx="252" cy="72" r="26" fill="url(#halo)"><animate attributeName="r" values="10;34;10" dur="3s" repeatCount="indefinite"/></circle>
+        <text class="lbl" x="266" y="226" text-anchor="middle">Heltec A</text>
+        <!-- repeater on a hill -->
+        <path d="M410 200 Q 500 110 590 200 Z" fill="#14233F" stroke="#22355A"/>
+        <g transform="translate(482 74)"><path d="M18 0 L6 70 M18 0 L30 70 M10 46 L26 46 M13 28 L23 28" stroke="#B9C3D6" stroke-width="3" fill="none"/><circle cx="18" cy="0" r="6" fill="#F0731C"/></g>
+        <text class="lbl" x="500" y="226" text-anchor="middle">Repeater</text>
+        <!-- radio B -->
+        <g transform="translate(700 124)"><rect x="45" y="-52" width="5" height="52" rx="2" fill="#3a3f46"/><rect width="68" height="52" rx="8" fill="#1a212b" stroke="#2a3442" stroke-width="2"/><rect x="9" y="9" width="50" height="25" rx="2" fill="#020406"/><text x="14" y="25" font-family="monospace" font-size="9" fill="#cfeeff">CH:60</text></g>
+        <text class="lbl" x="734" y="226" text-anchor="middle">Heltec B</text>
+        <!-- laptop -->
+        <g transform="translate(878 112)"><rect x="6" width="80" height="54" rx="5" fill="#14233F" stroke="#8E9AB3" stroke-width="2"/><rect x="13" y="7" width="66" height="40" rx="2" fill="#0B152B"/><path d="M0 60 H92 L84 68 H8 Z" fill="#8E9AB3"/><path d="M24 30 l8 -8 8 6 8 -10 8 6 8 -4" stroke="#FABE14" stroke-width="2" fill="none"/></g>
+        <text class="lbl" x="924" y="226" text-anchor="middle">Computer</text>
+        <!-- packets -->
+        <circle r="5" fill="#8CC0FF"><animateMotion dur="5s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;.18;1" calcMode="linear"><mpath href="#p1"/></animateMotion></circle>
+        <circle r="6" fill="#FABE14"><animateMotion dur="5s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.18;.46;1" calcMode="linear"><mpath href="#p2"/></animateMotion></circle>
+        <circle r="6" fill="#F0731C"><animateMotion dur="5s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.5;.78;1" calcMode="linear"><mpath href="#p3"/></animateMotion></circle>
+        <circle r="5" fill="#B9C3D6"><animateMotion dur="5s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.8;.96;1" calcMode="linear"><mpath href="#p4"/></animateMotion></circle>
+        <text class="sub" x="500" y="254" text-anchor="middle">voice, text, photos and position beacons share one channel</text>
+      </svg>
+    </div>
+    <div class="explain">
+      <div class="reveal"><b>1 · Pair your handset</b>Phones connect over Bluetooth (or an OTG cable); computers over Bluetooth or USB. A 4-digit PIN on the board's screen keeps strangers out.</div>
+      <div class="reveal"><b>2 · Radios carry it</b>LoRa trades speed for reach: solid voice to about 2 km on the ground, text further, and much more with line of sight.</div>
+      <div class="reveal"><b>3 · Extend with a repeater</b>Any board can be a repeater. Put it high up and it relays the whole group, and shows up in everyone's network summary.</div>
+    </div>
+  </div>
+</section>
+
+<section id="download">
+  <div class="wrap">
+    <div class="kicker reveal">Download</div>
+    <h2 class="reveal">Get the app <span class="sun">for your phone or computer.</span></h2>
+    <p class="lead reveal">Same features everywhere, same radio protocol. Mix and match: an Android phone can talk to a Windows laptop.</p>
+    <div class="dl" id="apps">
+      <div class="app reveal" data-key="android">
+        <div class="os"><svg viewBox="0 0 24 24"><path d="M6 18a1 1 0 0 0 1 1h1v3.5a1.5 1.5 0 0 0 3 0V19h2v3.5a1.5 1.5 0 0 0 3 0V19h1a1 1 0 0 0 1-1V8H6zM3.5 8A1.5 1.5 0 0 0 2 9.5v7a1.5 1.5 0 0 0 3 0v-7A1.5 1.5 0 0 0 3.5 8m17 0A1.5 1.5 0 0 0 19 9.5v7a1.5 1.5 0 0 0 3 0v-7A1.5 1.5 0 0 0 20.5 8M15.53 2.16l1.3-1.3a.5.5 0 0 0-.7-.7l-1.48 1.48A5.96 5.96 0 0 0 12 1c-.96 0-1.86.23-2.66.63L7.85.15a.5.5 0 0 0-.7.7l1.31 1.31A5.97 5.97 0 0 0 6 7h12a5.97 5.97 0 0 0-2.47-4.84M10 5H9V4h1zm5 0h-1V4h1z"/></svg></div>
+        <h3>Android</h3><p>Android 8 or newer with Bluetooth LE. Install the APK (allow installs from your browser when asked).</p>
+        <a class="btn primary" aria-disabled="true" href="#">Download APK</a><div class="meta">loading…</div></div>
+      <div class="app reveal" data-key="windows">
+        <div class="os"><svg viewBox="0 0 24 24"><path d="M3 5.5l7.5-1v7H3zm0 13 7.5 1v-7H3zm8.5 1.1L21 21v-8.5h-9.5zm0-15.2v7.1H21V3z"/></svg></div>
+        <h3>Windows</h3><p>Windows 10 or 11, 64-bit. One file, nothing to install. SmartScreen may ask: More info → Run anyway.</p>
+        <a class="btn primary" aria-disabled="true" href="#">Download .exe</a><div class="meta">loading…</div></div>
+      <div class="app reveal" data-key="macos-arm64">
+        <div class="os"><svg viewBox="0 0 24 24"><path d="M16.37 1.43c0 1.14-.42 2.2-1.25 3.03-.98.98-2.06 1.54-3.24 1.45-.15-1.1.4-2.24 1.21-3.07.9-.92 2.18-1.5 3.28-1.41M20.5 17.3c-.55 1.27-.82 1.84-1.53 2.96-1 1.57-2.4 3.52-4.14 3.53-1.55.02-1.95-1-4.05-.99-2.1.01-2.54 1.01-4.09 1-1.74-.02-3.07-1.78-4.06-3.35C-.15 16.04-.44 10.9 1.32 8.2c1.25-1.92 3.22-3.04 5.08-3.04 1.89 0 3.08 1.03 4.64 1.03 1.52 0 2.44-1.03 4.63-1.03 1.65 0 3.4.9 4.65 2.45-4.09 2.24-3.42 8.08.18 9.69"/></svg></div>
+        <h3>macOS · Apple silicon</h3><p>M1 to M4 Macs, macOS 11 or newer. Unzip, then right-click → Open the first time.</p>
+        <a class="btn primary" aria-disabled="true" href="#">Download .zip</a><div class="meta">loading…</div></div>
+      <div class="app reveal" data-key="macos-intel">
+        <div class="os"><svg viewBox="0 0 24 24"><path d="M16.37 1.43c0 1.14-.42 2.2-1.25 3.03-.98.98-2.06 1.54-3.24 1.45-.15-1.1.4-2.24 1.21-3.07.9-.92 2.18-1.5 3.28-1.41M20.5 17.3c-.55 1.27-.82 1.84-1.53 2.96-1 1.57-2.4 3.52-4.14 3.53-1.55.02-1.95-1-4.05-.99-2.1.01-2.54 1.01-4.09 1-1.74-.02-3.07-1.78-4.06-3.35C-.15 16.04-.44 10.9 1.32 8.2c1.25-1.92 3.22-3.04 5.08-3.04 1.89 0 3.08 1.03 4.64 1.03 1.52 0 2.44-1.03 4.63-1.03 1.65 0 3.4.9 4.65 2.45-4.09 2.24-3.42 8.08.18 9.69"/></svg></div>
+        <h3>macOS · Intel</h3><p>Intel Macs, macOS 11 or newer. Unzip, then right-click → Open the first time.</p>
+        <a class="btn primary" aria-disabled="true" href="#">Download .zip</a><div class="meta">loading…</div></div>
+      <div class="app reveal" data-key="linux">
+        <div class="os"><svg viewBox="0 0 24 24"><path d="M12.5 2c-2.6 0-3.7 2.2-3.6 4.6.1 1.6-.3 2.6-1.3 4C6.4 12.2 5 14.3 5.4 16.6c-.5.3-1 .9-.9 1.6.1.8.9 1 1.5 1.3.7.4 1.2 1.3 2.2 1.4 1 .2 1.7-.4 2.3-.6.6-.1 1.8.3 2.9.2 1-.1 1.4.7 2.4.8 1.2.1 2-.8 2.7-1.4.7-.7 1.8-.9 1.9-1.8.1-.7-.4-1.1-.6-1.6.5-2-1-3.9-2-5.3-1-1.5-1.6-2.3-1.6-4.2 0-1.9-1.1-4.6-3.7-4.6m-1.4 3.2c.5 0 .8.6.8 1.2 0 .3-.1.5-.2.7l-.7-.3c.1-.1.1-.2.1-.4 0-.3-.1-.5-.3-.5-.2 0-.3.3-.3.6l.1.3-.6.2c-.1-.2-.2-.5-.2-.8 0-.6.5-1 1.3-1m2.6 0c.6 0 1.1.5 1.1 1.2 0 .4-.1.6-.3.9l-.6-.2c.2-.2.3-.4.3-.6 0-.4-.2-.7-.5-.7s-.5.3-.5.7v.2l-.6-.2c-.1-.1-.1-.3-.1-.5 0-.6.5-1 1.2-.8"/></svg></div>
+        <h3>Linux</h3><p>64-bit x86 desktops with BlueZ. Unpack, <code>chmod +x MeshTRX</code>, run it.</p>
+        <a class="btn primary" aria-disabled="true" href="#">Download .tar.gz</a><div class="meta">loading…</div></div>
+    </div>
+    <div class="notes">
+      <div class="reveal"><b>Update both sides.</b> The firmware and the apps share a protocol. After flashing new firmware, update the app too, or they may not find each other.</div>
+      <div class="reveal"><b>No iPhone build here yet.</b> The original project has an iOS app, but it isn't built for this US edition. iPhone users can use a laptop for now.</div>
+      <div class="reveal"><b>Updates tell you.</b> The apps check this page once a day and let you know when a new version or new radio firmware is out.</div>
+    </div>
+    <div class="rel" id="rel"></div>
+  </div>
+</section>
+
+<section id="flash" style="background:var(--bg2)">
+  <div class="wrap">
+    <div class="kicker reveal">Flash your radio</div>
+    <h2 class="reveal">Install the firmware <span class="sun">straight from this page.</span></h2>
+    <p class="lead reveal">No toolchain, nothing to download. Choose your board, plug it in with a USB-C data cable and press Install.</p>
+    <div class="install-card reveal">
+      <div class="steps">
+        <div>
+          <p class="step-h">1 · Choose your board</p>
+          <div class="boards" id="boards"></div>
+          <div class="which"><b>Which V4 do I have?</b> Look at the small print on the back of the board next to the GPS
+            connector: “HTIT-WB32LAF V4.3” means V4.3, anything else is rev 4.2. The wrong one still boots, but it hears poorly
+            and may not transmit. The newer <b>V4-R8</b> (ESP32-S3R8) uses different pins and isn't supported yet.</div>
+        </div>
+        <div>
+          <p class="step-h">2 · Connect and install</p>
+          <p style="margin:0 0 16px;color:var(--steel)">Screw the antenna on first. Then connect the board, press the button and pick its serial port.</p>
+          <esp-web-install-button id="installer" manifest="firmware/manifest-v4.json">
+            <button slot="activate" class="btn primary">⚡ Install MeshTRX</button>
+            <span slot="unsupported" class="warn">This browser can't flash devices. Use Chrome or Edge on a desktop computer.</span>
+            <span slot="not-allowed" class="warn">Flashing needs a secure (https) page.</span>
+          </esp-web-install-button>
+          <div class="version" id="fwver">loading version…</div>
+          <ul class="tips">
+            <li>Use <b>Chrome</b> or <b>Edge</b> on a computer. Phones and Safari can't flash.</li>
+            <li>Coming from <b>Meshtastic</b> or <b>MeshCore</b>? Tick <b>Erase device</b>: their leftovers break the Bluetooth pairing. For MeshTRX updates leave it off to keep your settings.</li>
+            <li><b>V3</b> with no port listed? Install the Silicon Labs <a href="https://www.silabs.com/developer-tools/usb-to-uart-bridge-vcp-drivers">CP210x driver</a> or try another cable.</li>
+            <li>Won't connect? Hold <b>PRG</b>, tap <b>RST</b>, release <b>PRG</b>, then press Install. This works even on a board that seems dead.</li>
+            <li>Never transmit without an antenna: it can destroy the board's output stage.</li>
+          </ul>
+          <div class="manual" id="manual"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="hardware">
+  <div class="wrap">
+    <div class="kicker reveal">Get the hardware</div>
+    <h2 class="reveal">One board per person. <span class="sun">That's the whole kit.</span></h2>
+    <p class="lead reveal">MeshTRX runs on the Heltec WiFi LoRa 32 V3 and V4: an ESP32-S3, an SX1262 LoRa radio and a little OLED screen, about the size of a stick of gum.</p>
+    <div class="hw">
+      <div class="hwc reveal">
+        <span class="tag rec">Recommended</span>
+        <h3>Heltec WiFi LoRa 32 V4</h3>
+        <p>The current board. A built-in power amplifier gets it to 28 dBm (about four times the V3's power), plus 16 MB of flash for bigger photo transfers.</p>
+        <div class="spec">ESP32-S3 · SX1262 + PA · up to 28 dBm<br>Native USB-C · solar &amp; GNSS connectors<br>Rev 4.2 and 4.3 have their own firmware</div>
+        <ul class="buy">
+          <li><a href="https://heltec.org/project/wifi-lora-32-v4/" target="_blank" rel="noopener">Heltec store <small>ships from a US warehouse</small></a></li>
+          <li><a href="https://wiki.heltec.org/docs/devices/open-source-hardware/esp32-series/lora-32/wifi-lora-32-v4/" target="_blank" rel="noopener">V4 documentation <small>Heltec wiki</small></a></li>
+        </ul>
+      </div>
+      <div class="hwc reveal">
+        <span class="tag pop">Classic</span>
+        <h3>Heltec WiFi LoRa 32 V3</h3>
+        <p>The board most LoRa projects started on and easy to find. Lower power (22 dBm) but the same features, and it talks to V4 boards just fine.</p>
+        <div class="spec">ESP32-S3 · SX1262 · up to 22 dBm<br>CP2102 USB serial (driver may be needed)<br>8 MB flash · files up to about 55 KB</div>
+        <ul class="buy">
+          <li><a href="https://heltec.org/project/wifi-lora-32-v3/" target="_blank" rel="noopener">Heltec store <small>maker's page</small></a></li>
+          <li><a href="https://wiki.heltec.org/docs/devices/open-source-hardware/esp32-series/lora-32/wifi-lora-32" target="_blank" rel="noopener">V3 documentation <small>Heltec wiki</small></a></li>
+        </ul>
+      </div>
+      <div class="hwc reveal">
+        <span class="tag acc">Also handy</span>
+        <h3>Finishing touches</h3>
+        <p>The boards are the same ones Meshtastic uses, so Meshtastic cases and accessories fit.</p>
+        <div class="spec">· A 915 MHz antenna (one comes in the box)<br>· 3.7 V Li-Po with a JST 1.25 mm plug<br>· A USB-C <b>data</b> cable (some only charge)</div>
+        <ul class="buy">
+          <li><a href="https://www.printables.com/model/741974-h1-case-for-heltec-v3-running-meshtastic" target="_blank" rel="noopener">H1 case for the V3 <small>3D print</small></a></li>
+          <li><a href="https://github.com/drexjj/meshtrx/blob/master/docs/USER_GUIDE.md" target="_blank" rel="noopener">MeshTRX user guide <small>everything else</small></a></li>
+        </ul>
+      </div>
+    </div>
+    <p class="note"><b>Buy the 863–928 MHz version.</b> Heltec sells each board for two frequency ranges; the 433/470 MHz version
+      won't work on 915 MHz. MeshTRX uses the US 902–928 MHz ISM band, which needs no licence under FCC Part 15. Keep to the
+      included antenna or a modest one (around 6 dBi or less), and you are responsible for operating within the rules.</p>
+    <p class="note">These links go to the manufacturer. Neither this project nor its authors are affiliated with Heltec.</p>
+  </div>
+</section>
+
+<section style="background:var(--bg2)">
+  <div class="wrap">
+    <div class="kicker reveal">First power-up</div>
+    <h2 class="reveal">On the air <span class="sun">in five minutes.</span></h2>
+    <div class="two">
+      <div class="box reveal"><h3>Pair it</h3>
+        <ol>
+          <li>Antenna on, then power the board. The OLED shows the channel and a <b>4-digit PIN</b>.</li>
+          <li>Open the app and tap <b>Scan</b>. Pick your board from the list.</li>
+          <li>Enter the PIN once. Screen gone dark? Hold <b>PRG</b> for a second to show it again.</li>
+          <li>On a computer you can also plug in the USB cable: no PIN needed.</li>
+        </ol></div>
+      <div class="box reveal"><h3>Then talk</h3>
+        <ol>
+          <li>Set a <b>call sign</b> in Settings so others know who's talking.</li>
+          <li>Everyone in the group picks the same <b>channel</b>. New boards start on 60 (917.125 MHz).</li>
+          <li>Busy band? <b>Find a free channel</b>, then <b>Switch channel for everyone</b>.</li>
+          <li>Hold the big button and talk. Release to listen.</li>
+        </ol></div>
+    </div>
+  </div>
+</section>
+
+<section class="credits" id="credits">
+  <div class="wrap">
+    <div class="kicker reveal">Credits</div>
+    <h2 class="reveal">Standing on the shoulders <span class="sun">of good open source.</span></h2>
+    <ul class="thanks reveal">
+      <li><span class="h">📡</span><div><b>MeshTRX by Stanislav Butkovsky</b><span>The firmware, apps and protocol are his work:
+        <a href="https://github.com/StanislavButkovsky/meshtrx">github.com/StanislavButkovsky/meshtrx</a>. Thank you.</span></div></li>
+      <li><span class="h">🇺🇸</span><div><b>This US edition</b><span>Translated to English and moved to the US 902–928 MHz band plan, with
+        builds and this web flasher by <a href="https://github.com/drexjj">W9JES</a>. Changes are listed in the
+        <a href="https://github.com/drexjj/meshtrx">repository</a>.</span></div></li>
+      <li><span class="h">🧩</span><div><b>Building blocks</b><span><a href="https://github.com/drowe67/codec2">Codec2</a>,
+        <a href="https://github.com/jgromes/RadioLib">RadioLib</a>, <a href="https://github.com/h2zero/NimBLE-Arduino">NimBLE-Arduino</a>,
+        <a href="https://github.com/olikraus/u8g2">U8g2</a>, <a href="https://github.com/bblanchon/ArduinoJson">ArduinoJson</a>,
+        <a href="https://github.com/pioarduino/platform-espressif32">pioarduino</a>, <a href="https://github.com/osmdroid/osmdroid">osmdroid</a>,
+        <a href="https://github.com/hbldh/bleak">bleak</a> and <a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a>.</span></div></li>
+      <li><span class="h">⭐</span><div><b>Help out</b><span><a href="https://github.com/drexjj/meshtrx">Star the repo</a>, report what works
+        and what doesn't, share your range tests, or tell your club or CERT team about it.</span></div></li>
+    </ul>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap">
+    <h2 class="reveal">Ready to take your group <span class="sun">off the grid?</span></h2>
+    <p class="lead reveal" style="margin:0 auto">Grab a couple of boards, flash them here and you'll be talking in minutes.</p>
+    <div class="actions reveal">
+      <a class="btn primary" href="#flash">⚡ Flash now</a>
+      <a class="btn ghost" href="#download">Get the apps</a>
+      <a class="btn ghost" href="https://github.com/drexjj/meshtrx">Source on GitHub</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <img src="img/meshtrx-logo-320.png" alt="MeshTRX" width="320" height="285">
+    <div>
+      MeshTRX © 2026 Stanislav Butkovsky, licensed <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>
+      (free for non-commercial use). US edition: <a href="https://github.com/drexjj/meshtrx">github.com/drexjj/meshtrx</a>,
+      modified from <a href="https://github.com/StanislavButkovsky/meshtrx">the original</a> ·
+      flashing by <a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a><br>
+      Not affiliated with Heltec Automation, Meshtastic or Semtech. LoRa is a trademark of Semtech Corporation.
+    </div>
+  </div>
+</footer>
+
+<script>
+  const REPO = "https://github.com/drexjj/meshtrx";
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // ---- flash: boards ----
+  const BOARDS = [
+    { id: "v4",   name: "Heltec WiFi LoRa 32 V4 (rev 4.2)", tag: "28 dBm", note: "GC1109 amplifier. Anything not marked V4.3 on the back." },
+    { id: "v4.3", name: "Heltec WiFi LoRa 32 V4.3",         tag: "28 dBm", note: "KCT8103L amplifier. Printed “V4.3” on the back." },
+    { id: "v3",   name: "Heltec WiFi LoRa 32 V3 / V3.1",    tag: "22 dBm", note: "No amplifier, CP2102 USB chip. The classic board." },
+  ];
+  const list = document.getElementById("boards"), installer = document.getElementById("installer");
+  function pick(id) {
+    installer.setAttribute("manifest", "firmware/manifest-" + id + ".json");
+    document.querySelectorAll(".board").forEach(el => el.classList.toggle("sel", el.dataset.id === id));
+  }
+  BOARDS.forEach((b, i) => {
+    const el = document.createElement("label");
+    el.className = "board"; el.dataset.id = b.id;
+    el.innerHTML = '<input type="radio" name="board"' + (i ? "" : " checked") + '><div><b></b><span></span></div>';
+    el.querySelector("b").textContent = b.name;
+    const t = document.createElement("i"); t.className = "pill"; t.textContent = b.tag; el.querySelector("b").appendChild(t);
+    el.querySelector("span").textContent = b.note;
+    el.querySelector("input").addEventListener("change", () => pick(b.id));
+    list.appendChild(el);
+  });
+  pick(BOARDS[0].id);
+
+  // ---- downloads + firmware version, from release.json (written when the site is built) ----
+  function size(n) { return n ? (n / 1048576).toFixed(n > 10485760 ? 0 : 1) + " MB" : ""; }
+  function platform() {
+    const ua = navigator.userAgent, p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+    if (/android/i.test(ua)) return "android";
+    if (/iphone|ipad/i.test(ua)) return "ios";
+    if (/win/i.test(p)) return "windows";
+    if (/mac/i.test(p)) return "macos-arm64";
+    if (/linux/i.test(p)) return "linux";
+    return "";
+  }
+  const mine = platform();
+  fetch("release.json", { cache: "no-store" }).then(r => r.json()).then(rel => {
+    const v = rel.versions || {};
+    const ver = { android: v.android && v.android.version, windows: v.desktop, "macos-arm64": v.desktop, "macos-intel": v.desktop, linux: v.desktop };
+    document.querySelectorAll(".app").forEach(card => {
+      const key = card.dataset.key, d = (rel.downloads || {})[key], a = card.querySelector(".btn"), m = card.querySelector(".meta");
+      if (d && d.url) {
+        a.href = d.url; a.removeAttribute("aria-disabled");
+        m.textContent = [ver[key] ? "v" + ver[key] : "", size(d.size)].filter(Boolean).join(" · ");
+        if (/debug/i.test(d.name)) m.textContent += " · test build";
+      } else {
+        a.href = REPO + "/releases"; a.removeAttribute("aria-disabled"); a.textContent = "See releases";
+        m.textContent = "not in this release";
+      }
+      if (key === mine) card.classList.add("mine");
+    });
+    if (rel.tag) {
+      const when = rel.published ? new Date(rel.published).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "";
+      document.getElementById("rel").innerHTML = 'Release <a></a>' + (when ? " · " + when : "") + ' · <a href="' + REPO + '/releases">all releases</a>';
+      const l = document.querySelector("#rel a"); l.href = rel.url; l.textContent = rel.tag;
+    }
+    const fw = rel.firmware;
+    document.getElementById("fwver").textContent = fw
+      ? "Firmware " + fw.version + " · US 902–928 MHz · " + (rel.tag || "")
+      : "Firmware not published yet. Check back after the first release.";
+    if (fw) {
+      const man = document.getElementById("manual");
+      man.innerHTML = "Prefer esptool? Full images, flashed at <code>0x0</code>: ";
+      fw.boards.forEach((b, i) => {
+        if (!b.full || !b.full.url) return;
+        const a = document.createElement("a"); a.href = b.full.url; a.textContent = b.id.toUpperCase();
+        if (i) man.appendChild(document.createTextNode(" · "));
+        man.appendChild(a);
+      });
+    }
+  }).catch(() => {
+    document.getElementById("fwver").textContent = "Firmware not published yet. Check back after the first release.";
+    document.querySelectorAll(".app").forEach(card => {
+      const a = card.querySelector(".btn"); a.href = REPO + "/releases"; a.removeAttribute("aria-disabled"); a.textContent = "See releases";
+      card.querySelector(".meta").textContent = "";
+      if (card.dataset.key === mine) card.classList.add("mine");
+    });
+  });
+
+  // ---- the radio in the hero: the OLED cycles through what the real firmware shows ----
+  const oled = document.getElementById("oled"), stage = document.getElementById("stage"),
+        led = document.getElementById("led"), status = document.getElementById("status");
+  const CALLS = ["W9JES", "KD9ABC", "N0CALL", "KC1XYZ"];
+  let rssi = -87, snr = 9, tick = 0;
+  function screen(mode, who) {
+    const head = mode === "tx" ? 'MeshTRX  <span class="inv">&gt;&gt; TX &lt;&lt;</span>'
+               : mode === "rx" ? 'MeshTRX  <span class="inv">&lt;&lt; ' + who + "</span>" : "MeshTRX";
+    return head + "\nCH:60 917.125MHz\nRSSI:" + rssi + " PWR:22\nSNR:" + snr + " dB\nBLE:ON  " +
+           (mode === "idle" ? "&#9632;&#9632;&#9632;&#9633;&#9633;" : "&#9632;&#9632;&#9632;&#9632;&#9632;");
+  }
+  function frame() {
+    const phase = tick % 9, who = CALLS[Math.floor(tick / 9) % CALLS.length];
+    rssi = Math.round(-80 - Math.random() * 18); snr = Math.round(4 + Math.random() * 8);
+    let mode = "idle";
+    if (phase >= 3 && phase < 5) mode = "tx";
+    if (phase >= 6 && phase < 8) mode = "rx";
+    stage.classList.toggle("tx", mode === "tx"); stage.classList.toggle("rx", mode === "rx");
+    led.classList.toggle("on", mode !== "idle");
+    oled.innerHTML = screen(mode, who);
+    status.innerHTML = mode === "tx" ? "talking on <b>channel 60</b>" : mode === "rx" ? "<b>" + who + "</b> is talking" : "listening on <b>917.125 MHz</b>";
+    tick++;
+  }
+  frame();
+  if (!reduced) setInterval(frame, 1100);
+
+  // ---- hero background: a mesh of nodes passing packets ----
+  (function () {
+    const c = document.getElementById("mesh"), x = c.getContext("2d");
+    let W, H, nodes = [], packets = [], dpr = Math.min(devicePixelRatio || 1, 2);
+    function resize() {
+      W = c.clientWidth; H = c.clientHeight; c.width = W * dpr; c.height = H * dpr; x.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const n = Math.round(Math.min(46, W * H / 26000));
+      nodes = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, vx: (Math.random() - .5) * .18, vy: (Math.random() - .5) * .18, p: 0 }));
+    }
+    function near(a, b) { const dx = a.x - b.x, dy = a.y - b.y; return dx * dx + dy * dy < 190 * 190; }
+    function send() {
+      const a = nodes[Math.floor(Math.random() * nodes.length)];
+      const nb = nodes.filter(b => b !== a && near(a, b));
+      if (nb.length) packets.push({ a, b: nb[Math.floor(Math.random() * nb.length)], t: 0, hop: 0 });
+    }
+    function draw() {
+      x.clearRect(0, 0, W, H);
+      for (const n of nodes) { n.x += n.vx; n.y += n.vy; if (n.x < 0 || n.x > W) n.vx *= -1; if (n.y < 0 || n.y > H) n.vy *= -1; n.p *= .94; }
+      x.lineWidth = 1;
+      for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
+        const a = nodes[i], b = nodes[j], d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (d < 190) { x.strokeStyle = "rgba(91,155,255," + (0.16 * (1 - d / 190)) + ")"; x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); x.stroke(); }
+      }
+      for (const n of nodes) {
+        x.fillStyle = "rgba(140,192,255,.55)"; x.beginPath(); x.arc(n.x, n.y, 2.2, 0, 7); x.fill();
+        if (n.p > .02) { x.strokeStyle = "rgba(250,190,20," + n.p + ")"; x.lineWidth = 1.5; x.beginPath(); x.arc(n.x, n.y, 4 + (1 - n.p) * 22, 0, 7); x.stroke(); }
+      }
+      packets = packets.filter(p => {
+        p.t += .025;
+        const px = p.a.x + (p.b.x - p.a.x) * p.t, py = p.a.y + (p.b.y - p.a.y) * p.t;
+        x.fillStyle = "#FABE14"; x.shadowColor = "#FABE14"; x.shadowBlur = 10;
+        x.beginPath(); x.arc(px, py, 2.6, 0, 7); x.fill(); x.shadowBlur = 0;
+        if (p.t >= 1) {
+          p.b.p = 1;
+          if (p.hop < 3 && Math.random() < .7) {            // relay onwards, like a repeater would
+            const nb = nodes.filter(n => n !== p.b && n !== p.a && near(p.b, n));
+            if (nb.length) packets.push({ a: p.b, b: nb[Math.floor(Math.random() * nb.length)], t: 0, hop: p.hop + 1 });
+          }
+          return false;
+        }
+        return true;
+      });
+      requestAnimationFrame(draw);
+    }
+    resize(); addEventListener("resize", resize);
+    if (!reduced) { draw(); setInterval(send, 900); }
+    else { // a still picture
+      for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
+        const a = nodes[i], b = nodes[j], d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (d < 190) { x.strokeStyle = "rgba(91,155,255," + (0.16 * (1 - d / 190)) + ")"; x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); x.stroke(); }
+      }
+    }
+  })();
+
+  // ---- reveal on scroll ----
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .12 });
+  document.querySelectorAll(".reveal").forEach(el => io.observe(el));
+</script>
+</body>
+</html>
