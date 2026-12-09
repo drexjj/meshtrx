@@ -19,16 +19,14 @@ class LGFX : public lgfx::LGFX_Device {
     {
       auto cfg = _bus.config();
 #if defined(BOARD_TDECK)
-      // The radio and the SD card slot sit on this same bus. No DMA: once the
-      // IDF driver sets SPI2 up for DMA, the radio's plain Arduino SPI transfers
-      // stop reading back valid data. 3-wire mode keeps the screen off MISO,
-      // which belongs to the radio.
+      // The radio and the SD card slot sit on this same bus. Settings copied
+      // from Meshtastic's T-Deck screen driver (src/graphics/TFTDisplay.cpp).
       cfg.spi_host = SPI2_HOST;
-      cfg.dma_channel = 0;
+      cfg.dma_channel = SPI_DMA_CH_AUTO;
       cfg.spi_3wire = true;
       cfg.pin_sclk = LORA_SCK;
       cfg.pin_mosi = LORA_MOSI;
-      cfg.pin_miso = -1;
+      cfg.pin_miso = LORA_MISO;
       cfg.pin_dc = TFT_DC_PIN;
       cfg.freq_write = 40000000;
 #else
@@ -61,7 +59,7 @@ class LGFX : public lgfx::LGFX_Device {
       cfg.offset_x = 0;
       cfg.offset_y = 0;
       cfg.invert = true;
-      cfg.bus_shared = true;
+      cfg.bus_shared = false;   // as Meshtastic (no SD card in use)
 #else
       cfg.pin_cs = TFT_CS_PIN;
       cfg.pin_rst = TFT_RST_PIN;

@@ -1,9 +1,17 @@
 #include "lora_radio.h"
+#include "oled_display.h"
 #include <SPI.h>
 
-// SPI для LoRa. On the T-Deck the radio shares its bus with the screen, so both
-// must use the same SPI peripheral (LORA_SPI_HOST, board.h).
+// SPI для LoRa.
+#if LORA_SPI_SHARED
+// T-Deck: the radio shares its bus with the screen. The screen library drives
+// that bus through the Arduino core's global SPI object (and the IDF bus driver
+// underneath), so the radio must use that very object: a second SPIClass on the
+// same peripheral restarts the bus behind the screen driver's back.
+SPIClass& loraSpi = SPI;
+#else
 SPIClass loraSpi(LORA_SPI_HOST);
+#endif
 SX1262 radio = new Module(LORA_NSS, LORA_DIO1, LORA_RST, LORA_BUSY, loraSpi);
 
 volatile bool loraRxFlag = false;
@@ -81,9 +89,11 @@ static void IRAM_ATTR onTxDone(void) {
 void loraInit() {
   loraResetRadioTime();
   loraRadioMutex = xSemaphoreCreateMutex();
+  // On the T-Deck the screen has already started this bus; begin() then does nothing
   loraSpi.begin(LORA_SCK, LORA_MISO, LORA_MOSI, LORA_NSS);
 
-  Serial.print("[LoRa] Initializing... ");
+  Serial.println("[LoRa] Initializing...");
+  Serial.flush();
   int state = radio.begin(
     channelFreq(currentChannel),
     LORA_BW,
@@ -98,11 +108,17 @@ void loraInit() {
   );
 
   if (state != RADIOLIB_ERR_NONE) {
-    Serial.print("FAILED, code ");
+    Serial.print("[LoRa] FAILED, code ");
     Serial.println(state);
-    while (true) { delay(1000); }
+    char sub[24];
+    snprintf(sub, sizeof(sub), "error %d", state);
+    oledShowBig("NO RADIO", sub);
+    while (true) {   // repeat it, so a serial monitor opened later still sees why
+      delay(3000);
+      Serial.printf("[LoRa] radio did not start, code %d\n", state);
+    }
   }
-  Serial.println("OK");
+  Serial.println("[LoRa] OK");
 
   // Предел тока усилителя SX1262. RadioLib в begin() ставит 60 мА, а на
   // 20–22 дБм чипу нужно больше 100 мА: при 60 мА срабатывает защита OCP, и

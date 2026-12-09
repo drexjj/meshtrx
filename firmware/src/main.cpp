@@ -304,6 +304,13 @@ static void setupPowerManagement() {
     LOG_F("[Power] esp_pm_configure failed: 0x%x (работаем без light sleep)\n", err);
   }
 
+#if HAS_HANDSET
+  // No light sleep on the handset, so no wakeup sources. gpio_wakeup_enable()
+  // also switches the pin's interrupt to level-triggered, which on the T-Deck
+  // (radio IRQ, trackball press) fires without end and trips the interrupt
+  // watchdog.
+  return;
+#endif
   // GPIO wakeup: LoRa DIO1 + кнопка USER
   gpio_wakeup_enable((gpio_num_t)LORA_DIO1, GPIO_INTR_HIGH_LEVEL);    // LoRa DIO1
   gpio_wakeup_enable((gpio_num_t)PIN_USER_BTN, GPIO_INTR_LOW_LEVEL);  // кнопка USER
