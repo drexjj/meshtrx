@@ -68,9 +68,15 @@ class LGFX : public lgfx::LGFX_Device {
       cfg.panel_height = 160;
       cfg.memory_width = 80;
       cfg.memory_height = 160;
+#ifdef BOARD_TRACKER_V2
+      cfg.offset_x = 24;        // Meshtastic heltec_wireless_tracker_v2
+      cfg.offset_y = 0;
+      cfg.invert = false;
+#else
       cfg.offset_x = 26;
       cfg.offset_y = -1;
       cfg.invert = true;
+#endif
       cfg.bus_shared = false;
 #endif
       cfg.offset_rotation = 0;

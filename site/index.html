@@ -447,7 +447,7 @@
             <li>Coming from <b>Meshtastic</b> or <b>MeshCore</b>? Tick <b>Erase device</b>: their leftovers break the Bluetooth pairing. For MeshTRX updates leave it off to keep your settings.</li>
             <li><b>V3</b> with no port listed? Install the Silicon Labs <a href="https://www.silabs.com/developer-tools/usb-to-uart-bridge-vcp-drivers">CP210x driver</a> or try another cable.</li>
             <li>Won't connect? Hold <b>PRG</b>, tap <b>RST</b>, release <b>PRG</b>, then press Install. This works even on a board that seems dead.</li>
-            <li><b>T-Deck</b> won't connect? Switch it off, hold the <b>trackball</b> pressed down, switch it on, then press Install. On the <b>Wireless Tracker</b> hold <b>USER</b> and tap <b>RST</b>.</li>
+            <li><b>T-Deck</b> won't connect? Switch it off, hold the <b>trackball</b> pressed down, switch it on, then press Install. On the <b>Wireless Tracker</b> hold <b>USER</b> and tap <b>RST</b>; on the <b>T3-S3</b> and <b>XIAO</b> hold <b>BOOT</b> and tap <b>RST</b>.</li>
             <li>Never transmit without an antenna: it can destroy the board's output stage.</li>
           </ul>
           <div class="manual" id="manual"></div>
@@ -496,13 +496,13 @@
       </div>
       <div class="hwc reveal">
         <span class="tag pop">Built-in GPS</span>
-        <h3>Heltec Wireless Tracker V1.1</h3>
+        <h3>Heltec Wireless Tracker V1.1 / V2</h3>
         <p>A Heltec board with GPS and a small colour screen. Your position goes to the group map by itself, no phone location needed.</p>
         <div class="spec">ESP32-S3 · SX1262 · up to 22 dBm<br>UC6580 GNSS · 0.96" colour screen<br>Native USB-C</div>
         <ul class="buy">
           <li><a href="https://heltec.org/project/wireless-tracker/" target="_blank" rel="noopener">Heltec store <small>maker's page</small></a></li>
         </ul>
-        <p style="font-size:13px;margin-top:10px">Only V1.1 for now. The newer Wireless Tracker V2 is a different board.</p>
+        <p style="font-size:13px;margin-top:10px">V1.1 and V2 have separate firmware: V2 adds an amplifier. Also supported: the LilyGO T3-S3 (SX1262 version) and the Seeed XIAO ESP32S3 &amp; Wio-SX1262 kit.</p>
       </div>
       <div class="hwc reveal">
         <span class="tag acc">Also handy</span>
@@ -601,7 +601,10 @@
     { id: "v4.3", name: "Heltec WiFi LoRa 32 V4.3",         tag: "28 dBm", note: "KCT8103L amplifier. Printed “V4.3” on the back." },
     { id: "v3",   name: "Heltec WiFi LoRa 32 V3 / V3.1",    tag: "22 dBm", note: "No amplifier, CP2102 USB chip. The classic board." },
     { id: "tdeck", name: "LilyGO T-Deck / T-Deck Plus",     tag: "handset", note: "Keyboard, screen, mic and speaker: a complete radio, no phone needed. Plus adds GPS." },
-    { id: "tracker", name: "Heltec Wireless Tracker V1.1",  tag: "GPS", note: "Colour screen and GPS. Not the newer Tracker V2." },
+    { id: "tracker", name: "Heltec Wireless Tracker V1.1",  tag: "GPS", note: "Colour screen and GPS." },
+    { id: "tracker-v2", name: "Heltec Wireless Tracker V2", tag: "GPS + PA", note: "The newer Tracker, with an amplifier. Check the board says V2." },
+    { id: "t3s3", name: "LilyGO T3-S3 (SX1262)",          tag: "OLED", note: "Only the SX1262 version (not SX1276, SX1280 or LR1121)." },
+    { id: "xiao-s3", name: "Seeed XIAO ESP32S3 & Wio-SX1262", tag: "tiny", note: "The kit with the Wio-SX1262 board. No screen; pair the app." },
   ];
   const list = document.getElementById("boards"), installer = document.getElementById("installer");
   function pick(id) {

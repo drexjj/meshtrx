@@ -16,9 +16,11 @@ static bool oledAwake = true;
 
 void oledInit() {
   // Heltec V3: Vext (GPIO36) управляет питанием OLED
-  pinMode(36, OUTPUT);
-  digitalWrite(36, LOW);  // LOW = включить питание OLED
+#ifdef OLED_VEXT_PIN
+  pinMode(OLED_VEXT_PIN, OUTPUT);
+  digitalWrite(OLED_VEXT_PIN, LOW);  // LOW = включить питание OLED
   delay(50);
+#endif
 
   u8g2.begin();
   u8g2.setFont(u8g2_font_6x10_tf);
@@ -273,7 +275,9 @@ void oledRepeaterTxBlink(bool on) {
 
 void oledWake() {
   if (!oledAwake) {
-    digitalWrite(36, LOW);   // включить Vext
+#ifdef OLED_VEXT_PIN
+    digitalWrite(OLED_VEXT_PIN, LOW);   // включить Vext
+#endif
     delay(100);
     u8g2.begin();            // полная реинициализация после power off
     oledAwake = true;
@@ -289,7 +293,9 @@ void oledSleepTick() {
   if (oledAwake && oledSleepAt > 0 && millis() >= oledSleepAt) {
     u8g2.setPowerSave(1);   // выключить дисплей
     delay(50);
-    digitalWrite(36, HIGH); // отключить Vext полностью (экономия ~1-5 мА)
+#ifdef OLED_VEXT_PIN
+    digitalWrite(OLED_VEXT_PIN, HIGH); // отключить Vext полностью (экономия ~1-5 мА)
+#endif
     oledAwake = false;
     oledSleepAt = 0;
   }
@@ -298,7 +304,9 @@ void oledSleepTick() {
 void oledOff() {
   u8g2.setPowerSave(1);
   delay(50);
-  digitalWrite(36, HIGH);   // отключить Vext полностью
+#ifdef OLED_VEXT_PIN
+  digitalWrite(OLED_VEXT_PIN, HIGH);   // отключить Vext полностью
+#endif
   oledAwake = false;
   oledSleepAt = 0;
 }

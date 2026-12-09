@@ -73,6 +73,9 @@ Both board revisions are supported. Their firmware is **different** — take the
 | V4 rev 4.3 | KCT8103L amplifier | `firmware-v4.3-<version>.bin` |
 | LilyGO T-Deck / T-Deck Plus | standalone handset, see below | `firmware-tdeck-<version>.bin` |
 | Heltec Wireless Tracker V1.1 | GPS and colour screen | `firmware-tracker-<version>.bin` |
+| Heltec Wireless Tracker V2 | same, plus a KCT8103L amplifier | `firmware-tracker-v2-<version>.bin` |
+| LilyGO T3-S3 (SX1262) | OLED, radio modem | `firmware-t3s3-<version>.bin` |
+| Seeed XIAO ESP32S3 & Wio-SX1262 | no screen, radio modem | `firmware-xiao-s3-<version>.bin` |
 
 The revision is printed in small type on the back of the board, next to the GPS connector, as “HTIT-WB32LAF V4.3” or similar. Firmware for the wrong revision will boot, but the amplifier will be driven from the wrong pin: the device will hear poorly or will not transmit at all.
 
@@ -98,11 +101,13 @@ The revision is printed in small type on the back of the board, next to the GPS 
 
 The screen turns off after a minute without use; any key or the trackball wakes it. To flash a T-Deck that won't connect, switch it off, hold the trackball pressed down and switch it on.
 
-**Heltec Wireless Tracker V1.1.** A Heltec board with a GPS receiver and a small colour screen. It works like the V3 and V4 (pair the app as usual) and sends its own position, so the phone's location isn't needed. Only V1.1 is supported; the newer Wireless Tracker V2 is a different board.
+**Heltec Wireless Tracker V1.1.** A Heltec board with a GPS receiver and a small colour screen. It works like the V3 and V4 (pair the app as usual) and sends its own position, so the phone's location isn't needed. V1.1 and V2 need their own firmware: V2 has an amplifier that V1.1 lacks.
+
+**LilyGO T3-S3 and Seeed XIAO ESP32S3 kit.** Radio modems like the Heltec V3: pair the app. Take the T3-S3 with the SX1262 radio; the SX1276, SX1280 and LR1121 versions will not work. The XIAO kit is the XIAO ESP32S3 on the Wio-SX1262 board; it has no screen, so the app shows everything. Its button is on the Wio-SX1262 board. Fit the optional L76K GPS module for XIAO and its position is sent by itself.
 
 ### What you need
 
-- 2 or more supported boards (Heltec V3 or V4, Wireless Tracker, or LilyGO T-Deck), in any mix
+- 2 or more supported boards (Heltec V3, V4 or Wireless Tracker, LilyGO T-Deck or T3-S3, or the Seeed XIAO ESP32S3 kit), in any mix
 - for each Heltec board — a phone with Android 8 or newer, an iPhone **or** a computer with the desktop client (a T-Deck needs none)
 - a USB-C cable for flashing
 - an antenna for the board's band (868 or 433 MHz), screwed on before power is applied: transmitting without an antenna destroys the output stage

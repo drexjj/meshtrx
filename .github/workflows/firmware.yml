@@ -38,7 +38,7 @@ jobs:
         run: pip install --upgrade platformio "esptool==4.8.1"
 
       - name: Build
-        run: pio run -d firmware -e heltec_wifi_lora_32_V3 -e heltec_wifi_lora_32_V4 -e heltec_wifi_lora_32_V43 -e lilygo_t_deck -e heltec_wireless_tracker
+        run: pio run -d firmware -e heltec_wifi_lora_32_V3 -e heltec_wifi_lora_32_V4 -e heltec_wifi_lora_32_V43 -e lilygo_t_deck -e heltec_wireless_tracker -e heltec_wireless_tracker_v2 -e lilygo_t3s3 -e seeed_xiao_s3
 
       # Release names, the merged full image for each board and the flasher's parts list
       - name: Package

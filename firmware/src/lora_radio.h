@@ -6,10 +6,13 @@
 #define TX_POWER_DBM        14
 #define MAX_RADIO_DBM       22   // SX1262 max output
 #define MIN_RADIO_DBM       -9   // SX1262 min output (тесты на столе)
+#include "board.h"   // pins, and the amplifier of boards that have one
+#ifndef PA_GAIN_DB
 #ifdef BOARD_V4
   #define PA_GAIN_DB        6    // GC1109 PA gain
 #else
   #define PA_GAIN_DB        0    // V3 — без PA
+#endif
 #endif
 #define MIN_TX_POWER_DBM    (MIN_RADIO_DBM + PA_GAIN_DB)
 #define DUTY_CYCLE_PERCENT  1
@@ -80,6 +83,12 @@ static_assert(NUM_CHANNELS + 2 <= 125, "channel scan must fit a 128-byte BLE MTU
   #else
     #define PA_FEM_CTX 46   // GC1109 CPS
   #endif
+#endif
+// Boards with an external amplifier (V4, and Tracker V2 in board.h)
+#if defined(PA_FEM_POWER) && !defined(DISABLE_FEM)
+  #define HAS_FEM 1
+#else
+  #define HAS_FEM 0
 #endif
 
 // === Радио параметры ===

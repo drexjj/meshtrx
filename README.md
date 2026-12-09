@@ -34,8 +34,9 @@ MeshTRX is an open-source communication system that provides PTT voice, text mes
 - **Device**: Heltec WiFi LoRa 32 [V3](https://heltec.org/project/wifi-lora-32-v3/) or V4 (ESP32-S3 + SX1262)
 - **Also supported**: [LilyGO T-Deck / T-Deck Plus](https://lilygo.cc/products/t-deck-plus) as a
   standalone handset (keyboard, screen, mic and speaker: no phone needed; the Plus adds GPS), and the
-  [Heltec Wireless Tracker V1.1](https://heltec.org/project/wireless-tracker/) (GPS and a colour
-  screen). Both still pair with the apps, and all boards talk to each other
+  [Heltec Wireless Tracker](https://heltec.org/project/wireless-tracker/) V1.1 and V2 (GPS and a colour
+  screen), the LilyGO T3-S3 (SX1262 version) and the Seeed XIAO ESP32S3 & Wio-SX1262 kit. All of
+  them pair with the apps, and all boards talk to each other
 - **Board revisions**: V4 comes as rev 4.2 (GC1109 front-end) and rev 4.3
   (KCT8103L). They need different firmware builds — see the table in the
   [User Guide](docs/USER_GUIDE.md#hardware)
@@ -67,6 +68,9 @@ pio run -e heltec_wifi_lora_32_V4  --target upload --upload-port /dev/ttyUSB0   
 pio run -e heltec_wifi_lora_32_V43 --target upload --upload-port /dev/ttyUSB0   # V4 rev 4.3
 pio run -e lilygo_t_deck           --target upload --upload-port /dev/ttyACM0   # T-Deck / T-Deck Plus
 pio run -e heltec_wireless_tracker --target upload --upload-port /dev/ttyACM0   # Wireless Tracker V1.1
+pio run -e heltec_wireless_tracker_v2 --target upload --upload-port /dev/ttyACM0  # Wireless Tracker V2
+pio run -e lilygo_t3s3             --target upload --upload-port /dev/ttyACM0   # T3-S3 (SX1262)
+pio run -e seeed_xiao_s3           --target upload --upload-port /dev/ttyACM0   # XIAO ESP32S3 kit
 ```
 
 ### Build and install Android app

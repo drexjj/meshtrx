@@ -7,10 +7,13 @@
 
 #if HAS_OLED
 #include <U8g2lib.h>
-// === Пины OLED (Heltec V3) ===
+// OLED pins: Heltec V3/V4 unless board.h says otherwise
+#ifndef OLED_SDA
 #define OLED_SDA  17
 #define OLED_SCL  18
 #define OLED_RST  21
+#define OLED_VEXT_PIN 36   // Heltec Vext: LOW powers the OLED
+#endif
 #endif
 
 void oledInit();

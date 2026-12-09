@@ -484,7 +484,7 @@ static void handleLine(char* line) {
   // Уровни GC1109 подобраны по документации, но проверить их можно только
   // замером: команда меняет пины на лету, а RX STATS показывает результат.
   if (strcmp(cmd, "FEM") == 0) {
-#ifdef BOARD_V4
+#if HAS_FEM
     char* a1 = nextTok(&p);
     char* a2 = nextTok(&p);
     char* a3 = nextTok(&p);

@@ -5,6 +5,9 @@
 //   (none)          Heltec WiFi LoRa 32 V3            — OLED, radio modem
 //   BOARD_V4        Heltec WiFi LoRa 32 V4 / V4.3     — OLED, radio modem, PA
 //   BOARD_TRACKER   Heltec Wireless Tracker V1.1      — small color TFT, GPS, radio modem
+//     + BOARD_TRACKER_V2  Wireless Tracker V2         — same, plus a KCT8103L amplifier
+//   BOARD_T3S3      LilyGO T3-S3 (SX1262 version)     — OLED, radio modem
+//   BOARD_XIAO_S3   Seeed XIAO ESP32S3 + Wio-SX1262   — no screen, radio modem
 //   BOARD_TDECK     LilyGO T-Deck / T-Deck Plus       — color TFT, keyboard, trackball,
 //                                                       mic + speaker: a standalone handset
 //
@@ -26,6 +29,7 @@
   #define LORA_SPI_HOST     FSPI      // the same SPI peripheral as the screen
   #define LORA_TCXO_VOLTAGE 1.8f
   #define LORA_SPI_SHARED   1         // screen and radio take turns on one bus
+  #define LORA_DIO2_RF_SWITCH 1
 
   #define PIN_POWER_ON      10        // peripherals (screen, keyboard, audio) — HIGH = on
   #define PIN_SD_CS         39        // SD card: kept deselected so it never answers on the bus
@@ -70,7 +74,18 @@
   #define HAS_GPS           1
 
 #elif defined(BOARD_TRACKER)
-  #define BOARD_NAME        "Wireless Tracker"
+  // Pins from Meshtastic's heltec_wireless_tracker and heltec_wireless_tracker_v2
+  #ifdef BOARD_TRACKER_V2
+    #define BOARD_NAME      "Wireless Tracker V2"
+    // KCT8103L front end, wired like the WiFi LoRa 32 V4.3 except for CSD
+    #define PA_FEM_POWER    7         // VFEM_Ctrl: amplifier supply (HIGH = on)
+    #define PA_FEM_EN       4         // CSD: chip enable (HIGH = on)
+    #define PA_FEM_CTX      5         // CTX: HIGH = through the PA (transmit), LOW = LNA (receive)
+    #define PA_GAIN_DB      6
+    #define LORA_TCXO_VOLTAGE 1.8f
+  #else
+    #define BOARD_NAME      "Wireless Tracker"
+  #endif
   // Same SX1262 wiring as the WiFi LoRa 32 V3
   #define LORA_SCK          9
   #define LORA_MISO         11
@@ -80,6 +95,7 @@
   #define LORA_DIO1         14
   #define LORA_BUSY         13
   #define LORA_SPI_HOST     HSPI
+  #define LORA_DIO2_RF_SWITCH 1
 
   #define PIN_VEXT          3         // V1.1: HIGH powers the screen, GNSS and its LNA
   #define PIN_VEXT_ON       HIGH
@@ -109,6 +125,68 @@
   #define BAT_DIVIDER       5.12f     // 4.9 x 1.045, as measured by the Meshtastic project
 
   #define HAS_TFT           1
+  #define HAS_GPS           1
+
+#elif defined(BOARD_T3S3)
+  // LilyGO T3-S3, SX1262 version. Pins from Meshtastic's tlora_t3s3_v1.
+  #define BOARD_NAME        "T3-S3"
+  #define LORA_SCK          5
+  #define LORA_MISO         3
+  #define LORA_MOSI         6
+  #define LORA_NSS          7
+  #define LORA_RST          8
+  #define LORA_DIO1         33
+  #define LORA_BUSY         34
+  #define LORA_SPI_HOST     HSPI
+  #define LORA_TCXO_VOLTAGE 1.8f
+  #define LORA_DIO2_RF_SWITCH 1
+
+  #define PIN_LED           37
+  #define PIN_USER_BTN      0
+  #define PIN_PTT_BTN       -1
+
+  // SSD1306 128x64 on I2C, always powered, no reset line
+  #define OLED_SDA          18
+  #define OLED_SCL          17
+  #define OLED_RST          U8X8_PIN_NONE
+
+  #define BAT_ADC_PIN       1
+  #define BAT_ADC_CTRL_PIN  -1
+  #define BAT_DIVIDER       2.11f     // 100k/100k divider + 5 %
+
+  #define HAS_OLED          1
+
+#elif defined(BOARD_XIAO_S3)
+  // Seeed XIAO ESP32S3 on the Wio-SX1262 board (the "XIAO ESP32S3 & Wio-SX1262
+  // kit"). Pins from Meshtastic's seeed_xiao_s3.
+  #define BOARD_NAME        "XIAO S3"
+  #define LORA_SCK          7
+  #define LORA_MISO         8
+  #define LORA_MOSI         9
+  #define LORA_NSS          41
+  #define LORA_RST          42
+  #define LORA_DIO1         39
+  #define LORA_BUSY         40
+  #define LORA_RXEN         38        // receive switch, driven by RadioLib
+  #define LORA_SPI_HOST     HSPI
+  #define LORA_TCXO_VOLTAGE 1.8f
+  #define LORA_DIO2_RF_SWITCH 1
+
+  #define PIN_LED           48
+  #define PIN_USER_BTN      21        // the button on the Wio-SX1262 board
+  #define PIN_PTT_BTN       -1
+
+  // Optional L76K GPS module for XIAO, found at start-up if fitted
+  #define GPS_RX_PIN        44
+  #define GPS_TX_PIN        43
+  #define GPS_BAUD_1        9600
+  #define GPS_BAUD_2        9600
+
+  // No battery divider on the XIAO
+  #define BAT_ADC_PIN       -1
+  #define BAT_ADC_CTRL_PIN  -1
+  #define BAT_DIVIDER       1.0f
+
   #define HAS_GPS           1
 
 #else  // Heltec WiFi LoRa 32 V3 / V4

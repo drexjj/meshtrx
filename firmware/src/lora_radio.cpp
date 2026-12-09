@@ -136,12 +136,16 @@ void loraInit() {
   // DIO1 прерывания
   radio.setDio1Action(onRxDone);
 
-#if defined(BOARD_TDECK) || defined(BOARD_TRACKER)
+#if defined(LORA_DIO2_RF_SWITCH) && !HAS_FEM
   // Their modules switch the antenna between receive and transmit from DIO2
   radio.setDio2AsRfSwitch(true);
 #endif
+#ifdef LORA_RXEN
+  // Wio-SX1262: a separate receive-enable line, alongside DIO2
+  radio.setRfSwitchPins(LORA_RXEN, RADIOLIB_NC);
+#endif
 
-#if defined(BOARD_V4) && !defined(DISABLE_FEM)
+#if HAS_FEM
   pinMode(PA_FEM_POWER, OUTPUT);
   pinMode(PA_FEM_EN, OUTPUT);
 #ifdef PA_FEM_CTX
@@ -151,7 +155,7 @@ void loraInit() {
   // ещё и из программы значит управлять одним входом с двух сторон.
   radio.setDio2AsRfSwitch(true);
   loraPaEnable();
-  Serial.printf("[LoRa] FEM V4 rev %d enabled\n", BOARD_V4_REV);
+  Serial.printf("[LoRa] FEM %s enabled\n", BOARD_NAME);
 #endif
 
   // Duty cycle — управляется программно в loraSend()
@@ -379,7 +383,7 @@ bool loraIsRxArmed() { return rxArmed; }
 bool loraIsTxInProgress() { return txInProgress; }
 
 void loraPaEnable() {
-#if defined(BOARD_V4) && !defined(DISABLE_FEM)
+#if HAS_FEM
   digitalWrite(PA_FEM_POWER, HIGH);  // питание усилителя
   digitalWrite(PA_FEM_EN, HIGH);     // CSD: микросхема включена
 #ifdef PA_FEM_CTX
@@ -390,7 +394,7 @@ void loraPaEnable() {
 }
 
 void loraPaDisable() {
-#if defined(BOARD_V4) && !defined(DISABLE_FEM)
+#if HAS_FEM
 #ifdef PA_FEM_CTX
   digitalWrite(PA_FEM_CTX, LOW);
 #endif
